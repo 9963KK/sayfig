@@ -1,7 +1,7 @@
 import { period, readFacts, type Facts } from './facts.js';
 import { isTotal, isRate, sequence, shareProblem } from './relations.js';
 import { validateSpec } from './tool.js';
-import { calculateMetric, requestedMetric, wantsRawTrend, wantsMinimum, intervalOf, type Analysis, type Metric, type Interval, type Focus } from './metrics.js';
+import { calculateMetric, requestedMetric, wantsRawTrend, wantsMinimum, intervalOf, changeFocus, emphasis, asksForDrop, type Analysis, type Metric, type Interval, type Focus } from './metrics.js';
 import { rateFormatter } from './text.js';
 import type { BlockSpec } from './types.js';
 
@@ -22,6 +22,8 @@ type Source = 'data' | 'question' | 'answer' | 'none';
 export type Decision = { intent: Intent; source: Source; reason: string;
   analysis?: Analysis; /** May differ from analysis.metric for a combined question. */
   displayedMetric?: Metric; choices?: Metric[]; focus?: Focus;
+  /** Highlighted indices into analysis.points, including ties and empty selections. */
+  selected?: number[];
 } & (
   { action: 'render'; block: BlockSpec } | { action: 'text' | 'clarify'; block?: never }
 );
@@ -31,11 +33,12 @@ const visual = /画(?:出|一|图|成|个)|绘制|可视化|图表|[折柱条饼
 
 export function prefersText(q:string) {
   const request=q.replace(/(?:不要|不想|别|不能)(?:只|仅)(?:给我|用|要)?(?:纯)?(?:文字|文本)/g,'');
-  return noChart.test(request) || /(?:只需要|只想要|只输出|只保留|仅(?:用|需|给我|需要)?)(?:纯)?(?:文字|文本)|不需要(?:作图|画|图|可视化)/.test(request);
+  return noChart.test(request) || /(?:只需要|只想要|只输出|只保留|仅(?:用|需|给我|需要)?)(?:纯)?(?:文字|文本)|不需要(?:作图|画|图|可视化)|(?:只|仅)(?:给我?|说|告诉我|输出|要|需要)(?:一个|最终)?(?:结果|答案|结论|数字|数值)/.test(request);
 }
 
 function intentOf(q:string):Intent | undefined {
   if (prefersText(q)) return 'text';
+  if (!visual.test(q) && /(?:平均每|平均每?个?[月年周日季]|每[月年周日季]平均)/.test(q) && !/哪|最|对比|比较|趋势|走势/.test(q)) return 'text';
   if (/流程图|分支|依赖关系|数据流|flowchart/i.test(q)) return 'flow';
   if (/时间线|沿革|大事记|timeline/i.test(q)) return 'timeline';
   if (/步骤|操作顺序|怎么做|流程|分步|\bsteps\b/i.test(q)) return 'steps';
@@ -74,6 +77,40 @@ function structure(intent:'flow'|'steps'|'timeline', source:Source, text:string)
     return clarify(intent,source,intent==='steps'?'请按顺序逐行列出完整步骤。':'请逐行提供日期和对应事件。');
   const items = rows.map(m=>intent==='steps'?{title:m![2]}:{when:m![1],title:m![2]});
   return draw(intent,source,intent==='steps'?'编号连续，按原顺序呈现每个动作。':'每个日期都对应一件事，保留原文的事件顺序。',{type:intent,items});
+}
+
+function describeChange(question:string, analysis:Analysis, title:string, rawTrend:boolean) {
+  const {points, input, metric, unit, formula} = analysis;
+  const values = points.map(x=>x.value);
+  const requested = changeFocus(question, values);
+  const matches = emphasis(values, requested);
+  const selected = values.flatMap((value,i)=>matches(value)?[i]:[]);
+  const names = selected.map(i=>points[i].label).join('、');
+  const result = (reason:string, summary=reason) => ({
+    focus: selected.length ? requested : 'none' as Focus, selected,
+    reason: (rawTrend?'图中保留原始走势。':'')+reason, note: formula+' · '+summary
+  });
+  if (!selected.length) {
+    const subject = requested==='zero'?'持平':requested==='negative' || asksForDrop(question)?'下降':'增长';
+    return result('这组数据没有出现'+subject+'。');
+  }
+  if (requested==='zero' || requested==='negative' || requested==='positive') {
+    const subject = requested==='zero'?'持平':requested==='negative'?'下降':'增长';
+    return result(names+'与上期相比'+subject+'。');
+  }
+  const first=points[selected[0]], {value, rows:[i,j]}=first;
+  const formatted=metric==='growthRate'?Number(rateFormatter(values)(value)):value;
+  const drop=asksForDrop(question);
+  const end=requested==='smallestDrop'?'下降最少':requested==='smallestRise'?'增长最少':
+    requested==='lowest' && drop ? '下降最多' : title+(requested==='lowest'?'最低':'最高');
+  const lead=names+(selected.length>1?'并列':'')+end;
+  const example=analysis.computed ? (metric==='growthRate'?
+    '（'+input[j].value+' − '+input[i].value+'）÷ '+input[i].value+' × 100%' :
+    input[j].value+' − '+input[i].value) : '';
+  const amount=formatted+unit;
+  const reason=lead+'。'+(selected.length>1?'以'+first.label+'为例，':'')+
+    (example ? example+(formatted!==value?' ≈ ':' = ') : '原记录为 ')+amount+'。';
+  return result(reason,lead+'，'+(formatted!==value?'约 ':'')+amount);
 }
 
 function numeric(data:Facts, source:Source, requested:Intent|undefined, question:string, answer='', explicit?:Metric, range?:Interval):Decision {
@@ -119,47 +156,23 @@ function numeric(data:Facts, source:Source, requested:Intent|undefined, question
       const note=items[i].value+unit+' → '+items[j].value+unit;
       const reason=point.label+'，'+note+'，'+title+(Number(amount)!==point.value?'约':'为')+amount+analysis.unit+'。';
       return {...draw('compare',source,reason,{type:'stats',measure:metric,unit:analysis.unit,
-        items:[{label,note,value:point.value}]}),analysis,displayedMetric:metric};
+        items:[{label,note,value:point.value}]}),analysis,displayedMetric:metric,selected:[0]};
     }
     const rawTrend = !explicit && analysis.computed && wantsRawTrend(question);
     const showLine = /趋势|走势|折线|trend/i.test(question);
     const points = rawTrend ? series : analysis.points.map(({label,value})=>({label,value}));
     const type = points.length>16?'heatmap':showLine && points.length>1?'trend':/条形图|横条图/.test(question) && points.length<=10?'chart':'columns';
     const monthly=grain==='month' || grain==='year-month';
-    const title=metric==='growthRate'?(monthly?'月环比增长率':'相邻增长率'):
-      analysis.unit==='个百分点'?'百分点变化':monthly?'月增量':'相邻增量';
-    const minimum=wantsMinimum(question);
-    const extreme=(minimum?analysis.lowest:analysis.highest).map(i=>analysis.points[i]);
-    const names=extreme.map(x=>x.label).join('、');
-    const value=extreme[0].value;
-    const formatted = metric==='growthRate'?Number(rateFormatter(analysis.points.map(p=>p.value))(value)):value;
-    const end = minimum?'最低':'最高';
-    const highlight = names+(extreme.length>1?'并列':'')+end+'，'+(formatted!==value?'约 ':'')+formatted+analysis.unit;
-    const [i,j]=extreme[0].rows;
-    const before=items[i].value;
-    const example=analysis.computed ? (metric==='growthRate'?
-      '（'+items[j].value+' − '+before+'）÷ '+before+' × 100%' : items[j].value+' − '+before) : '';
-    let reason = (rawTrend?'图中保留原始走势。':'')+names+'的'+title+(extreme.length>1?'并列':'')+end+'。'+(extreme.length>1?'以'+extreme[0].label+'为例，':'')+
-      (example ? example+(formatted!==value?' ≈ ':' = ') : '原记录为 ')+formatted+analysis.unit+'。';
-    let note = analysis.formula+' · '+highlight;
-    let focus:Focus=minimum?'lowest':'highest';
-    if (/为负|哪些.*(?:下跌|下降|少卖)|负增长/.test(question) || /为正|正增长/.test(question)) {
-      const negative=/为负|下跌|下降|少卖|负增长/.test(question);
-      focus=negative?'negative':'positive';
-      const selected=analysis.points.filter(x=>negative?x.value<0:x.value>0);
-      const direction=negative?'下降':'增长';
-      reason=selected.length?selected.map(x=>x.label).join('、')+'出现'+direction+'。':'这组数据没有出现'+direction+'。';
-      note=analysis.formula+' · '+reason;
-    } else if (minimum && value>=0 && /跌幅|降幅|下降|减少|少卖|下滑|下跌/.test(question)) {
-      focus='none';
-      reason='这组数据没有出现下降。';
-      note=analysis.formula+' · '+reason;
-    }
-    const block = rawTrend ? {...values,type} : {type,items:points,unit:analysis.unit,measure:metric,
+    const title=metric==='growthRate'?(monthly?'环比增长率':'相邻增长率'):
+      analysis.unit==='个百分点'?'百分点变化':monthly?'增量':'相邻增量';
+    const {reason, note, focus, selected} = describeChange(question,analysis,title,rawTrend);
+    const block = rawTrend ? {...values,type,
+      focusRows:selected.map(i=>analysis.points[i].rows.at(-1)!),
+      note:note.length<=80 ? note : analysis.formula} : {type,items:points,unit:analysis.unit,measure:metric,
       focus,
       title,note:note.length<=80 ? note : analysis.formula};
     return {...draw(showLine?'trend':'compare',source,reason,block),analysis,displayedMetric:rawTrend?'value':metric,
-      focus};
+      focus,selected};
   }
   if (items.some(x=>x.target!==undefined) || intent==='progress') {
     if (units.size>1 || items.some(x=>x.target===undefined || x.target<=0 || x.value<0))
@@ -190,14 +203,16 @@ function numeric(data:Facts, source:Source, requested:Intent|undefined, question
     return draw('share',source,'问题关注各项占整体的份额，保留原值并标出比例。',{...values,type:ring?'donut':'segments'});
   }
   const comparison=calculateMetric(data,'value');
+  const focus=wantsMinimum(question)?'lowest' as const:'highest' as const;
   const info=comparison.ok?{analysis:comparison.analysis,displayedMetric:'value' as const,
-    focus:wantsMinimum(question)?'lowest' as const:'highest' as const}:{};
+    focus,selected:comparison.analysis[focus]}:{};
   if (trend) {
     if (!ordered) return clarify('trend',source,'趋势需要先后顺序，请提供时间或明确的排列顺序。');
     if (gaps)
       return clarify('trend',source,gaps);
     if (items.length>16) return {...draw('trend',source,'记录较多，用色块按原顺序呈现每项高低。',{...values,type:'heatmap'}),...info};
-    return {...draw('trend',source,'要看相邻记录如何变化，按顺序连接各个数值。',{...values,type:'trend'}),...info};
+    return {...draw('trend',source,'要看相邻记录如何变化，按顺序连接各个数值。',{...values,type:'trend',
+      ...(focus==='lowest'?{focus}:{})}),...info};
   }
   if (items.length>16) return {...draw('compare',source,'柱状图最多容纳 16 项，改用色块保留全部 '+items.length+' 项及其原值。',{...values,type:'heatmap'}),...info};
   const type = /柱状图|柱形图/.test(question) || items.length>10 || (timed && !/条形图|横条图/.test(question)) ? 'columns' : 'chart';

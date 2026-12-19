@@ -138,3 +138,17 @@ test('ordinary legacy charts remain readable and long text-only replies preserve
   const independent={blocks:[{type:'donut',measure:'value',unit:'%',items:[{label:'甲',value:40},{label:'乙',value:60}]}]};
   assert.equal(planAnswer(independent,{question:'转化率占比'}).spec.blocks[0].type,'columns');
 });
+
+test('an original trend can point at a change even when raw values coincide',()=>{
+  const source={...series,measure:'value'};
+  for(const [values,expected] of [[amount,[3]],[[10,20,20,19,20,20],[1]],[[10,8,6,6,3,3],[]]]){
+    const b={...source,items:source.items.map((x,i)=>({...x,value:values[i]}))};
+    const r=planAnswer({blocks:[b,explanation]},{question:'画出销量趋势，哪个月增长最多？'});
+    assert.deepEqual(check(r).focusRows,expected);
+    assert.equal(check(r).note,r.decision.block.note);
+    assert.deepEqual(r.spec.blocks[0].items,b.items);
+    assert.deepEqual(r.spec.blocks[1],explanation);
+    assert.ok(!Object.hasOwn(b,'focusRows'));
+    assert.deepEqual(r.decision.selected.map(i=>r.decision.analysis.points[i].rows.at(-1)),expected);
+  }
+});

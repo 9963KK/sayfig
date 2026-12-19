@@ -4,7 +4,8 @@ export const CHARTS=`
 .pending-series b{margin-left:4px}
 .trend{overflow-x:auto}
 .trend .tr-plot,.trend .tr-x{min-width:calc(var(--n)*var(--pitch,32px))}
-.tr-pt.peak b{z-index:1}
+.tr-pt.peak b{z-index:1;color:var(--gb-accent)}
+.tr-pt.peak::before{background:var(--gb-accent);box-shadow:0 0 0 4px color-mix(in srgb,var(--gb-accent) 15%,transparent)}
 .visual{margin:0;display:grid;gap:14px;min-width:0}
 .viz-title{font-size:1rem;color:var(--gb-fg)}
 .viz-sk{height:166px}
@@ -34,6 +35,9 @@ export const CHARTS=`
 .col-cell span{top:calc(100% + var(--col-offset,34px));color:var(--gb-fg2)}
 .stick{width:min(48px,58%);position:absolute;left:50%;transform:translateX(-50%);border-radius:var(--soft-radius) var(--soft-radius) 0 0;background:color-mix(in srgb,var(--gb-accent) 56%,var(--gb-tile));transition:height .26s}
 .stick.max,.col-cell:hover .stick{background:var(--gb-accent)}
+.stick.max+b,.bar.selected .v{color:var(--gb-accent);font-weight:750}
+.chart.focused .bar:not(.selected) s{background:color-mix(in srgb,var(--gb-accent) 36%,var(--gb-tile))}
+.tile.selected{box-shadow:inset 0 0 0 2px currentColor}
 .block[data-edition=auto] .col-scroll[data-metric=rate]{--gb-accent:#087751}
 .block[data-edition=auto] .col-scroll[data-metric=rate] .stick{border-radius:22px 0 0 0}
 .block[data-edition=auto] .col-scroll[data-metric=delta]{--gb-accent:#ce391e}

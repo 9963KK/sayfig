@@ -110,6 +110,14 @@ export function planAnswer(spec:BoardSpec, context:AnswerContext, revised=false)
   if (differs || decision.displayedMetric && decision.displayedMetric!=='value') {
     blocks[index]={...decision.block,...(b.id?{id:b.id}:{})};
     spec={...spec,blocks};
+  } else if (decision.block.focusRows || decision.block.focus) {
+    const focus=decision.block.focusRows ? {focusRows:decision.block.focusRows} : {focus:decision.block.focus};
+    // A saved image of the raw series should explain why the marked point
+    // need not be its peak. Preserve captions already supplied by the host.
+    const caption=decision.block.focusRows && b.note==null && decision.block.note &&
+      ['columns','trend','chart','heatmap'].includes(b.type!) ? {note:decision.block.note} : {};
+    blocks[index]={...b,...focus,...caption};
+    spec={...spec,blocks};
   }
   if (source) decision.source='question';
   return {spec,decision,index};
@@ -139,7 +147,7 @@ export function previewPlanner(context?:AnswerContext):(spec:BoardSpec)=>BoardSp
       source!==null && (b.measure==='value' || b.measure==='rate' || b.measure===wanted || !!metric);
     const plan=known && items.length>=2 && understand({...context,data});
     if (plan && plan.action==='render' && plan.analysis) {
-      const {note:_,...chart}=plan.block;
+      const {note:_,focusRows:__,...chart}=plan.block;
       blocks[i]={...chart,id:b.id};
     } else blocks[i]={type:'columns',id:b.id,items:[]};
     return {...spec,blocks};

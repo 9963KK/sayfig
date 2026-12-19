@@ -170,3 +170,29 @@ test('untagged percentages with no clear baseline are not silently transformed t
   assert.equal(ok(ask('哪个月增长率最高？',{...percent,measure:'growthRate'})).analysis.computed,false);
   assert.equal(ok(ask('哪个月增长率最高？',{...percent,measure:'rate'})).analysis.computed,true);
 });
+
+test('filter direction before ranking, including ties, flat months, and empty selections',()=>{
+  const changes=facts([50,40,39,39,45,44,50]);
+  const select=(q,d=changes)=>{
+    const r=ok(ask(q,d));
+    return r.selected.map(i=>r.analysis.points[i].label);
+  };
+  assert.deepEqual(select('哪月跌幅最小？'),['6月']);
+  assert.deepEqual(select('哪月跌幅最小？',facts([50,40,39])),['3月']);
+  assert.deepEqual(select('哪个月下降最少？'),['3月','6月']);
+  assert.deepEqual(select('哪个月增长最少？'),['5月','7月']);
+  assert.deepEqual(select('哪些月有增长？'),['5月','7月']);
+  assert.deepEqual(select('哪些月销量下降了？'),['2月','3月','6月']);
+  assert.deepEqual(select('哪几个月销量和上个月持平？'),['4月']);
+  assert.deepEqual(select('哪月卖得最少？'),['3月','4月']);
+  const falling=facts([50,40,39,39]);
+  assert.deepEqual(select('哪个月增长最多？',falling),[]);
+  assert.deepEqual(select('哪个月增量最高？',falling),['4月']);
+  assert.deepEqual(select('哪个月增长率最高？',falling),['4月']);
+  assert.deepEqual(select('哪个月增长幅度最大？',sales),['2月']);
+  assert.match(ask('哪个月增加最多？',falling).reason,/没有出现增长/);
+  assert.equal(ask('哪月增长率最高？请只给数字').action,'text');
+  assert.equal(ask('哪个月卖得最多？只说结果就行').action,'text');
+  assert.equal(ask('平均每月增加多少个？').action,'text');
+  assert.equal(ok(ask('画出每月的平均销量走势')).analysis.metric,'value');
+});

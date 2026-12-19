@@ -812,6 +812,13 @@ test('comparison study on mobile recomputes the winning month and lets readers r
     await p.click('#calculation summary');
     assert.equal(await p.locator('#basis [data-winner]').innerText(),'39个');
     await p.click('#revise');
+    await p.getByRole('button',{name:'走势与增量'}).click();
+    assert.equal(await p.locator('#stage .tr-pt.peak b').innerText(),'192个');
+    assert.equal(await p.locator('#basis [data-winner]').innerText(),'44个');
+    await p.click('#revise');
+    assert.equal(await p.locator('#stage .tr-pt.peak b').innerText(),'165个');
+    assert.equal(await p.locator('#basis [data-winner]').innerText(),'39个');
+    await p.click('#revise');
     await p.locator('#asks button').last().click();
     assert.equal(await p.locator('#visual').getAttribute('data-state'),'clarify');
     await p.locator('#choose button').last().click();
