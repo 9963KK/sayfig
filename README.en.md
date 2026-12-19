@@ -1,112 +1,149 @@
-![Sayfig 说画](brand/assets/cover.svg)
+<p align="center">
+  <img src="brand/assets/cover.svg" width="360" alt="Sayfig 说画">
+</p>
 
-# Watch an answer take shape
+<p align="center">
+  <a href="https://9963kk.github.io/sayfig/">Try Sayfig</a> ·
+  <a href="https://9963kk.github.io/sayfig/features/">Features (中文)</a> ·
+  <a href="#quick-start">Quick start</a> ·
+  <a href="docs/API.zh-CN.md">API guide (中文)</a> ·
+  <a href="README.md">中文</a>
+</p>
 
-**Sayfig is a real-time visualization library for AI conversations.** We explore how artistic composition can make an answer both beautiful and easier to read while the model is still writing it.
+**Sayfig is a library for rendering visual answers in AI chats.** Charts, diagrams and data illustrations take shape as the model streams structured data. On a follow-up, your assistant can keep the first chart, add a comparison or change a single value.
 
-[Try Sayfig](https://9963kk.github.io/sayfig/) · [Features (中文)](https://9963kk.github.io/sayfig/features/) · [Text list (中文)](docs/FEATURES.zh-CN.md) · [Download source and offline demos](https://github.com/9963KK/sayfig/archive/refs/heads/main.zip) · [Quick start](#quick-start) · [API guide in Chinese](docs/API.zh-CN.md) · [中文](README.md)
+## Ads drove 60% of signups. Did they also bring in the most paying users?
 
-In the [live chat](https://9963kk.github.io/sayfig/), try “Draw a bouquet from my daily reading totals” and paste your numbers. Ask for a mosaic next. The demo uses DeepSeek V4.1 Flash and allows up to 10 requests per IP and 100 sitewide each day. Chats are stored in the browser. The model receives your question, attachment text and recent context.
-
-## One week of cycling, three ways to see it
-
-Should seven rides look like a trail, a bouquet or an abstract painting? It depends on the question. Watch the same daily records arrive in all three views.
+A user asks your analytics assistant, “Where did these signups come from?” Then they narrow the question to people who paid within 30 days.
 
 <picture>
-  <source media="(max-width: 620px)" srcset="docs/compositions-mobile.gif">
-  <img src="docs/compositions.gif" alt="Seven daily records draw a dotted trail, grow seven flowers and divide an abstract painting into areas. Correcting Saturday updates all three views.">
+  <source media="(max-width: 620px)" srcset="docs/channels-en-small.gif">
+  <img src="docs/channels-en.gif" alt="Illustrative data streams into two bar charts, then becomes two geometric compositions. Ads, search and invites account for 600, 300 and 100 signups. Of those users, 10, 14 and 26 paid within 30 days.">
 </picture>
 
-| What do you want to know? | Composition | How to read it |
-| --- | --- | --- |
-| How far did I ride? | [Cartography](docs/stream.gif) | Each kilometre adds one dot along an illustrative route. Follow the trail to see 126 km accumulate. |
-| Which day was the longest? | [Botanical illustration](demo/art/garden.mjs) | Each day grows one flower, each kilometre one petal. Saturday's 28-petal flower is the largest. |
-| How much did I ride on the weekend? | [Geometric abstraction](demo/art/mosaic.mjs) | Area represents distance. The two red fields cover 38.9% of the composition, or 49 of 126 km. |
+**Invites brought in the most paying users.** The yellow area grows from **10% of signups** (100 of 1,000) to **52% of paying users** (26 of 50).
 
-At the end, Saturday changes from 28 to 32 km. The trail gains four dots, one flower grows four new petals, and the weekend expands to 40.8% of the painting. The same edit means something different in each view.
+Bars make it easy to compare counts. To compare the mix of channels across groups of very different sizes, we borrowed a composition from geometric abstraction. Each group fills an equal-sized rectangle. Color identifies the channel and area shows its share.
 
-## Design for the question
+[Try it in the chat](https://9963kk.github.io/sayfig/) with this sample prompt or substitute your own numbers.
 
-The bouquet makes the longest ride easy to spot. But telling Thursday’s 23 kilometres from Sunday’s 21 by counting petals would be slow. Each flower carries its distance at the centre so readers can see the pattern first and check the exact number second.
+> Ads, search and invites brought in 600, 300 and 100 signups respectively. Within 30 days, 10, 14 and 26 of those users paid. Compare signups and paying users in two geometric mosaics. Keep the channel order the same. Which channel brought in the most paying users?
 
-Choose from 23 built-in components or [register your own drawing rules](demo/art/studio.mjs). You decide how a record becomes a mark. Sayfig draws it as the data arrives, keeps the data when you switch views and applies corrections on the next turn.
+## What else can you build?
 
-## Quick start
-
-**Try the demos.** [Download the ZIP](https://github.com/9963KK/sayfig/archive/refs/heads/main.zip), unzip it and open any of the files below in your browser. They use local sample data with Chinese labels. No installation or API key is required.
-
-| File | Try this |
+| What the user asks | What Sayfig does |
 | --- | --- |
-| [demo/features.html](demo/features.html) | Search for “占比” to compare the geometric composition with a donut chart. Each built-in component has a preview and sample JSON. |
-| [demo/sayfig.html](demo/sayfig.html) | Select “一起看” to see all three views, then press “重播” to replay the week. Change Saturday’s distance after playback. |
-| [demo/offline.html](demo/offline.html) | Switch to bars, filter to the weekend, then undo once. The full week returns and the bars stay. |
+| “Show me the trend while the rest of the data loads.” | Extends a line as records arrive. If the stream breaks, the board can return to the last committed view. |
+| “Show me what happens when an order is out of stock or refunded.” | Lays out the nodes and edges supplied by the model, including branches and loops. |
+| “I need to present this analysis at a meeting.” | Turns the same content into a document, dashboard, magazine spread or slide deck without fetching the data again. |
+| “Turn six months of reading into a bouquet.” | A custom renderer draws one flower per month. Size encodes reading volume, with the exact page count underneath. |
 
-**Add Sayfig to your app.** Your app fetches data, runs calculations and calls the model. Sayfig renders the model’s structured output in the browser and updates the view as new data arrives.
+[Explore 23 built-in components](docs/FEATURES.zh-CN.md) · [Preview layouts and themes](https://9963kk.github.io/sayfig/features/) · [See how the flowers and mosaics are drawn](demo/chat/graphics.mjs)
 
-Version 0.4.0 is available from source and has yet to be published to the public npm registry. Use Node.js 22. Run `npm ci` and `npm pack` in the repository root, then run `npm install /path/to/sayfig-0.4.0.tgz` in your app.
+## How do follow-ups work?
 
-In a front-end project that supports ES modules, place `<gen-board></gen-board>` on the page and import `sayfig/element`. For a working example of the three compositions, see [the stream receiver and view switcher](demo/art/studio.mjs).
+Your app calls the model, retrieves data and computes metrics. Sayfig takes structured output and renders it in the browser.
 
-<details>
-<summary>Use a built-in chart to compare channel counts and shares</summary>
-
-The same four channel counts can be drawn as bars or as a doughnut chart. Change the chart type without sending the records again.
-
-<picture>
-  <source media="(max-width: 620px)" srcset="docs/channels-mobile.png">
-  <img src="docs/channels.png" alt="Sample data shown as bars and a doughnut chart. Of 1,200 users, search brought in 480 (40%), referrals 300 (25%), ads 240 (20%) and direct visits 180 (15%).">
-</picture>
+The animation uses local sample data. Once the signup chart is on screen, keep it and append the paying users by channel. Here, `paid` is an array of labeled counts.
 
 ```js
-import 'sayfig/element'
-
-const board = document.querySelector('gen-board')
-const items = [
-  { label: 'Search', value: 480 },
-  { label: 'Referrals', value: 300 },
-  { label: 'Ads', value: 240 },
-  { label: 'Direct', value: 180 }
-]
-
 board.update({
-  blocks: [{ id: 'sources', type: 'chart', unit: 'users', items }]
+  mode: 'update',
+  blocks: [
+    { keep: 0 },
+    { id: 'paid', type: 'chart', items: paid }
+  ]
 }, { final: true })
 ```
 
-For the follow-up, switch to percentages on the same board.
+To show shares, switch both bar charts to mosaics in one update. All six counts stay on the board.
 
 ```js
-board.patch({ id: 'sources', path: '/type', value: 'donut' })
+board.patch(
+  { id: 'signups', path: '/type', value: 'mosaic' },
+  { id: 'paid', path: '/type', value: 'mosaic' }
+)
+```
+
+The demo registers `mosaic` as a custom component. The built-in `donut` and `segments` also show shares.
+
+<details>
+<summary>Run the channel comparison without a model or API key</summary>
+
+With Node.js 22, run `npm ci` and `npm run build` in the repository root. Save the following as `example.html` there. Run `python3 -m http.server 8000 --bind 127.0.0.1`, open the [local example](http://127.0.0.1:8000/example.html) and click the button to switch views.
+
+```html
+<!doctype html>
+<meta charset="utf-8">
+<button id="switch">Switch views</button>
+<gen-board layout="dashboard"></gen-board>
+<script type="module">
+  import './dist/element.js'
+  import { styleBoard } from './demo/chat/graphics.mjs'
+
+  const board = document.querySelector('gen-board')
+  styleBoard(board)
+  const rows = values => ['Ads', 'Search', 'Invites'].map(
+    (label, i) => ({ label, value: values[i] })
+  )
+  const paid = rows([10, 14, 26])
+  board.update({
+    blocks: [{ id: 'signups', type: 'chart', title: 'Signups', note: 'Signups',
+      items: rows([600, 300, 100]) }]
+  }, { final: true })
+
+  board.update({
+    mode: 'update',
+    blocks: [{ keep: 0 }, { id: 'paid', type: 'chart',
+      title: 'Paid within 30 days', note: 'Paid within 30 days', items: paid }]
+  }, { final: true })
+
+  document.querySelector('#switch').onclick = () => {
+    const value = board.snapshot.blocks[0].type === 'chart' ? 'mosaic' : 'chart'
+    board.patch({ id: 'signups', path: '/type', value },
+                { id: 'paid', path: '/type', value })
+  }
+</script>
 ```
 
 </details>
 
-<details>
-<summary>Stream new records into a line chart</summary>
+## Quick start
 
-Run this on the same page. Monday and Tuesday appear first. After 800 milliseconds, the line extends to Wednesday.
+**Explore locally.** [Download the source](https://github.com/9963KK/sayfig/archive/refs/heads/main.zip), unzip it and open `demo/features.html` in a browser. Search for “donut” to preview a chart and copy its JSON. Open `demo/offline.html` to try chart switching, undo, redo and rollback.
+
+**Integrate with an existing app.** Build version 0.4.0 from source with Node.js 22.
+
+```sh
+git clone https://github.com/9963KK/sayfig.git
+cd sayfig
+npm ci
+npm pack
+```
+
+Run `npm install /path/to/sayfig-0.4.0.tgz` in your frontend project and add `<gen-board></gen-board>` to the page. Have your server forward the model’s board JSON as a stream of events. Pass the response to this function in the browser.
 
 ```js
 import 'sayfig/element'
+import { consumeSSE } from 'sayfig'
 
 const board = document.querySelector('gen-board')
-const stream = board.begin()
-stream.write('{"blocks":[{"id":"ride","type":"trend","unit":"km","items":[')
-stream.write('{"label":"Mon","value":12},{"label":"Tue","value":18}')
-stream.flush()
-await new Promise(resolve => setTimeout(resolve, 800))
-stream.write(',{"label":"Wed","value":9}]}]}')
-stream.finish()
+export function renderAnswer(response) {
+  return consumeSSE(response, board.begin())
+}
 ```
 
-Keep credentials on your server and forward the model response to the browser. Import `consumeSSE` from `sayfig` and call `await consumeSSE(response, board.begin())`. [See the integration example and event formats](docs/API.zh-CN.md#连接-sse-接口).
+[Event formats and a full integration](docs/API.zh-CN.md#连接-sse-接口) · [Model instructions](src/presenter-prompt.ts) · [Edits and history](docs/API.zh-CN.md#020-连续编辑)
+
+<details>
+<summary>Hosted demo limits and data handling</summary>
+
+The demo uses DeepSeek V4.1 Flash and allows up to 10 requests per IP and 100 sitewide each day. Chats are saved in the current browser. Messages, attachment text and recent context are sent to the model. Please leave out sensitive information.
 
 </details>
 
 ## Technology stack
 
-- **TypeScript, Web Components, HTML and SVG** — Embed the canvas with `<gen-board>`. The package has no third-party runtime dependencies.
-- **JSON and SSE** — Update the view as chunks arrive. The ride demo buffers each record so the first digit of 28 never appears as a two-kilometre ride.
-- **esbuild and Playwright** — Run `npm run demo` to build the standalone demos. Run `npm test` with Chrome or Chromium installed.
+TypeScript, Web Components, HTML and SVG, with JSON over SSE for streaming. The library has no third-party runtime dependencies. The project uses esbuild to bundle examples and Playwright to test browser interactions.
 
-A project license has yet to be selected. [Contributing](CONTRIBUTING.md) · [Brand assets](brand/README.md)
+[Contributing](CONTRIBUTING.md) · [Brand assets](brand/README.md) · The project has yet to select a license.

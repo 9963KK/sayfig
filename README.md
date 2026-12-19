@@ -1,112 +1,149 @@
-![Sayfig 说画](brand/assets/cover.svg)
+<p align="center">
+  <img src="brand/assets/cover.svg" width="360" alt="Sayfig 说画">
+</p>
 
-# 一边回答，一边成画
+<p align="center">
+  <a href="https://9963kk.github.io/sayfig/">在线试用</a> ·
+  <a href="https://9963kk.github.io/sayfig/features/">功能清单</a> ·
+  <a href="#快速开始">快速开始</a> ·
+  <a href="docs/API.zh-CN.md">API 手册</a> ·
+  <a href="README.en.md">English</a>
+</p>
 
-**Sayfig（说画）是一个把艺术构图带进 AI 对话的实时可视化库。** 模型一边回答，画布一边绘制。我们在探索怎样借鉴不同的艺术风格，让一幅图既有美感，又能把读者关心的事讲清楚。
+**Sayfig 是一个面向 AI 对话的实时可视化库。** 它把模型逐段输出的数据画成图表、流程图和数据插画。用户追问时，助手可以保留原图、补上一组对比，或只改其中一个数。
 
-[在线对话](https://9963kk.github.io/sayfig/) · [功能清单](https://9963kk.github.io/sayfig/features/) · [文字版](docs/FEATURES.zh-CN.md) · [下载源码与离线演示](https://github.com/9963KK/sayfig/archive/refs/heads/main.zip) · [快速开始](#快速开始) · [API 手册](docs/API.zh-CN.md) · [English](README.en.md)
+## 广告带来了 60% 的注册，也带来了最多的付费用户吗？
 
-在[在线对话](https://9963kk.github.io/sayfig/)里试试「把一周阅读量画成花束」，再追问「换成几何拼图」。示例站使用 DeepSeek V4.1 Flash，每个 IP 每天最多 10 次，全站每天最多 100 次。对话保存在当前浏览器，问题、附件文字与近期上下文会发送给模型。
-
-## 同一周的骑行，三种读法
-
-七天的里程，该画成一条路、七朵花，还是一幅几何拼图？先看你想从中读出什么。下面三幅图同时接收每天的骑行记录。
+以产品分析助手为例，用户先问「这批新用户从哪儿来？」看完注册人数，又追问「只看 30 天内付费的人呢？」
 
 <picture>
-  <source media="(max-width: 620px)" srcset="docs/compositions-mobile.gif">
-  <img src="docs/compositions.gif" alt="七天的骑行记录逐日到达，路线延伸、花朵开放、色块重新划分。最后修正周六里程，三幅图同步更新。">
+  <source media="(max-width: 620px)" srcset="docs/channels-zh-small.gif">
+  <img src="docs/channels-zh.gif" alt="示例数据逐项绘成条形图，再切换成两幅几何拼图。广告、搜索、好友邀请分别带来 600、300、100 名注册用户，其中分别有 10、14、26 人在 30 天内付费。">
 </picture>
 
-| 想知道什么 | 借鉴的构图 | 怎么读 |
-| --- | --- | --- |
-| 一周骑了多远？ | [地图绘制 · 一线骑完](docs/stream.gif) | 每公里沿示意路线落一个点，顺着线看七天怎样累积到 126 公里。 |
-| 哪天骑得最远？ | [植物图谱 · 一周花事](demo/art/garden.mjs) | 一天一朵花，一公里一片花瓣。找到最大的一朵，就找到了骑行 28 公里的周六。 |
-| 周末占了多少？ | [几何抽象 · 七日构成](demo/art/mosaic.mjs) | 用面积表示里程。周末两块红色合起来占拼图的 38.9%，也就是 126 公里中的 49 公里。 |
+**好友邀请带来的付费用户最多。** 通过好友邀请注册的有 100 人，占全部注册用户的 **10%**。其中 26 人付了费，占全部 50 名付费用户的 **52%**。
 
-动图最后，周六从 28 公里改成了 32 公里。**路线多了四个点，周六的花多了四片花瓣，红色面积扩大到 40.8%。** 同一个改动，在三幅画里有三种表达。
+条形图适合比较人数。想看渠道构成，我们就借鉴几何抽象绘画，把两组人分别画进同样大的矩形里。每个渠道的颜色始终不变，代表好友邀请的黄色从一小块变成了半幅画。
 
-## 从问题出发，选择画法
+[在对话里试试](https://9963kk.github.io/sayfig/) · 复制下面这组示例数据，再换成你自己的。
 
-花束适合一眼找出骑得最远的那天。但要分清周四的 23 公里和周日的 21 公里，数花瓣就太费劲了。所以我们把里程写进花心，让人先看出差异，再读到准确数字。
+> 广告、搜索、好友邀请分别带来 600、300、100 名注册用户，其中 30 天内付费的分别有 10、14、26 人。请用两幅几何拼图比较注册和付费来源，保持渠道顺序一致。哪个渠道带来的付费用户最多？
 
-你可以从 23 种内置组件开始，也可以像骑行示例一样，[自己定义一条数据怎样成为一个图形](demo/art/studio.mjs)。Sayfig 随数据到达逐步绘制，切换构图时沿用已有记录，下一轮对话还能在原图上继续修改。
+## 还可以用在哪些场景？
 
-## 快速开始
-
-**先试效果**　[下载 ZIP](https://github.com/9963KK/sayfig/archive/refs/heads/main.zip) 并解压，直接用浏览器打开下面的文件。示例都使用本地数据，无需安装或模型密钥。
-
-| 打开文件 | 试一试 |
+| 用户想做的事 | Sayfig 怎么呈现 |
 | --- | --- |
-| [demo/features.html](demo/features.html) | 搜索「占比」，展开几何构图和环形图，对照预览。内置组件都附有可复制的 JSON。 |
-| [demo/sayfig.html](demo/sayfig.html) | 选「一起看」，点「重播」。等七天画完，勾选「把周六从 28 改为 32 公里」。 |
-| [demo/offline.html](demo/offline.html) | 换成柱状图，选「只看周末」，再撤销一次。全周数据恢复，图表仍是柱状图。 |
+| 「数据还没传完，我想先看趋势。」 | 随记录到达逐步延长折线。流中断时，可恢复到最近一次完整结果。 |
+| 「把下单、库存不足、退款的几种情况画给我看。」 | 模型给出节点和连线，流程图组件自动安排位置，标出分支和回路。 |
+| 「把这份分析拿去开会讲。」 | 同一组内容可以排成文档、看板、杂志或逐页演示，切版式时保留数据。 |
+| 「我想把半年的阅读记录画成一束花。」 | 自定义组件可以把月份画成花朵，用花的大小表示阅读量，在花下标出准确页数。 |
 
-**接入应用**　应用负责取数、计算和调用模型。Sayfig 接收模型生成的结构化数据，在浏览器里绘制并更新画面。
+[查看 23 种内置组件](docs/FEATURES.zh-CN.md) · [预览版式和主题](https://9963kk.github.io/sayfig/features/) · [花束与几何拼图的绘制代码](demo/chat/graphics.mjs)
 
-当前版本 0.4.0 尚未发布到公共 npm。使用 Node.js 22，在仓库根目录运行 `npm ci` 和 `npm pack`，再到应用目录运行 `npm install /path/to/sayfig-0.4.0.tgz`。
+## 追问时，怎样保留原图？
 
-在支持 ES 模块的前端项目里放入 `<gen-board></gen-board>`，导入 `sayfig/element` 即可使用。三种构图如何接收同一条数据流，见[骑行示例的接入代码](demo/art/studio.mjs)。
+应用负责调用模型、查询数据和计算指标。Sayfig 接收结构化输出，在浏览器里绘制和更新画面。
 
-<details>
-<summary>用内置图表对比渠道人数和占比</summary>
-
-产品周报里，先用条形图看各渠道带来的新用户数。追问「各自占多少？」时，只要改动图表类型，就能用原来的四条记录绘制环形图。
-
-<picture>
-  <source media="(max-width: 620px)" srcset="docs/channels-mobile.png">
-  <img src="docs/channels.png" alt="同一组示例数据从条形图切换到环形图。共 1,200 人，搜索 480 人占 40%，推荐 300 人占 25%，广告 240 人占 20%，直接访问 180 人占 15%。">
-</picture>
+上面的动图使用本地示例数据。第一张图已经画好，第二轮只需保留它，再追加付费人数。这里的 `paid` 是按渠道排列的付费记录。
 
 ```js
-import 'sayfig/element'
-
-const board = document.querySelector('gen-board')
-const items = [
-  { label: '搜索', value: 480 },
-  { label: '推荐', value: 300 },
-  { label: '广告', value: 240 },
-  { label: '直接访问', value: 180 }
-]
-
 board.update({
-  blocks: [{ id: 'sources', type: 'chart', unit: '人', items }]
+  mode: 'update',
+  blocks: [
+    { keep: 0 },
+    { id: 'paid', type: 'chart', items: paid, unit: '人' }
+  ]
 }, { final: true })
 ```
 
-用户追问时，复用同一张画布。
+再把两张条形图换成几何拼图。两条修改一起提交，原来的六个数字都不用重发。
 
 ```js
-board.patch({ id: 'sources', path: '/type', value: 'donut' })
+board.patch(
+  { id: 'signups', path: '/type', value: 'mosaic' },
+  { id: 'paid', path: '/type', value: 'mosaic' }
+)
+```
+
+`mosaic` 是示例注册的自定义组件。使用内置的 `donut` 或 `segments` 可以直接画环形图或占比条。
+
+<details>
+<summary>运行上面的渠道对比示例，无需模型密钥</summary>
+
+用 Node.js 22 在仓库根目录运行 `npm ci` 和 `npm run build`。把下面的代码保存为根目录下的 `example.html`。运行 `python3 -m http.server 8000 --bind 127.0.0.1`，打开 [本地示例](http://127.0.0.1:8000/example.html)，点击按钮切换画法。
+
+```html
+<!doctype html>
+<meta charset="utf-8">
+<button id="switch">切换画法</button>
+<gen-board layout="dashboard"></gen-board>
+<script type="module">
+  import './dist/element.js'
+  import { styleBoard } from './demo/chat/graphics.mjs'
+
+  const board = document.querySelector('gen-board')
+  styleBoard(board)
+  const rows = values => ['广告', '搜索', '好友邀请'].map(
+    (label, i) => ({ label, value: values[i] })
+  )
+  const paid = rows([10, 14, 26])
+  board.update({
+    blocks: [{ id: 'signups', type: 'chart', title: '注册用户', note: '注册用户',
+      items: rows([600, 300, 100]), unit: '人' }]
+  }, { final: true })
+
+  board.update({
+    mode: 'update',
+    blocks: [{ keep: 0 }, { id: 'paid', type: 'chart',
+      title: '30 天内付费', note: '30 天内付费', items: paid, unit: '人' }]
+  }, { final: true })
+
+  document.querySelector('#switch').onclick = () => {
+    const value = board.snapshot.blocks[0].type === 'chart' ? 'mosaic' : 'chart'
+    board.patch({ id: 'signups', path: '/type', value },
+                { id: 'paid', path: '/type', value })
+  }
+</script>
 ```
 
 </details>
 
-<details>
-<summary>试试流式绘制，让折线随着新记录延长</summary>
+## 快速开始
 
-前两天的里程先出现，800 毫秒后折线延长到周三。
+**先看效果。** [下载源码](https://github.com/9963KK/sayfig/archive/refs/heads/main.zip) 并解压，用浏览器打开 `demo/features.html`。搜索「占比」，展开组件，查看渲染效果和对应的 JSON。打开 `demo/offline.html` 可以试换图、撤销、重做和失败回滚。
+
+**接入已有应用。** 当前版本 0.4.0 从源码安装。使用 Node.js 22 构建本地包。
+
+```sh
+git clone https://github.com/9963KK/sayfig.git
+cd sayfig
+npm ci
+npm pack
+```
+
+在你的前端项目里运行 `npm install /path/to/sayfig-0.4.0.tgz`，在页面上放置 `<gen-board></gen-board>`。让后端转发模型生成的画布 JSON 片段，前端用下面的函数接收响应。
 
 ```js
 import 'sayfig/element'
+import { consumeSSE } from 'sayfig'
 
 const board = document.querySelector('gen-board')
-const stream = board.begin()
-stream.write('{"blocks":[{"id":"ride","type":"trend","unit":"km","items":[')
-stream.write('{"label":"周一","value":12},{"label":"周二","value":18}')
-stream.flush()
-await new Promise(resolve => setTimeout(resolve, 800))
-stream.write(',{"label":"周三","value":9}]}]}')
-stream.finish()
+export function renderAnswer(response) {
+  return consumeSSE(response, board.begin())
+}
 ```
 
-接入模型时，在后端保管密钥并转发响应。前端从 `sayfig` 导入 `consumeSSE`，调用 `await consumeSSE(response, board.begin())`。[查看完整接入示例与事件格式](docs/API.zh-CN.md#连接-sse-接口)
+[后端事件格式与完整接入示例](docs/API.zh-CN.md#连接-sse-接口) · [给模型的排版提示词](src/presenter-prompt.ts) · [连续编辑与历史版本](docs/API.zh-CN.md#020-连续编辑)
+
+<details>
+<summary>在线演示的额度与数据处理</summary>
+
+演示站使用 DeepSeek V4.1 Flash，每个 IP 每天最多 10 次，全站每天最多 100 次。对话保存在当前浏览器。发送消息时，问题、附件文字和近期上下文会交给模型。请勿提交敏感内容。
 
 </details>
 
 ## 技术栈
 
-- **TypeScript、Web Components、HTML 和 SVG**　通过 `<gen-board>` 嵌入画布，运行时无第三方依赖。
-- **JSON 和 SSE**　逐段接收模型输出，局部更新画面。骑行示例等每条记录完整后再画，避免把还没传完的 28 公里显示成 2 公里。
-- **esbuild 和 Playwright**　用 `npm run demo` 生成离线演示，安装 Chrome 或 Chromium 后运行 `npm test` 验证交互。
+TypeScript 编写核心库，Web Components 封装画布，HTML 和 SVG 负责绘制，JSON 和 SSE 用于流式传输。运行时无第三方依赖。项目用 esbuild 构建示例，用 Playwright 测试浏览器交互。
 
-项目尚未选定开源许可证。[贡献指南](CONTRIBUTING.md) · [视觉标识](brand/README.md)
+[贡献指南](CONTRIBUTING.md) · [视觉标识](brand/README.md) · 项目尚未选定开源许可证。
