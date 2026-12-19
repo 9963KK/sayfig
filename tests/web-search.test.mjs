@@ -2,13 +2,13 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readSearch,searchRequest} from '../server/search.mjs';
 
-function events(data,finish='end_turn'){
+function events(data,finish='end_turn',text='```json\n{"blocks":[{"type":"text","text":"检索结果"}]}\n```'){
   const start=block=>({type:'content_block_start',content_block:block});
   const blocks=[
     start({type:'thinking',thinking:'private'}),
     start({type:'text',text:'ignored preamble'}),
     start({type:'web_search_tool_result',content:data}),
-    {type:'content_block_delta',delta:{type:'text_delta',text:'```json\n{"blocks":[{"type":"text","text":"检索结果"}]}\n```'}},
+    {type:'content_block_delta',delta:{type:'text_delta',text}},
     {type:'message_delta',delta:{stop_reason:finish}},{type:'message_stop'}
   ];
   const bytes=new TextEncoder().encode(blocks.map(d=>'data: '+JSON.stringify(d)+'\r\n\r\n').join(''));
@@ -32,6 +32,15 @@ test('search uses the current Shanghai date, one hosted tool and only real sourc
   assert.equal(result.at(-1).event,'done');
   assert.deepEqual(result.at(-1).data.output,{blocks:[{type:'text',text:'检索结果'}],sources:[{title:link.title,url:link.url}]});
   assert.doesNotMatch(JSON.stringify(result),/secret|private|ignored/);
+});
+test('search accepts plain prose and citation wrappers without printing raw JSON',async()=>{
+  const links=[{type:'web_search_result',url:'https://example.org/'}];
+  for(const text of ['检索结果','<cite index="1">检索结果</cite>','答复\n{"blocks":[{"type":"text","text":"检索结果"}]}\n来自网页']){
+    let output;
+    await readSearch(events(links,'end_turn',text),(event,data)=>{if(event==='done')output=data.output});
+    assert.deepEqual(output.blocks,[{type:'text',text:'检索结果'}]);
+  }
+  await assert.rejects(readSearch(events(links,'end_turn','{"blocks":['),()=>{}));
 });
 test('refuse to present an ungrounded or truncated answer as a search result',async()=>{
   const send=()=>assert.fail('no deltas before successful search');

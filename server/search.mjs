@@ -20,19 +20,34 @@ function source(item) {
   }catch{}
 }
 
+// Some hosted search replies add citations around the JSON, or return
+// ordinary prose. Never expose a malformed tool payload as answer text.
+function answerBlocks(raw) {
+  const text=raw.replace(/<\/?cite\b[^>]*>/gi,'').trim();
+  const start=text.search(/\{\s*"blocks"\s*:/);
+  if(start!==-1){
+    const end=text.lastIndexOf('}');
+    const page=JSON.parse(text.slice(start,end+1));
+    if(!Array.isArray(page?.blocks)||!page.blocks.length)throw Error('Empty output');
+    return page.blocks;
+  }
+  if(!text||text.length>3000||/^(?:```(?:json)?\s*)?[{[]/.test(text))throw Error('Invalid search response');
+  return text.match(/[\s\S]{1,750}/gu).map(text=>({type:'text',text}));
+}
+
 export async function readSearch(response,send) {
   const links=new Map();
   let buffer='',raw='',started=false,ended=false;
   function write(text) {
     if(!links.size||!text)return;
-    if(!started){
-      const offset=text.indexOf('{');
-      if(offset<0)return;
-      started=true;
-      text=text.slice(offset);
-    }
     raw+=text;
     if(raw.length>40000)throw Error('Output too long');
+    if(!started){
+      const offset=raw.search(/\{\s*"blocks"\s*:/);
+      if(offset<0)return;
+      started=true;
+      text=raw.slice(offset);
+    }
     send('delta',{d:text});
   }
   for await(const chunk of response.body.pipeThrough(new TextDecoderStream())){
@@ -59,9 +74,9 @@ export async function readSearch(response,send) {
       if(event.type==='message_stop'){
         if(!links.size)throw Error('No search results');
         if(!ended)throw Error('Incomplete search response');
-        const page=JSON.parse(raw.replace(/\s*```\s*$/,''));
-        if(!Array.isArray(page?.blocks)||!page.blocks.length)throw Error('Empty output');
-        send('done',{output:{blocks:page.blocks,sources:[...links.values()]}});
+        const blocks=answerBlocks(raw);
+        if(!started)send('delta',{d:JSON.stringify({blocks})});
+        send('done',{output:{blocks,sources:[...links.values()]}});
         return;
       }
     }
