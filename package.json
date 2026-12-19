@@ -1,7 +1,7 @@
 {
   "name": "sayfig",
   "version": "0.4.0",
-  "description": "Sayfig 说画 — Give AI assistants a canvas to chart spending, compare commutes and draw weekly rides. Update the same visual as the conversation continues.",
+  "description": "Sayfig 说画 — Stream AI responses into charts, timelines and custom visuals, then update them in place on the next turn.",
   "type": "module",
   "exports": {
     ".": {

@@ -1,56 +1,71 @@
 ![Sayfig 说画](brand/assets/cover.svg)
 
-# Sayfig 说画
+# Watch an answer take shape
 
-**Watch an answer take shape.**　[中文](README.md) · [API guide in Chinese](docs/API.zh-CN.md) · [Contributing](CONTRIBUTING.md) · [Brand assets](brand/README.md)
+**Sayfig is a streaming visualization library for AI assistants.** Draw charts, timelines and custom graphics while the model responds. On the next turn, change the data or switch charts in place while keeping the rest of the page intact.
 
-Ask the AI assistant in a fitness app, “How far did I ride this week?” Sayfig draws a trail as the answer comes in.
-
-Monday’s 12 kilometres appear as 12 blue dots. Tuesday adds 18 red ones. By Sunday, a trail of 126 dots tells the story of the week.
+[Download source and offline demos](https://github.com/9963KK/sayfig/archive/refs/heads/main.zip) · [Quick start](#quick-start) · [API guide in Chinese](docs/API.zh-CN.md) · [中文](README.md)
 
 ![Seven daily rides form a winding trail of 126 dots, one per kilometre](docs/stream.gif)
 
-“Can you change Saturday’s ride from 28 to 32 kilometres?”
+**A week on one trail**　Each daily record adds a stretch of coloured dots, one per kilometre. Change Saturday’s ride from 28 to 32 kilometres and four more dots appear. The first five days stay in place. The same seven rides can also become seven flowers, one petal per kilometre. [See how both views are drawn](demo/art/garden.mjs).
 
-Four more dots appear on Saturday’s stretch. Sunday starts a little farther along, and the total goes from 126 to 130 kilometres. The first five days stay in place.
+## Answer a follow-up on the same chart
 
-**Sayfig gives your AI assistant a canvas that changes as you chat.** Readers can see the first part of a visual while the assistant is still answering. A follow-up can correct a value, add information or change how the same data is drawn.
+A product team asks how many new users each channel brought in. A bar chart makes the counts easy to compare. When someone asks “What share came from each channel?”, the model only needs to change the chart type. The doughnut chart reuses all four names and counts.
 
-## Where else can you use it?
+<picture>
+  <source media="(max-width: 620px)" srcset="docs/channels-mobile.png">
+  <img src="docs/channels.png" alt="Sample data shown as bars and a doughnut chart. Of 1,200 users, search brought in 480 (40%), referrals 300 (25%), ads 240 (20%) and direct visits 180 (15%).">
+</picture>
 
-| App | First question | Follow-up |
-| --- | --- | --- |
-| Expense tracker | “Where did my money go this month?” Show each category’s share in a doughnut chart. | “How much did I spend on each?” Switch to bars labelled with the amounts. |
-| Commute planner | “Should I take the train or a taxi?” Compare time, cost and walking distance in a table. | “What about cycling?” Add a third column alongside the first two. |
-| Project retrospective | “How did we ship this release?” Put design, development, testing and launch on a timeline. | “We shipped a day early.” Update the launch date and leave the other milestones in place. |
+- **Build an analytics assistant.** Switch charts, edit a title or undo an edit. If a streamed update fails, the canvas restores the last committed view.
+- **Prepare a project update.** Put milestones on a timeline and compare options in a table. Switch to slides for a meeting without another model call.
+- **Design your own visuals.** Start with 23 built-in components or [register a custom component](demo/art/studio.mjs) to decide how each record appears.
 
-Present the same content as a document, dashboard, magazine spread or slide deck. Sayfig includes 23 components and lets you design your own. For example, the same seven rides can bloom into seven flowers, one petal per kilometre.
+## Quick start
 
-## Try it
+**Try the demos.** [Download the ZIP](https://github.com/9963KK/sayfig/archive/refs/heads/main.zip), unzip it and open either file in your browser. Both use local sample data with Chinese labels. No installation or API key is required.
 
-[Download the source](https://github.com/9963KK/sayfig/archive/refs/heads/main.zip), unzip it and open either file in your browser. Both demos run on local sample data without an API key.
+| File | Try this |
+| --- | --- |
+| [demo/sayfig.html](demo/sayfig.html) | Play the ride data and switch to the flower view midweek. Watch the same records turn into petals. |
+| [demo/offline.html](demo/offline.html) | Switch to bars, filter to the weekend, then undo once. The full week returns and the bars stay. |
 
-- [A week on one trail](demo/sayfig.html) — Start playback and switch to the flower view midweek. Once all seven days arrive, change Saturday from 28 to 32 kilometres. The trail illustrates distance and does not trace a GPS route.
-- [Editing demo](demo/offline.html) — Switch from a line chart to bars, then filter to the weekend. Undo once to bring back the full week while keeping the bars.
+**Add Sayfig to your app.** Your app fetches data, runs calculations and calls the model. Sayfig renders the model’s structured output in the browser and updates the view as new data arrives.
 
-## Add Sayfig to your app
+Version 0.4.0 is available from source and has yet to be published to the public npm registry. Use Node.js 22. Run `npm ci` and `npm pack` in the repository root, then run `npm install /path/to/sayfig-0.4.0.tgz` in your app.
 
-Your app fetches data, calculates results and calls the model. Sayfig draws the model’s structured responses and updates the canvas on later turns.
-
-Version 0.4.0 is available from source and has yet to be published to the public npm registry. Use Node.js 22 and run these commands in the repository root.
-
-```sh
-npm ci
-npm run demo
-npm pack
-```
-
-Run `npm install /path/to/sayfig-0.4.0.tgz` in your app. Place `<gen-board></gen-board>` on the page and run this code in a browser module with a bundler. The line starts with Monday and Tuesday, then extends as Wednesday’s distance arrives.
+Place `<gen-board></gen-board>` on the page. To reproduce the channel comparison, start with the counts.
 
 ```js
 import 'sayfig/element'
 
 const board = document.querySelector('gen-board')
+const items = [
+  { label: 'Search', value: 480 },
+  { label: 'Referrals', value: 300 },
+  { label: 'Ads', value: 240 },
+  { label: 'Direct', value: 180 }
+]
+
+board.update({
+  blocks: [{ id: 'sources', type: 'chart', unit: 'users', items }]
+}, { final: true })
+```
+
+For the follow-up, switch to percentages on the same board.
+
+```js
+board.patch({ id: 'sources', path: '/type', value: 'donut' })
+```
+
+<details>
+<summary>Stream new records into a line chart</summary>
+
+Run this on the same page. Monday and Tuesday appear first. After 800 milliseconds, the line extends to Wednesday.
+
+```js
 const stream = board.begin()
 stream.write('{"blocks":[{"id":"ride","type":"trend","unit":"km","items":[')
 stream.write('{"label":"Mon","value":12},{"label":"Tue","value":18}')
@@ -60,19 +75,14 @@ stream.write(',{"label":"Wed","value":9}]}]}')
 stream.finish()
 ```
 
-To show the same distances as bars on the next turn, change just the chart type.
+Keep credentials on your server and forward the model response to the browser. Import `consumeSSE` from `sayfig` and call `await consumeSSE(response, board.begin())`. [See the integration example and event formats](docs/API.zh-CN.md#连接-sse-接口).
 
-```js
-board.patch({ id: 'ride', path: '/type', value: 'columns' })
-```
-
-Keep credentials on your server and forward the model response to the browser. Import `consumeSSE` from `sayfig` and call `await consumeSSE(response, board.begin())`. [See the integration example](docs/API.zh-CN.md#连接-sse-接口).
+</details>
 
 ## Technology stack
 
-- **TypeScript and Web Components** — Embed the canvas with `<gen-board>`. The package has no third-party runtime dependencies.
-- **JSON and SSE** — Apply incremental updates and restore the last committed view if the stream fails. The ride demo waits for each complete record so the first digit of 28 never appears as a two-kilometre ride.
-- **HTML and SVG** — Built-in components support five themes. The [ride demo](demo/art/studio.mjs) uses `registerComponent()` to draw the trail and flowers.
-- **esbuild and Playwright** — Build standalone demos and run the browser tests with `npm test` and a local installation of Chrome or Chromium.
+- **TypeScript, Web Components, HTML and SVG** — Embed the canvas with `<gen-board>`. The package has no third-party runtime dependencies.
+- **JSON and SSE** — Update the view as chunks arrive. The ride demo buffers each record so the first digit of 28 never appears as a two-kilometre ride.
+- **esbuild and Playwright** — Run `npm run demo` to build the standalone demos. Run `npm test` with Chrome or Chromium installed.
 
-A project license has yet to be selected. See the [contributing guide](CONTRIBUTING.md) for development plans and test instructions.
+A project license has yet to be selected. [Contributing](CONTRIBUTING.md) · [Brand assets](brand/README.md)
