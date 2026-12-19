@@ -1,9 +1,14 @@
-const W=700,H=460;const sum=ns=>ns.reduce((acc,x)=>acc+x,0);
-const weekdays=['周一','周二','周三','周四','周五','周六','周日'];
-export function garden(km,route=false){
+const sum=ns=>ns.reduce((acc,x)=>acc+x,0);
+export const weekdays=['周一','周二','周三','周四','周五','周六','周日'];
+export const colors=['#224c99','#d84226','#eb9b18','#157568','#224c99','#d84226','#eb9b18'];
+// 固定每公里的步长，留出周六再增加四公里的空间。
+export const capacity=130;
+const maps=new Map();
+export function garden(km,route,narrow){
+ const [W,H]=narrow?[356,458]:[760,512];
  const days=weekdays, total=sum(km);
   const ink='var(--ink)',stem='var(--stem)',quiet='var(--fine)',paper='var(--paper)';
-  const palette=['blueprint','poppy','amber','ocean','blueprint','poppy','amber'].map(c=>'var(--'+c+')');
+  const palette=colors;
   const NS='http://www.w3.org/2000/svg',pi=Math.PI;
   const point=(x,y)=>x.toFixed(2)+','+y.toFixed(2);
   const polar=(r,a)=>point(r*Math.cos(a),r*Math.sin(a));
@@ -21,9 +26,9 @@ export function garden(km,route=false){
     const bike=circle(6,11,4.8,'none','stroke="'+ink+'" stroke-width="1.4"')+
       circle(23,11,4.8,'none','stroke="'+ink+'" stroke-width="1.4"')+
       line('M6 11 11 3.5 15 11H6M15 11 20 3.5H11L9 1H7M23 11 19 .5H22',ink,1.3);
-    return block(pad,y-14,bike)+label(pad+37,y,(route?'一线骑完':'一周花事'),small?14:20,'start',ink,650)
+    return block(pad,y-14,bike)+label(pad+37,y,'七日骑行',small?14:17,'start',ink,650)
       +label(pad-2,y+sz*.95,total+'<tspan dx="5" font-size="'+(small?15:19)+'">km</tspan>',sz,'start',ink,500,'digit')
-      +label(pad,y+sz*.95+(small?22:26),legend,small?11.5:18,'start',quiet);
+      +label(pad,y+sz*.95+(small?22:26),legend,small?11.5:14,'start',quiet);
   }
   function flower(i,r,details){
     const n=km[i], pigment=palette[i], hole=Math.max(11.3,r*.28),base=hole*.88;
@@ -65,19 +70,19 @@ export function garden(km,route=false){
         const d='M0 0 Q'+point(length*.29,-thick*1.6)+' '+point(length,0)+' Q'+point(length*.53,thick)+' 0 0Z';
         leaves+='<g class="leaf">'+block(lx,ly,paint(d,stem,k?.86:1)+line('M0 0 Q'+point(length*.42,-thick*.39)+' '+point(length*.88,-.5),paper,.84,.85),'scale('+sign+',1) rotate('+(-37+(i%3)*11)+')')+'</g>';
       }
-      const name=opt.labels?'<rect x="-16" y="'+(-r-21)+'" width="32" height="17" fill="'+paper+'"/>'+label(0,-r-8,days[i],narrow?11.8:17,'middle',quiet,550):'';
+      const name=opt.labels?'<rect x="-16" y="'+(-r-21)+'" width="32" height="17" fill="'+paper+'"/>'+label(0,-r-8,days[i],narrow?11.8:15,'middle',quiet,550):'';
       blooms+='<g class="bloom" data-day="'+i+'">'+block(x,y,circle(0,0,r*1.02,paper)+flower(i,r,opt.labels)+'<g class="stamp">'+name+'</g>')+'</g>';
     });
     return '<g class="stalks">'+stalks+'</g><g class="leaves">'+leaves+'</g><g class="blooms">'+blooms+'</g>'+headline(w,h,'每瓣 1 km');
   }
-  function journey(w,h,opt){
+  function mapGeometry(w,h){
     const small=w<615, pp=(x,y)=>point(x*w,y*h);
     let d='M'+pp(.094,.385)+' C'+pp(.246,.48)+' '+pp(.248,.065)+' '+pp(.541,.119)+' S'+pp(.996,.318)+' '+pp(.797,.4)+' C'+pp(.637,.466)+' '+pp(.435,.252)+' '+pp(.354,.446)+' C'+pp(.28,.625)+' '+pp(.858,.542)+' '+pp(.889,.735)+' C'+pp(.929,.983)+' '+pp(.661,.848)+' '+pp(.42,.777)+' S'+pp(.028,.649)+' '+pp(.149,.876);
     if(small)d='M'+pp(.11,.319)+' C'+pp(.377,.46)+' '+pp(.528,.022)+' '+pp(.761,.11)+' S'+pp(.933,.395)+' '+pp(.678,.395)+' C'+pp(.42,.395)+' '+pp(.093,.483)+' '+pp(.128,.601)+' C'+pp(.183,.765)+' '+pp(.691,.45)+' '+pp(.855,.614)+' S'+pp(.714,.96)+' '+pp(.497,.831)+' S'+pp(.093,.715)+' '+pp(.168,.918);
     const path=document.createElementNS(NS,'path');path.setAttribute('d',d);
-    const len=path.getTotalLength(),step=len/130,mark=step*.335;
-    const at=f=>path.getPointAtLength(f*step), marks=Array.from({length:130},(_,k)=>at(k+.5));
-    let ground='',foot='',text='';
+    const len=path.getTotalLength(),step=len/capacity,mark=step*.335;
+    const at=f=>path.getPointAtLength(f*step), marks=Array.from({length:capacity},(_,k)=>at(k+.5));
+    let ground='';
     for(const [x,y,s] of [[1.009,-.023,.79],[-.07,.877,1.14],[.562,1.15,1.09]]){
       for(let j=1;j<=13;j++){
         let ridge='';
@@ -88,7 +93,14 @@ export function garden(km,route=false){
         ground+=line(ridge+' Z',stem,.7,.18);
       }
     }
-    const taken=[[0,0,small?132:201,small?108:148]];
+    return {d,mark,marks,at,ground};
+  }
+  function journey(w,h){
+    if(!maps.has(w))maps.set(w,mapGeometry(w,h));
+    const {d,mark,marks,at,ground}=maps.get(w);
+    const small=w<615;
+    let foot='',text='';
+    const taken=[[0,0,small?137:201,small?108:148]];
     let start=0;
     km.forEach((n,i)=>{
       foot+='<g data-trail="'+i+'">';
@@ -96,12 +108,12 @@ export function garden(km,route=false){
         const pt=marks[start+k];
         foot+=circle(pt.x,pt.y,mark,palette[i],'data-km="'+(start+k+1)+'" style="--wait:'+Math.round(k/n*690)+'ms"');
       }
-      if(opt.labels){
-        const bw=small?53:85,bh=small?20:25;
+      if(n){
+        const bw=small?53:75,bh=small?20:25;
         let best={cost:Infinity};
         for(const fraction of [.5,.38,.62,.27,.73]){
           const base=at(start+n*fraction);
-          for(let dist=small?22:32;dist<113;dist+=6){
+          for(let dist=small?22:29;dist<113;dist+=6){
             for(let a=0;a<2*pi-.001;a+=pi/12){
               const x=base.x+Math.cos(a)*dist,y=base.y+Math.sin(a)*dist;
               const l=x-bw/2,t=y-bh/2,r=x+bw/2,b=y+bh/2;
@@ -120,12 +132,23 @@ export function garden(km,route=false){
           const dx=base.x-x,dy=base.y-y;
           const q=Math.min((bw*.5)/Math.abs(dx),(bh*.55)/Math.abs(dy));
           text+=line('M'+point(x+q*dx,y+q*dy)+' L'+point(x+dx*.74,y+dy*.74),quiet,.92,.82);
-          text+=label(x,y+(small?4:5),days[i]+'  '+n,small?12:17,'middle',ink,580);
+          text+=label(x,y+(small?4:5),days[i]+'  '+n,small?12:15,'middle',ink,580);
         }
       }
       foot+='</g>';start+=n;
     });
-    return '<g>'+ground+'</g><g class="dots">'+foot+'</g><g class="labels">'+text+'</g>'+headline(w,h,'每点 1 km · 示意');
+    const first=at(0),last=at(total),prev=at(Math.max(0,total-.5));
+    const angle=Math.atan2(last.y-prev.y,last.x-prev.x)*180/pi;
+    // 收齐七天后，把引导线收在最后一个点旁。
+    const length=km.length===7?total:capacity;
+    const guide='<path d="'+d+'" pathLength="'+capacity+'" stroke-dasharray="'+length+' '+capacity+'" stroke="'+quiet+'" opacity=".36" stroke-width=".82" fill="none"/>';
+    const startPin=circle(first.x,first.y,mark*.73,ink);
+    const endPin=km.length===7?'<g class="finish">'+block(last.x,last.y,paint('M0 -4L7 0 0 4Z',ink),'rotate('+angle+')')+'</g>':'';
+    return '<g>'+ground+guide+startPin+'</g><g class="dots">'+foot+'</g><g class="labels">'+text+'</g>'+headline(w,h,'一点一公里 · 示意路径')+endPin;
   }
-  return (route?journey:herbarium)(W,H,{labels:true});
+  const title=route?'一线骑完':'一周花事';
+  const summary=km.map((n,i)=>days[i]+n+' 公里').join('，');
+  const alt=title+'，合计 '+total+' 公里，'+summary;
+  return '<svg viewBox="0 0 '+W+' '+H+'" role="img" aria-label="'+alt+'">'+
+    (route?journey(W,H):herbarium(W,H,{labels:true}))+'</svg>';
 }

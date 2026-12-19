@@ -6,11 +6,15 @@
 
 Sayfig turns streaming JSON into an editable interface. A browser can draw the first part of a response while the model is still generating the rest. On the next turn, update one block by ID or switch a chart without resending its data.
 
-![Seven rides become a bouquet and a growing trail](docs/stream.gif)
+## A week on one trail
 
-A week of rides tells two stories. Each flower represents one day, with one petal per kilometre. Each dot on the trail adds one kilometre to the running total. Both views share the same stream.
+![Seven daily rides form a winding trail of 126 dots, one per kilometre](docs/stream.gif)
 
-Open [the interactive introduction](demo/sayfig.html) from the downloaded source. It simulates SSE locally and needs no API key. The artwork is a [custom component](demo/art/studio.mjs). The core ships with 23 components, four layouts and five themes. Try [the editing demo](demo/offline.html) to change a chart or undo an edit.
+Monday starts with 12 blue dots. Tuesday adds 18 red ones. By Sunday the trail stretches to 126 kilometres. Each dot represents one kilometre along an illustrative route.
+
+Open [the interactive introduction](demo/sayfig.html) from the downloaded source. Change Saturday from 28 to 32 kilometres and watch the trail extend without moving the first five days. Switch to the flower view at any time to see the same data as petals. The [custom component](demo/art/studio.mjs) uses a local SSE simulation and needs no API key.
+
+The core ships with 23 components, four layouts and five themes. Try [the editing demo](demo/offline.html) to change a chart or undo an edit.
 
 ## Run locally
 

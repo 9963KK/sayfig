@@ -173,27 +173,58 @@ test('the Sayfig demo streams one record at a time and preserves existing artwor
       return [root.querySelectorAll('[data-petal]').length,root.querySelectorAll('[data-km]').length];
     });
     await p.waitForFunction(()=>document.querySelector('gen-board').snapshot);
-    assert.deepEqual(await totals(),[126,126]);
+    assert.deepEqual(await totals(),[0,126]);
+    assert.equal(await p.locator('[data-view=route]').getAttribute('aria-pressed'),'true');
+    assert.equal(await p.locator('gen-board svg').count(),1);
     assert.equal(await p.locator('#nameplate [data-piece]').count(),5);
     assert.ok(await p.locator('#replay').isHidden());
     for(const width of [1240,390,320]) {
       await p.setViewportSize({width,height:920});
+      await p.waitForFunction(portrait=>{
+        const box=document.querySelector('gen-board').shadowRoot.querySelector('svg').viewBox.baseVal;
+        return (box.width < box.height)===portrait;
+      },width<520);
       assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+      assert.equal(await p.locator('gen-board .labels text').count(),7);
       if(process.env.CANVAS_SHOTS)await p.screenshot({path:process.env.CANVAS_SHOTS+'/sayfig-'+width+'.png',fullPage:true});
     }
     await p.evaluate(()=>{
       const b=document.querySelector('gen-board');
-      window.first=b.shadowRoot.querySelector('[data-petal]');
+      window.prefix=[...b.shadowRoot.querySelectorAll('[data-km]')].slice(0,77)
+        .map(node=>({node,x:node.cx.baseVal.value,y:node.cy.baseVal.value}));
       document.getElementById('more').click();
     });
-    assert.deepEqual(await totals(),[130,130]);
-    assert.ok(await p.evaluate(()=>window.first===document.querySelector('gen-board').shadowRoot.querySelector('[data-petal]')));
+    assert.deepEqual(await totals(),[0,130]);
+    assert.ok(await p.evaluate(()=>{
+      const dots=document.querySelector('gen-board').shadowRoot.querySelectorAll('[data-km]');
+      return window.prefix.every(({node,x,y},i)=>node===dots[i] && x===node.cx.baseVal.value && y===node.cy.baseVal.value);
+    }));
+    await p.click('[data-view=flowers]');
+    assert.deepEqual(await totals(),[130,0]);
+    await p.click('[data-view=route]');
+    assert.deepEqual(await totals(),[0,130]);
+    await p.click('#more');
+    assert.deepEqual(await totals(),[0,126]);
     await p.evaluate(()=>{
       document.getElementById('watch').click();
       document.getElementById('next').click();
     });
-    assert.deepEqual(await totals(),[30,30]);
+    assert.deepEqual(await totals(),[0,30]);
+    await p.click('[data-view=flowers]');
+    assert.deepEqual(await totals(),[30,0]);
+    await p.click('#next');
+    assert.deepEqual(await totals(),[39,0]);
+    await p.click('[data-view=route]');
+    assert.deepEqual(await totals(),[0,39]);
     assert.equal(await p.evaluate(()=>document.querySelector('gen-board').snapshot),null);
+    for(const km of [62,77,105,126]){
+      await p.click('#next');
+      assert.deepEqual(await totals(),[0,km]);
+    }
+    assert.equal(await p.locator('#exhibit').getAttribute('data-run'),'done');
+    await p.click('#next');
+    assert.deepEqual(await totals(),[0,12]);
+    assert.equal(await p.locator('#exhibit').getAttribute('data-run'),'paused');
   } finally {
     await p.close();
   }

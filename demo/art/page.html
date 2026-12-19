@@ -26,22 +26,30 @@ h2{font-size:clamp(24px,3vw,40px);letter-spacing:-.045em;line-height:1.35}
 .buttons{gap:21px;flex-wrap:wrap;margin-top:32px;font-size:15px}
 .black{padding:11px 20px;background:var(--ink);color:var(--paper);text-align:center}
 .black:hover:not(:disabled){background:var(--blueprint);color:white}
-.eyebrow{font-size:13px;letter-spacing:.015em;line-height:1.4;color:var(--fine);margin-bottom:14px}
-.section{display:grid;grid-template-columns:1.1fr 1fr;align-items:end;gap:22px;border-top:1.5px solid;padding:26px 0}
-.section p{font-size:15px;color:var(--fine);line-height:1.85}
-#exhibit{border:1px solid var(--rule);scroll-margin:32px}
-.summary{padding:12px 18px;background:var(--ink);color:var(--paper)}
-.summary span{gap:9px;font-size:15px}#status:before{content:'';width:10px;height:10px;border-radius:50%;background:var(--poppy)}
-[data-run=paused] #status:before{background:var(--amber)}
-[data-run=done] #status:before{background:#5ada91}
-gen-board{display:block;min-height:150px}
-#week{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));border-top:1px solid var(--rule)}
-#week div{display:flex;align-items:center;justify-content:center;gap:9px;padding:11px 2px;color:var(--fine);font-size:13px}
-#week b{color:var(--ink);font-size:17px}#week b:empty:before{content:"·";opacity:.4}
+#demo{border-top:1.5px solid;padding-top:24px;scroll-margin-top:16px}
+#views{display:flex;gap:24px}
+#views button{color:var(--fine);font-size:16px;padding:6px 0;border-bottom:2px solid transparent}
+#views [aria-pressed=true]{color:var(--ink);font-weight:650;border-color:currentColor}
+#exhibit{container-type:inline-size;display:grid;grid-template-columns:minmax(0,1fr) clamp(290px,28%,336px);margin-top:22px;border:1px solid var(--rule)}
+gen-board{display:block;align-self:center;min-width:0;aspect-ratio:760/512;background:#f7f3e7}
+.console{display:flex;flex-direction:column;min-width:0;border-left:1px solid var(--rule);font-size:14px}
+.summary{padding:14px 18px;border-bottom:1px solid var(--rule);font-weight:600}
+.summary span{gap:9px;font-variant-numeric:tabular-nums}
+#status:before{content:'';width:9px;height:9px;border-radius:50%;background:var(--poppy)}
+[data-run=paused] #status:before{background:#dc9413}
+[data-run=done] #status:before{background:var(--ocean)}
+#week{display:grid;flex:1;margin:10px 18px;font-variant-numeric:tabular-nums}
+#week div{display:flex;align-items:center;justify-content:space-between;gap:9px;padding:4px 9px;color:var(--fine)}
+#week div:before{content:"";width:9px;height:9px;border-radius:50%;background:var(--day)}
+#week div:has(b:empty):before{background:var(--rule)}
+#week b{color:var(--ink);font-size:16px;margin-left:auto}
+#week b:not(:empty):after{content:' km';font-size:12px;font-weight:400}
+#week b:empty:before{content:"·";opacity:.4}
 #week div.last{background:var(--ink);color:white}#week div.last b{color:white}
-.toolbar{padding:18px 0;gap:15px;flex-wrap:wrap;font-size:15px}
-.toolbar .buttons{margin:0;gap:18px}
-label{display:flex;align-items:center;gap:6px}input{accent-color:var(--blueprint);width:17px;height:17px;margin:0}
+.toolbar{padding:15px 18px;border-top:1px solid var(--rule)}
+.toolbar .buttons{margin:0 0 14px;gap:18px}
+.toolbar .black{padding:8px 18px}
+label{display:flex;align-items:center;gap:6px;cursor:pointer}input{accent-color:var(--blueprint);width:17px;height:17px;margin:0}
 aside{background:#edebe3;padding:13px 15px;display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;font-size:14px}
 code{white-space:pre-wrap;overflow-wrap:anywhere;font:14px/1.6 monospace}
 #gate{margin-left:auto;color:var(--fine)}
@@ -53,18 +61,33 @@ code{white-space:pre-wrap;overflow-wrap:anywhere;font:14px/1.6 monospace}
 .hero-line .buttons{margin:0}
 .hero-line p{font-size:16px;color:var(--fine);margin-top:5px}
 .brand b{font-weight:650}
+@media(max-width:1050px){
+#exhibit{grid-template-columns:1fr}
+.console{border-left:0;border-top:1px solid var(--rule)}
+#week{grid-template-columns:repeat(7,minmax(0,1fr));margin:0}
+#week div{flex-direction:column;gap:0;font-size:12px;padding:5px 0}
+#week div:before{display:none}
+#week b{margin-left:0}
+#week b:not(:empty):after{content:''}
+.summary{padding:10px 14px}
+.toolbar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.toolbar .buttons{margin:0}
+}
 @media(max-width:780px){
 main{width:90%}header{padding:12px 0}.brand{gap:5px}.brand b{font-size:18px}
 #mini svg{width:29px}nav{gap:12px;font-size:13px}.version{display:none}
 #nameplate{width:100%}.hero{padding-bottom:24px}.hero-line{gap:18px;margin-top:24px}
 .hero-line p{font-size:14px}.buttons{gap:16px;font-size:14px}
-.section{grid-template-columns:1fr;gap:12px;padding:18px 0}
-#week div{flex-direction:column;gap:0;font-size:12px;padding:5px 0}
-.summary{padding:10px}.summary span{font-size:14px}#week b{font-size:15px}
-.toolbar{font-size:14px}.toolbar .buttons{font-size:14px}
+#demo{padding-top:18px}
+#demo>.split{align-items:flex-start;flex-direction:column;gap:8px}
+#views button{font-size:15px}
+#exhibit{margin-top:14px}
+#week b{font-size:15px}
+.toolbar{padding:12px}
 #gate{margin:0;display:block;width:100%}
 .foot{font-size:13px}
 }
+@container(width < 520px){gen-board{aspect-ratio:356/458}}
 @media(max-width:360px){.brand b{font-size:16px}.buttons{gap:9px}.black{padding:10px 12px}}
 </style></head>
 <body><main id="top">
@@ -79,18 +102,32 @@ main{width:90%}header{padding:12px 0}.brand{gap:5px}.brand b{font-size:18px}
     <div class="buttons"><button id="watch" class="black">播放骑行数据流 ↓</button><button id="replay" class="under">重播字标 ↻</button></div>
   </div>
 </section>
-<section class="section" id="demo"><div><div class="eyebrow">Fig. 01</div><h2>七天里程，两种读法</h2></div>
-<p>花束里，每天开一朵花，每片花瓣代表 1 公里。轨迹上，每骑 1 公里就多一个点。试试把周六增加 4 公里，看哪部分会跟着变。</p></section>
-<section id="exhibit">
-<div class="summary" role="status"><span id="status"></span><span id="total"></span></div>
-<gen-board layout="flow" aria-label="骑行记录同步绘制"></gen-board>
-<div id="week"></div></section>
-<div class="split toolbar">
-<div class="buttons"><button id="play" class="black">重播</button><button class="under" id="next">下一条</button><button class="under" id="reset">从头播放</button></div>
-<label><input type="checkbox" id="more">把周六从 28 改为 32 公里</label>
-</div>
-<aside><b>当前输入</b><code id="raw"></code><span id="gate"></span></aside>
-<p class="caption">本地样例通过 SSE 分片发送，不调用模型。路径仅为示意。花朵与路线由示例注册的自定义组件绘制。</p>
+<section id="demo" aria-labelledby="demo-title">
+  <div class="split">
+    <h2 id="demo-title">一周骑了多远？</h2>
+    <div id="views" role="group" aria-label="选择构图">
+      <button data-view="route" aria-pressed="true">一线骑完</button>
+      <button data-view="flowers" aria-pressed="false">一周花事</button>
+    </div>
+  </div>
+  <div id="exhibit">
+    <gen-board layout="flow" aria-label="七日骑行记录"></gen-board>
+    <div class="console">
+      <div class="summary" role="status"><span id="status"></span><span id="total"></span></div>
+      <div id="week"></div>
+      <div class="toolbar">
+        <div class="buttons">
+          <button id="play" class="black">重播</button>
+          <button class="under" id="next">下一条</button>
+          <button class="under" id="reset">从头播放</button>
+        </div>
+        <label><input type="checkbox" id="more">把周六从 28 改为 32 公里</label>
+      </div>
+    </div>
+  </div>
+  <aside><b>当前输入</b><code id="raw"></code><span id="gate"></span></aside>
+  <p class="caption">每个点代表 1 公里，路线仅作示意。切换到「一周花事」，同一公里会变成一片花瓣。演示在本地模拟 SSE 数据流。</p>
+</section>
 <div class="foot"><b>sayfig　 v{{VERSION}}</b><a href="#top">回到顶部 ↑</a></div>
 </main>
 <script>/*script*/</script>
