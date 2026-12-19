@@ -20,6 +20,10 @@ test('one series, different questions, same facts',()=>{
   }
   const q='一家面包店'+answer+'画出变化趋势，哪个月增长最多？';
   assert.equal(understand({question:q,answer:'四月增长最多。'}).source,'question');
+  for(const summary of ['四月增长最多，比三月多卖了 44 个。','4 月增长最多，比 3 月多卖了 44 个。','四月增长最多，增加了 44 个。']){
+    const b=expectBlock({question:q,answer:summary},'trend');
+    assert.deepEqual(b.items.map(x=>x.value),amounts);
+  }
   assert.equal(understand({question:'一共多少个？',answer}).action,'text');
   for(const question of ['只用文字描述趋势','别画图，比较一下','翻译以下表格','你好','No charts please','只要文字就行','不用图表，比较高低']){
     assert.equal(understand({question,answer:question==='你好'?'你好！':answer}).action,'text',question);

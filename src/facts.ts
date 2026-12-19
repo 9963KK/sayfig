@@ -32,6 +32,8 @@ function row(label:string, raw:string, common?:string):Observation | undefined {
   label = label.trim();
   const match = raw.trim().match(number);
   if (!match || !label || label.length > 40 || (!period(label) && /[?？!！。，,:：=≈<>~～|/{}\d]/.test(label))) return;
+  // Relative changes in a conclusion refer to the series, not additional observations.
+  if (/^(?:相比|相较|比|较).{1,18}(?:多|少|高|低|增|降|涨|减)|(?:增加了|增长了|减少了|下降了|多卖了|少卖了)$/.test(label)) return;
   if (/^(?:一共|共有|约|共|总共|合共|预计|大约|约为|截至|超过|不到)|(?:大约|约为?|超过|不到|至少|至多|将近|近|约有)$/.test(label)) return;
   const value = Number(match[1].replace('−','-'));
   const unit = match[2]?.replace('％','%') ?? common;
@@ -108,7 +110,8 @@ export function readFacts(text:string): Facts | null | undefined {
       if (!items.some(Boolean)) {
         // A final blank or malformed row is just as important as a blank in the middle.
         const [key] = sentence.split(/[:：=\s]/);
-        if (period(key) || (vertical.length && /[:：=]/.test(sentence))) return null;
+        if ((period(key) && (key===sentence || vertical.length || /[:：=]/.test(sentence))) ||
+            (vertical.length && /[:：=]/.test(sentence))) return null;
         continue;
       }
       if (items.some(x=>!x)) return null;

@@ -714,7 +714,7 @@ test('chat supplements a finished text reply once, preserves sources and origina
     await p.route(url,r=>r.fulfill({body:html,contentType:'text/html'}));
     await p.route('https://jcchapi.com/api/sayfig/chat',r=>{
       requests.push(r.request().postDataJSON());
-      const text={type:'text',text:requests.length===1?'二月最高。':sales};
+      const text={type:'text',text:requests.length===1?'二月最高，比一月多卖了 39 个。':sales};
       const output={blocks:[text],format:'prose',sources:[{title:'样例',url:'https://example.org/'}]};
       return r.fulfill({contentType:'text/event-stream',headers:{'access-control-allow-origin':'https://9963kk.github.io'},
         body:'event: delta\ndata: '+JSON.stringify({d:JSON.stringify({blocks:[text]})})+'\n\nevent: done\ndata: '+JSON.stringify({output})+'\n\n'});
@@ -727,12 +727,12 @@ test('chat supplements a finished text reply once, preserves sources and origina
     }
     await ask(sales+'哪个月最高？');
     assert.deepEqual(await p.locator('.col-cell b').allTextContents(),['126','165','148']);
-    assert.equal(await p.locator('gen-board .text').innerText(),'二月最高。');
+    assert.equal(await p.locator('gen-board .text').innerText(),'二月最高，比一月多卖了 39 个。');
     assert.equal(await p.locator('details.sources a').count(),1);
     assert.equal(await p.locator('gen-board .save-image').count(),1);
     await ask('只用文字回答，趋势如何？');
     assert.equal(await p.locator('.turn:last-child .save-image').count(),0);
-    assert.deepEqual(JSON.parse(requests[1].history[0].a).blocks,[{type:'text',text:'二月最高。'}]);
+    assert.deepEqual(JSON.parse(requests[1].history[0].a).blocks,[{type:'text',text:'二月最高，比一月多卖了 39 个。'}]);
     await ask('走势怎么样？');
     assert.equal(await p.locator('.turn:last-child .tr-pt').count(),3);
     await p.reload();
