@@ -63,4 +63,4 @@ if (result.action === 'render') {
 
 本地解析以中文和常见标记为主，每次识别一组数据。支持的单位和格式见 [提取规则](../src/facts.ts)。复杂长文、带引号的 CSV、多个数值列、跨轮指代、正则无法识别的单位和隐含关系，建议由上游传入明确的记录或完整画布。规则不执行求和、事实核验、单位换算或联网查询。不同来源的记录冲突时保留原文，避免自行拼接。即使标签和单位一致，也要由业务方确认数据能否相加和整体范围是否完整。
 
-[判断示例和反例](../tests/understand.test.mjs) · [查看实现](../src/understand.ts)
+[技术决策与验证](DECISIONS.zh-CN.md) · [判断示例和反例](../tests/understand.test.mjs) · [查看实现](../src/understand.ts)
