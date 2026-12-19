@@ -6,8 +6,11 @@ function events(data,finish='end_turn',text='```json\n{"blocks":[{"type":"text",
   const start=block=>({type:'content_block_start',content_block:block});
   const blocks=[
     start({type:'thinking',thinking:'private'}),
-    start({type:'text',text:'ignored preamble'}),
-    start({type:'web_search_tool_result',content:data}),
+    ...(data===null?[]:[
+      start({type:'text',text:'ignored preamble'}),
+      start({type:'server_tool_use',name:'web_search'}),
+      start({type:'web_search_tool_result',content:data})
+    ]),
     {type:'content_block_delta',delta:{type:'text_delta',text}},
     {type:'message_delta',delta:{stop_reason:finish}},{type:'message_stop'}
   ];
@@ -32,6 +35,13 @@ test('search uses the current Shanghai date, one hosted tool and only real sourc
   assert.equal(result.at(-1).event,'done');
   assert.deepEqual(result.at(-1).data.output,{blocks:[{type:'text',text:'检索结果'}],sources:[{title:link.title,url:link.url}]});
   assert.doesNotMatch(JSON.stringify(result),/secret|private|ignored/);
+});
+test('a direct answer can stream without calling the available search tool',async()=>{
+  const result=[];
+  const output={blocks:[{type:'text',text:'你好'}]};
+  await readSearch(events(null,'end_turn',JSON.stringify(output)),(event,data)=>result.push({event,data}));
+  assert.deepEqual(result.map(r=>r.event),['delta','done']);
+  assert.deepEqual(result[1].data.output,{...output,sources:[]});
 });
 test('search accepts plain prose and citation wrappers without printing raw JSON',async()=>{
   const links=[{type:'web_search_result',url:'https://example.org/'}];

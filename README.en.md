@@ -140,7 +140,7 @@ export function renderAnswer(response) {
 <details>
 <summary>Hosted demo limits and data handling</summary>
 
-The demo uses DeepSeek V4.1 Flash and allows up to 10 requests per IP and 100 sitewide each day. Chats are saved in the current browser. Messages, attachment text and recent context are sent to the model. Weather and news questions can turn on web search automatically. Toggle the globe before sending to control whether the search service receives keywords. Search results are linked below the answer. Please leave out sensitive information.
+The demo uses DeepSeek V4.1 Flash and allows up to 10 requests per IP and 100 sitewide each day. Chats are saved in the current browser. Messages, attachment text and recent context are sent to the model. Web search is available by default in every conversation. When a lookup is needed, the search service receives the query and the answer includes links to the results. Please leave out sensitive information.
 
 </details>
 

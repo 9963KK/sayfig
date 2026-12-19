@@ -147,10 +147,6 @@ textarea::placeholder{color:#83837e}
 #editing button{margin-left:auto}
 .picker-button{gap:7px;padding:7px 11px;border-radius:20px;color:#41423e;font-size:14px;white-space:nowrap}
 .picker-button:hover,.picker-button[aria-expanded=true],#choice:not([value=auto]){background:var(--light)}
-#web{display:flex;align-items:center;justify-content:center;gap:6px;padding:7px 11px;border-radius:20px;color:#5c5d58;font-size:14px;white-space:nowrap}
-#web svg{width:18px;height:18px}
-#web:hover{background:var(--light)}
-#web[aria-pressed=true]{background:#e8efff;color:#204dbe}
 .sources{margin:14px 0 0;font-size:13px;color:var(--muted)}
 .sources summary{display:flex;align-items:center;gap:6px;list-style:none;width:fit-content;border-radius:9px;padding:4px 7px;margin-left:-6px}
 .sources summary::-webkit-details-marker{display:none}
@@ -211,7 +207,7 @@ textarea::placeholder{color:#83837e}
  .drawer aside{display:flex;animation:drawer .24s var(--ease)}
  .drawer #veil{display:block;position:fixed;inset:0;background:#14151a40;z-index:4;animation:appear .18s var(--ease)}
  #find{font-size:16px}
- #choice,#web{padding:7px 8px;gap:5px}
+ #choice{padding:7px 8px;gap:5px}
  header{height:56px;padding:0 10px;gap:2px}
  .model{font-size:14px;padding:8px 6px}
  #about{left:-30px}
@@ -240,8 +236,6 @@ textarea::placeholder{color:#83837e}
 @media(max-width:380px){
  header>a{display:none}
  .example{font-size:12px}
- #web span{display:none}
- #web{width:33px;padding:7px}
  #choice{padding:6px;gap:4px}
  .controls{gap:3px}
 }
@@ -284,7 +278,7 @@ textarea::placeholder{color:#83837e}
           <div>每个 IP <b>10 次 / 天</b></div>
           <div>全站共用 <b>100 次 / 天</b></div>
           <p>每天北京时间 00:00 重置。切换艺术风格不消耗额度。</p>
-          <p>天气、新闻等问题会自动点亮「联网」，发送前可关闭。联网时，搜索关键词会交给搜索服务。</p>
+          <p>默认支持联网。需要查询时，搜索服务会收到关键词，回答下方会显示搜索来源。</p>
           <p>问题、附件文字和最近几轮对话会交给 DeepSeek。历史记录保存在当前浏览器。</p>
         </div>
       </details>
@@ -305,7 +299,6 @@ textarea::placeholder{color:#83837e}
               <input id="upload" type="file" hidden accept=".txt,.csv,.json,.md">
               <button type="button" id="file" class="icon" data-icon="plus" aria-label="添加文本或数据文件"></button>
               <button type="button" id="choice" aria-label="选择艺术风格"></button>
-              <button type="button" id="web" data-icon="globe" aria-pressed="false" aria-label="联网搜索"><span>联网</span></button>
             </div>
             <button id="send" class="icon" aria-label="发送消息" disabled></button>
           </div>

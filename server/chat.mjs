@@ -100,7 +100,8 @@ createServer(async(req,res)=>{
     }
     const body=JSON.parse(Buffer.concat(chunks).toString());
     messages=requestMessages(body);
-    search=body?.search===true;
+    // Older clients can still explicitly opt out. New conversations have the tool by default.
+    search=body?.search!==false;
   }catch{return reject(400)}
   if(!messages)return reject(400);
   if(active>=5)return reject(503);

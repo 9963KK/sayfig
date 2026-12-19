@@ -67,7 +67,7 @@ for(const [id,label,prompt] of prompts) {
   };
 }
 const online=location.protocol!=='file:';
-$('#notice').textContent='回答由 AI 生成，请核对重要信息。请勿发送敏感内容。';
+$('#notice').textContent='AI 会按需联网查询，请核对重要信息。请勿发送敏感内容。';
 if(!online) {
   $('#notice').textContent='实时对话需要访问在线服务。';
   const link=add($('#notice'),'a',' 打开在线版 ↗');
@@ -77,17 +77,6 @@ if(!online) {
 document.addEventListener('click',e=>{if(!info.contains(e.target))info.open=false});
 document.addEventListener('focusin',e=>{if(!info.contains(e.target))info.open=false});
 picker(choice,'auto','选择艺术风格');
-
-const web=$('#web');
-let webOverride=null;
-function webActive(){
-  if(webOverride!==null)return webOverride;
-  const q=input.value.trim();
-  if(attachment||q.length>240||/(不要|不用|别|无需|不必)(再|去)?(联网|搜索|上网)|离线|不联网|do not search/i.test(q))return false;
-  if(current?.turns.at(-1)?.search&&/^(那|那么|再看)?(明天|后天|今天|昨天|下周|周末|现在|其他城市)/.test(q))return true;
-  return /联网|上网查|搜索一下|搜一下|查一下|新闻|最新|实时|天气|气温|汇率|股价|热搜|近况|赛况|\b(weather|news|latest|search the web|live scores)\b/i.test(q);
-}
-web.onclick=()=>{webOverride=!webActive();refresh()};
 
 const find=$('#find'),search=$('#search'),dialog=$('#deletion');
 function searchMode(show) {
@@ -164,10 +153,6 @@ function historyList() {
 }
 
 function refresh() {
-  const active=webActive();
-  web.setAttribute('aria-pressed',String(active));
-  web.title=active?(webOverride===null?'本次将自动联网，点击关闭':'本次将联网搜索，点击关闭'):'开启本次联网搜索';
-  if(online)$('#notice').textContent=active?'联网时会将关键词交给搜索服务。请勿发送敏感内容。':'回答由 AI 生成，请核对重要信息。请勿发送敏感内容。';
   const action=pending?'stop':'send';
   if(send.dataset.action!==action){
     send.innerHTML=icon(action);
@@ -185,8 +170,7 @@ function refresh() {
   app.classList.toggle('is-editing',!!editing);
   app.classList.toggle('working',!!pending);
 }
-function setDraft({text='',file=null,style='auto',webMode=null}={}) {
-  webOverride=webMode;
+function setDraft({text='',file=null,style='auto'}={}) {
   input.maxLength=Math.max(3200,text.length);
   input.value=text;
   attachment=file;
@@ -194,7 +178,7 @@ function setDraft({text='',file=null,style='auto',webMode=null}={}) {
   refresh();
 }
 function draft() {
-  return {text:input.value,file:attachment,style:choice.value,webMode:webOverride};
+  return {text:input.value,file:attachment,style:choice.value};
 }
 // Only keep the attachment once, inside the prompt sent to the model.
 // Older saved conversations only contain q and page.
@@ -206,7 +190,7 @@ function unpack({q,fileName,promptLength,style='auto'}) {
 function edit(view) {
   if(pending||editing)return;
   editing={view,draft:draft()};
-  setDraft({...unpack(view.turn),webMode:view.turn.search??null});
+  setDraft(unpack(view.turn));
   input.focus();
   input.setSelectionRange(input.value.length,input.value.length);
 }
@@ -322,7 +306,7 @@ function boardFor(turn,arriving=false) {
   const line=add(el,'div',null,'byline');
   line.innerHTML=markLogo+'Sayfig';
   line.querySelector('svg').setAttribute('aria-hidden','true');
-  const status=add(line,'span',arriving?(turn.search?'正在联网搜索':'正在思考'):'');
+  const status=add(line,'span',arriving?'正在思考':'');
   status.setAttribute('role','status');
   const board=add(el,'gen-board');
   board.setAttribute('theme','classic');
@@ -437,7 +421,7 @@ function receive({board,status,turn},abort) {
     retry(){buffer='';stream.retry();status.textContent='正在重试'},
     cancel(){stream.cancel()},
     finish(output){
-      if(turn.search&&Array.isArray(output?.sources))turn.sources=output.sources;
+      if(Array.isArray(output?.sources))turn.sources=output.sources;
       if(!buffer)return stream.finish(output);
       return new Promise((resolve,reject)=>{
         abort.signal.addEventListener('abort',()=>reject(abort.signal.reason),{once:true});
@@ -460,7 +444,7 @@ function historyFor(turns) {
 function failure(error,signal) {
   if(signal.reason?.message==='timeout')return '等待超时，请重试。';
   if(signal.aborted)return '已停止生成';
-  if(error.message==='search_failed')return '联网检索未能得到完整回答，请稍后重试，或编辑问题后关闭联网。';
+  if(error.message==='search_failed')return '这次没能获取完整回答，请稍后重试。';
   if(error.message==='429')return '今天的对话额度已用完。每个 IP 每天 10 次，全站每天 100 次，按北京时间零点重置。';
   if(error.message==='503')return '当前使用人数较多，请稍后再试。';
   return '这次回答没有完整生成，请检查网络或重试。';
@@ -509,7 +493,7 @@ async function run(turn,previous) {
   const timer=setTimeout(()=>controller.abort(new Error('timeout')),90000);
   try{
     const r=await fetch(api,{method:'POST',headers:{'Content-Type':'application/json'},
-      credentials:'omit',signal:controller.signal,body:JSON.stringify({question:turn.q,style:'auto',search:!!turn.search,history})});
+      credentials:'omit',signal:controller.signal,body:JSON.stringify({question:turn.q,style:'auto',search:true,history})});
     if(!r.ok)throw Error(String(r.status));
     const result=await consumeSSE(r,receive(view,controller));
     if(!result)throw Error('cancelled');
@@ -545,7 +529,7 @@ $('#composer').onsubmit=e=>{
   e.preventDefault();
   if(pending){pending.abort();return}
   const text=input.value.trim();
-  const turn={q:text,style:choice.value,search:webActive()};
+  const turn={q:text,style:choice.value};
   if(attachment) {
     turn.fileName=attachment.name;
     turn.promptLength=text.length;

@@ -333,7 +333,7 @@ test('chat streams a board, changes artwork locally, sends context and reopens i
     await p.press('#input','Enter');
     await p.waitForSelector('.message-actions .picker-button');
     assert.equal(requests[0].style,'auto');
-    assert.equal(requests[0].search,false);
+    assert.equal(requests[0].search,true);
     assert.equal(await p.locator('gen-board .corolla').count(),2);
     for(const [style,selector] of [['shanshui','path'],['rhythm','circle'],['swiss','.press'],['abstract','rect']]){
       await p.click('.message-actions .picker-button');
@@ -423,6 +423,7 @@ test('chat stops, retries and edits the last turn without losing the draft or du
     assert.equal(await p.inputValue('#input'),'未发送的下一条');
     assert.equal(await p.locator('gen-board .text').innerText(),'回答 4');
     const requests=await p.evaluate(()=>window.requests);
+    assert.ok(requests.every(r=>r.search===true));
     assert.equal(requests[0].question,requests[1].question);
     assert.equal(requests[3].question,'统计总页数\n\n附件 日记.csv\n日期,页数\n周一,5');
     assert.ok(requests.every(r=>!r.history.length));
@@ -437,7 +438,7 @@ test('chat stops, retries and edits the last turn without losing the draft or du
   }finally{await p.close()}
 });
 
-test('search is visible before sending, optional, and only provider sources become links',async()=>{
+test('every turn has web access without a switch, and only provider sources become links',async()=>{
   const p=await browser.newPage({viewport:{width:320,height:680},reducedMotion:'reduce'});
   p.on('pageerror',e=>errors.push(e.message));
   const url='https://9963kk.github.io/sayfig/';
@@ -449,22 +450,19 @@ test('search is visible before sending, optional, and only provider sources beco
       const req=r.request().postDataJSON();
       requests.push(req);
       const output={blocks:[{type:'text',text:'这是一条回答。'}]};
-      if(req.search)output.sources=[{title:'<本地天气>',url:'https://example.org/weather'},{url:'javascript:alert(1)'}];
+      if(req.question.includes('天气'))output.sources=[{title:'<本地天气>',url:'https://example.org/weather'},{url:'javascript:alert(1)'}];
       return r.fulfill({contentType:'text/event-stream',
         body:'event: done\ndata: '+JSON.stringify({output})+'\n\n',
         headers:{'access-control-allow-origin':'https://9963kk.github.io'}});
     });
     await p.goto(url);
     assert.equal(await p.locator('aside .navitem#search').count(),0);
-    await p.fill('#input','杭州今天天气');
-    assert.equal(await p.locator('#web').getAttribute('aria-pressed'),'true');
-    await p.click('#web');
+    assert.equal(await p.locator('#web, #composer [aria-label="联网搜索"]').count(),0);
+    await p.fill('#input','你好');
     await p.click('#send');
     await p.waitForSelector('.message-actions');
-    assert.equal(requests[0].search,false);
+    assert.equal(requests[0].search,true);
     assert.equal(await p.locator('.sources').count(),0);
-    await p.fill('#input','不要联网，帮我整理天气记录');
-    assert.equal(await p.locator('#web').getAttribute('aria-pressed'),'false');
     await p.fill('#input','杭州今天天气');
     await p.click('#send');
     await p.waitForSelector('.sources summary');
