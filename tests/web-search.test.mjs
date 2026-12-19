@@ -1,0 +1,41 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {readSearch,searchRequest} from '../server/search.mjs';
+
+function events(data,finish='end_turn'){
+  const start=block=>({type:'content_block_start',content_block:block});
+  const blocks=[
+    start({type:'thinking',thinking:'private'}),
+    start({type:'text',text:'ignored preamble'}),
+    start({type:'web_search_tool_result',content:data}),
+    {type:'content_block_delta',delta:{type:'text_delta',text:'```json\n{"blocks":[{"type":"text","text":"检索结果"}]}\n```'}},
+    {type:'message_delta',delta:{stop_reason:finish}},{type:'message_stop'}
+  ];
+  const bytes=new TextEncoder().encode(blocks.map(d=>'data: '+JSON.stringify(d)+'\r\n\r\n').join(''));
+  return new Response(new ReadableStream({start(c){
+    for(let i=0;i<bytes.length;i+=9)c.enqueue(bytes.slice(i,i+9));
+    c.close();
+  }}));
+}
+
+test('search uses the current Shanghai date, one hosted tool and only real source metadata',async()=>{
+  const request=searchRequest('model',[{role:'system',content:'instructions'},{role:'user',content:'weather'}],
+    new Date('2026-12-18T16:00:00Z'));
+  assert.match(request.system,/12月19日/);
+  assert.equal(request.messages.length,1);
+  assert.equal(request.tools.length,1);
+  assert.equal(request.tools[0].max_uses,1);
+  const link={type:'web_search_result',url:'https://example.org/a',title:'一条结果',encrypted_content:'secret'};
+  const result=[];
+  await readSearch(events([link,link,{...link,url:'javascript:alert(1)'},{...link,url:'https://abc:pwd@example.com/'}]),
+    (event,data)=>result.push({event,data}));
+  assert.equal(result.at(-1).event,'done');
+  assert.deepEqual(result.at(-1).data.output,{blocks:[{type:'text',text:'检索结果'}],sources:[{title:link.title,url:link.url}]});
+  assert.doesNotMatch(JSON.stringify(result),/secret|private|ignored/);
+});
+test('refuse to present an ungrounded or truncated answer as a search result',async()=>{
+  const send=()=>assert.fail('no deltas before successful search');
+  await assert.rejects(readSearch(events([]),send),/No search results/);
+  await assert.rejects(readSearch(events({error_code:'unavailable'}),send),/No search results/);
+  await assert.rejects(readSearch(events([{type:'web_search_result',url:'https://example.org/'}],'max_tokens'),()=>{}),/Incomplete/);
+});

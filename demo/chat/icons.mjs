@@ -9,6 +9,7 @@ const paths={
   send:'M12 20V4M5 11l7-7 7 7',bottom:'M12 4v16m7-7-7 7-7-7',
   copy:'M10 8h9q2 0 2 2v9q0 2-2 2h-9q-2 0-2-2v-9q0-2 2-2ZM15 5q0-2-2-2H5q-2 0-2 2v8q0 2 2 2',
   check:'M5 12l4.5 4.5L19 7',
+  globe:'M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0ZM3 12h18M12 3q-8 9 0 18 8-9 0-18Z',
   edit:'M15 5l4 4M4 20l5-1L21 7l-4-4L5 15Z',
   file:'M5 3h9l5 5v13H5ZM14 3v6h5M9 13h6M9 17h4',
   retry:'M4 11a8 8 0 1 1 2 7M3 5v7h7',

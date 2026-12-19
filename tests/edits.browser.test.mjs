@@ -326,23 +326,29 @@ test('chat streams a board, changes artwork locally, sends context and reopens i
     assert.equal(await p.locator('body').innerText().then(text=>text.includes('骑行')),false);
     await p.press('#choice','ArrowDown');
     assert.equal(await p.locator('[role=menuitemradio]:focus').getAttribute('data-value'),'auto');
-    await p.keyboard.press('ArrowDown');
+    await p.keyboard.press('ArrowRight');
     await p.keyboard.press('Enter');
-    assert.equal(await p.locator('#choice').getAttribute('value'),'flowers');
+    assert.equal(await p.locator('#choice').getAttribute('value'),'botanic');
     await p.fill('#input','周一读了 5 页，周二 10 页，画成花束。');
     await p.press('#input','Enter');
     await p.waitForSelector('.message-actions .picker-button');
-    assert.equal(requests[0].style,'flowers');
-    assert.equal(await p.locator('gen-board .flower').count(),2);
-    await p.click('.message-actions .picker-button');
-    assert.equal(await p.locator('#picker [data-value=radar]').count(),0);
-    await p.click('#picker [data-value=mosaic]');
-    assert.equal(await p.locator('gen-board .print rect').count(),2);
+    assert.equal(requests[0].style,'auto');
+    assert.equal(requests[0].search,false);
+    assert.equal(await p.locator('gen-board .corolla').count(),2);
+    for(const [style,selector] of [['shanshui','path'],['rhythm','circle'],['swiss','.press'],['abstract','rect']]){
+      await p.click('.message-actions .picker-button');
+      assert.equal(await p.locator('#picker .swatch svg').count(),6);
+      await p.click('#picker [data-value='+style+']');
+      assert.equal(await p.locator('gen-board').getAttribute('data-edition'),style);
+      assert.ok(await p.locator('gen-board .edition '+selector).count());
+      assert.deepEqual(await p.locator('gen-board .edition li b').allTextContents(),['5页','10页']);
+    }
+    assert.equal(await p.locator('#choice').getAttribute('value'),'abstract');
     assert.equal(requests.length,1);
-    await p.fill('#input','换回花束');
+    await p.fill('#input','两天相差几页？');
     await p.click('#send');
     await p.waitForFunction(()=>document.querySelectorAll('.message-actions').length===2);
-    assert.equal(JSON.parse(requests[1].history[0].a).blocks[0].type,'mosaic');
+    assert.equal(JSON.parse(requests[1].history[0].a).blocks[0].type,'flowers');
     await p.reload();
     await p.click('#search');
     await p.fill('#find','no match');
@@ -353,6 +359,7 @@ test('chat streams a board, changes artwork locally, sends context and reopens i
     assert.equal(await p.locator('#find').isVisible(),false);
     await p.click('.saved button:first-child');
     assert.equal(await p.locator('gen-board').count(),2);
+    assert.equal(await p.locator('gen-board[data-edition=abstract]').count(),2);
     await p.setViewportSize({width:320,height:700});
     await p.click('#choice');
     const menu=await p.locator('#picker').boundingBox();
@@ -427,5 +434,50 @@ test('chat stops, retries and edits the last turn without losing the draft or du
     await p.click('dialog [value=delete]');
     await p.waitForSelector('.saved',{state:'detached'});
     assert.equal(await p.locator('#intro').isVisible(),true);
+  }finally{await p.close()}
+});
+
+test('search is visible before sending, optional, and only provider sources become links',async()=>{
+  const p=await browser.newPage({viewport:{width:320,height:680},reducedMotion:'reduce'});
+  p.on('pageerror',e=>errors.push(e.message));
+  const url='https://9963kk.github.io/sayfig/';
+  const requests=[];
+  try{
+    const body=await readFile(new URL('../demo/chat.html',import.meta.url),'utf8');
+    await p.route(url,r=>r.fulfill({body,contentType:'text/html'}));
+    await p.route('https://jcchapi.com/api/sayfig/chat',r=>{
+      const req=r.request().postDataJSON();
+      requests.push(req);
+      const output={blocks:[{type:'text',text:'这是一条回答。'}]};
+      if(req.search)output.sources=[{title:'<本地天气>',url:'https://example.org/weather'},{url:'javascript:alert(1)'}];
+      return r.fulfill({contentType:'text/event-stream',
+        body:'event: done\ndata: '+JSON.stringify({output})+'\n\n',
+        headers:{'access-control-allow-origin':'https://9963kk.github.io'}});
+    });
+    await p.goto(url);
+    assert.equal(await p.locator('aside .navitem#search').count(),0);
+    await p.fill('#input','杭州今天天气');
+    assert.equal(await p.locator('#web').getAttribute('aria-pressed'),'true');
+    await p.click('#web');
+    await p.click('#send');
+    await p.waitForSelector('.message-actions');
+    assert.equal(requests[0].search,false);
+    assert.equal(await p.locator('.sources').count(),0);
+    await p.fill('#input','不要联网，帮我整理天气记录');
+    assert.equal(await p.locator('#web').getAttribute('aria-pressed'),'false');
+    await p.fill('#input','杭州今天天气');
+    await p.click('#send');
+    await p.waitForSelector('.sources summary');
+    assert.equal(requests[1].search,true);
+    await p.click('.sources summary');
+    assert.equal(await p.locator('.sources a').count(),1);
+    assert.equal(await p.locator('.sources a span').innerText(),'<本地天气>');
+    assert.equal(await p.locator('.sources a').getAttribute('href'),'https://example.org/weather');
+    await p.reload();
+    await p.click('#open');
+    await p.waitForSelector('#history-head #search');
+    await p.click('.saved button:first-child');
+    assert.equal(await p.locator('.sources a').count(),1);
+    assert.ok(await p.evaluate(()=>document.querySelector('#composer').scrollWidth<=document.querySelector('#composer').clientWidth));
   }finally{await p.close()}
 });

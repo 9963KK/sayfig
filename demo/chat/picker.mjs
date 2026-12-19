@@ -1,21 +1,7 @@
 import {icon} from './icons.mjs';
-import {mark} from '../catalog/marks.mjs';
+import {editions,editionIds,thumbnail,editionOf} from './editions.mjs';
 
-const styles={
-  auto:['自动构图','根据内容选择'],
-  flowers:['花束','用花朵大小比高低'],
-  mosaic:['几何拼图','用面积看占比'],
-  trend:['折线图','看随时间的变化'],
-  chart:['条形图','比较各项数值'],
-  donut:['环形图','看整体与部分'],
-  columns:['柱状图','并排比较高低'],
-  segments:['占比条','比较各部分长度'],
-  radar:['雷达图','比较多个维度'],
-  heatmap:['热力图','用颜色看高低']
-};
-export const chartTypes=Object.keys(styles).slice(1);
-export const promptTypes=['auto','flowers','mosaic','trend','chart','donut'];
-const graphic=id=>id==='auto'?icon('shape'):mark({id});
+const graphic=id=>id==='auto'?icon('shape'):thumbnail(id);
 const menu=document.querySelector('#picker');
 let trigger;
 
@@ -52,20 +38,20 @@ function focusOption(option) {
   else if(option.offsetTop+option.offsetHeight>menu.scrollTop+menu.clientHeight-6)
     menu.scrollTop=option.offsetTop+option.offsetHeight-menu.clientHeight+6;
 }
-function open(button,types,label,onChange) {
+function open(button,label,onChange) {
   if(trigger===button)return dismissPicker(true);
   dismissPicker();
   trigger=button;
   button.setAttribute('aria-expanded','true');
   menu.setAttribute('aria-label',label);
-  for(const id of types) {
+  for(const id of editionIds) {
     const option=document.createElement('button');
     option.type='button';
     option.tabIndex=-1;
     option.setAttribute('role','menuitemradio');
     option.setAttribute('aria-checked',String(button.value===id));
     option.dataset.value=id;
-    option.innerHTML=graphic(id)+'<span>'+styles[id][0]+'</span><small>'+styles[id][1]+'</small>'+icon('check');
+    option.innerHTML='<span class="swatch">'+thumbnail(id)+'</span><span>'+editions[id]+'</span>'+icon('check');
     option.onclick=()=>{
       dismissPicker(true);
       if(id===button.value)return;
@@ -80,11 +66,12 @@ function open(button,types,label,onChange) {
   if(trigger)focusOption(menu.querySelector('[aria-checked=true]')??menu.firstElementChild);
 }
 export function setChoice(button,id) {
+  id=editionOf(id);
   button.value=id;
-  button.innerHTML=graphic(id)+'<span>'+styles[id][0]+'</span>'+icon('down');
-  button.setAttribute('aria-label',button.dataset.label+'，当前为'+styles[id][0]);
+  button.innerHTML=graphic(id)+'<span>'+editions[id]+'</span>'+icon('down');
+  button.setAttribute('aria-label',button.dataset.label+'，当前为'+editions[id]);
 }
-export function picker(button,types,id,label,onChange=()=>{}) {
+export function picker(button,id,label,onChange=()=>{}) {
   button.type='button';
   button.classList.add('picker-button');
   button.dataset.label=label;
@@ -92,20 +79,23 @@ export function picker(button,types,id,label,onChange=()=>{}) {
   button.setAttribute('aria-controls',menu.id);
   button.setAttribute('aria-expanded','false');
   setChoice(button,id);
-  button.onclick=()=>open(button,types,label,onChange);
+  button.onclick=()=>open(button,label,onChange);
   button.onkeydown=e=>{
     if(e.key==='ArrowDown'||e.key==='ArrowUp'){
       e.preventDefault();
-      open(button,types,label,onChange);
+      open(button,label,onChange);
     }
   };
 }
 
 menu.onkeydown=e=>{
   const item=document.activeElement;
+  const i=editionIds.indexOf(item.dataset.value),n=editionIds.length;
   const target={
-    ArrowDown:item.nextElementSibling??menu.firstElementChild,
-    ArrowUp:item.previousElementSibling??menu.lastElementChild,
+    ArrowRight:item.nextElementSibling??menu.firstElementChild,
+    ArrowDown:menu.children[(i+2)%n],
+    ArrowUp:menu.children[(i+n-2)%n],
+    ArrowLeft:item.previousElementSibling??menu.lastElementChild,
     Home:menu.firstElementChild,End:menu.lastElementChild
   }[e.key];
   if(e.key==='Tab')return dismissPicker(true);

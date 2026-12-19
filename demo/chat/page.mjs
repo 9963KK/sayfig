@@ -1,9 +1,10 @@
-import {consumeSSE,validateSpec} from '../../dist/index.js';
+import {editionCSS,showEdition,streamEdition} from './editions.mjs';
+import {consumeSSE} from '../../dist/index.js';
 import '../../dist/element.js';
 import {paintFrame,styleBoard} from './graphics.mjs';
 import {icon} from './icons.mjs';
 import {mark} from '../catalog/marks.mjs';
-import {picker,setChoice,promptTypes,chartTypes,dismissPicker} from './picker.mjs';
+import {picker,setChoice,dismissPicker} from './picker.mjs';
 
 const api='https://jcchapi.com/api/sayfig/chat';
 const $=s=>document.querySelector(s);
@@ -75,11 +76,22 @@ if(!online) {
 }
 document.addEventListener('click',e=>{if(!info.contains(e.target))info.open=false});
 document.addEventListener('focusin',e=>{if(!info.contains(e.target))info.open=false});
-picker(choice,promptTypes,'auto','选择构图');
+picker(choice,'auto','选择艺术风格');
+
+const web=$('#web');
+let webOverride=null;
+function webActive(){
+  if(webOverride!==null)return webOverride;
+  const q=input.value.trim();
+  if(attachment||q.length>240||/(不要|不用|别|无需|不必)(再|去)?(联网|搜索|上网)|离线|不联网|do not search/i.test(q))return false;
+  if(current?.turns.at(-1)?.search&&/^(那|那么|再看)?(明天|后天|今天|昨天|下周|周末|现在|其他城市)/.test(q))return true;
+  return /联网|上网查|搜索一下|搜一下|查一下|新闻|最新|实时|天气|气温|汇率|股价|热搜|近况|赛况|\b(weather|news|latest|search the web|live scores)\b/i.test(q);
+}
+web.onclick=()=>{webOverride=!webActive();refresh()};
 
 const find=$('#find'),search=$('#search'),dialog=$('#deletion');
 function searchMode(show) {
-  search.hidden=show;
+  $('#history-head').hidden=show;
   search.setAttribute('aria-expanded',String(show));
   $('#searchbox').hidden=!show;
   if(show)find.focus();
@@ -88,7 +100,7 @@ function searchMode(show) {
 }
 function sidebar(show) {
   dismissPicker();
-  if(!show&&search.hidden)searchMode(false);
+  if(!show&&$('#history-head').hidden)searchMode(false);
   app.classList.toggle('drawer',show&&small.matches);
   app.classList.toggle('collapsed',!show&&!small.matches);
   $('#main').inert=show&&small.matches;
@@ -100,13 +112,13 @@ small.onchange=()=>sidebar(!small.matches);
 document.onkeydown=e=>{
   if(e.key!=='Escape'||e.isComposing||dialog.open)return;
   if(info.open){info.open=false;info.querySelector('summary').focus()}
-  else if(search.hidden){searchMode(false);search.focus()}
+  else if($('#history-head').hidden){searchMode(false);search.focus()}
   else if(app.classList.contains('drawer'))$('#close').click();
   else if(editing)$('#cancel').click();
 };
 search.onclick=()=>searchMode(true);
 document.addEventListener('pointerdown',e=>{
-  if(search.hidden&&!find.value&&!e.target.closest('aside'))searchMode(false);
+  if($('#history-head').hidden&&!find.value&&!e.target.closest('aside'))searchMode(false);
 });
 $('#clear').onclick=()=>{
   if(find.value){find.value='';historyList();find.focus()}
@@ -135,7 +147,8 @@ function historyList() {
   const word=find.value.trim().toLowerCase();
   $('#clear').title=find.value?'清空搜索':'关闭搜索';
   $('#clear').setAttribute('aria-label',$('#clear').title);
-  $('#recent h2').textContent=word?'搜索结果':'最近对话';
+  search.hidden=!chats.length;
+  if(search.hidden&&$('#history-head').hidden)return searchMode(false);
   for(const chat of chats) {
     if(word&&!chat.turns.some(t=>t.q.toLowerCase().includes(word)||
       JSON.stringify(t.page).toLowerCase().includes(word)))continue;
@@ -151,6 +164,10 @@ function historyList() {
 }
 
 function refresh() {
+  const active=webActive();
+  web.setAttribute('aria-pressed',String(active));
+  web.title=active?(webOverride===null?'本次将自动联网，点击关闭':'本次将联网搜索，点击关闭'):'开启本次联网搜索';
+  if(online)$('#notice').textContent=active?'联网时会将关键词交给搜索服务。请勿发送敏感内容。':'回答由 AI 生成，请核对重要信息。请勿发送敏感内容。';
   const action=pending?'stop':'send';
   if(send.dataset.action!==action){
     send.innerHTML=icon(action);
@@ -168,7 +185,8 @@ function refresh() {
   app.classList.toggle('is-editing',!!editing);
   app.classList.toggle('working',!!pending);
 }
-function setDraft({text='',file=null,style='auto'}={}) {
+function setDraft({text='',file=null,style='auto',webMode=null}={}) {
+  webOverride=webMode;
   input.maxLength=Math.max(3200,text.length);
   input.value=text;
   attachment=file;
@@ -176,7 +194,7 @@ function setDraft({text='',file=null,style='auto'}={}) {
   refresh();
 }
 function draft() {
-  return {text:input.value,file:attachment,style:choice.value};
+  return {text:input.value,file:attachment,style:choice.value,webMode:webOverride};
 }
 // Only keep the attachment once, inside the prompt sent to the model.
 // Older saved conversations only contain q and page.
@@ -188,7 +206,7 @@ function unpack({q,fileName,promptLength,style='auto'}) {
 function edit(view) {
   if(pending||editing)return;
   editing={view,draft:draft()};
-  setDraft(unpack(view.turn));
+  setDraft({...unpack(view.turn),webMode:view.turn.search??null});
   input.focus();
   input.setSelectionRange(input.value.length,input.value.length);
 }
@@ -304,36 +322,50 @@ function boardFor(turn,arriving=false) {
   const line=add(el,'div',null,'byline');
   line.innerHTML=markLogo+'Sayfig';
   line.querySelector('svg').setAttribute('aria-hidden','true');
-  const status=add(line,'span',arriving?'正在思考':'');
+  const status=add(line,'span',arriving?(turn.search?'正在联网搜索':'正在思考'):'');
   status.setAttribute('role','status');
   const board=add(el,'gen-board');
   board.setAttribute('theme','classic');
   styleBoard(board);
+  add(board.shadowRoot,'style',editionCSS);
   return Object.assign(view,{el,board,status});
 }
 function controls({turn,el,board,status,row}) {
   row.classList.remove('busy');
   status.textContent='';
+  if(turn.sources?.length)showSources(el,turn.sources);
   const bar=add(el,'div',null,'message-actions');
-  const charts=turn.page.blocks.map((block,index)=>({block,index})).filter(({block})=>chartTypes.includes(block.type));
-  for(const [n,{block,index}] of charts.entries()){
-    const types=chartTypes.filter(type=>!validateSpec({blocks:[{...block,type}]},{strict:true}).length);
-    if(types.length<2)continue;
-    const select=add(bar,'button');
-    const label=charts.length===1?'切换这幅图的构图':'切换第 '+(n+1)+' 幅图的构图';
-    select.title=label;
-    picker(select,types,block.type,label,id=>{
-      const next=structuredClone(turn.page);
-      next.blocks[index].type=id;
-      board.removeAttribute('restored');
-      turn.page=board.update(next,{final:true}).spec;
-      store();
-    });
-  }
+  const select=add(bar,'button');
+  picker(select,turn.style,'切换回答的艺术风格',id=>{
+    board.removeAttribute('restored');
+    if(row===messages.lastElementChild&&!editing&&choice.value===(turn.style??'auto'))setChoice(choice,id);
+    turn.style=id;
+    showEdition(board,turn);
+    if(!reduced.matches)board.animate([{opacity:.5,transform:'translateY(4px)'},{opacity:1,transform:'none'}],{duration:240,easing:'ease-out'});
+    store();
+  });
   copyAction(bar,'复制回答',()=>board.shadowRoot.querySelector('.gb').innerText);
-  button(bar,'retry','重新生成',()=>run({...turn,page:undefined},{row,turn})).classList.add('last-only');
+  button(bar,'retry','重新生成',()=>run({...turn,page:undefined,sources:undefined},{row,turn})).classList.add('last-only');
 }
 
+function showSources(el,sources){
+  const details=add(el,'details',null,'sources');
+  const summary=add(details,'summary');
+  for(const source of sources){
+    let url;
+    try{url=new URL(source.url)}catch{continue}
+    if(!['http:','https:'].includes(url.protocol)||url.username||url.password)continue;
+    const link=add(details,'a');
+    link.href=url.href;
+    link.target='_blank';
+    link.rel='noopener noreferrer';
+    add(link,'span',source.title||url.hostname);
+    add(link,'small',url.hostname.replace(/^www\./,'')+' ↗');
+  }
+  const count=details.childElementCount-1;
+  if(!count)return details.remove();
+  summary.innerHTML=icon('globe')+count+' 条搜索来源'+icon('down');
+}
 function openChat(chat) {
   dismissPicker();
   pending?.abort();
@@ -343,16 +375,16 @@ function openChat(chat) {
   messages.replaceChildren();
   app.classList.toggle('fresh',!current);
   if(small.matches)sidebar(false);
-  if(search.hidden)searchMode(false);
+  if($('#history-head').hidden)searchMode(false);
   for(const turn of current?.turns??[]) {
     const view=boardFor(turn);
     try{
       view.board.setAttribute('restored','');
-      view.board.update(turn.page,{final:true});
+      showEdition(view.board,turn);
       controls(view);
     }catch{view.status.textContent='此版本无法恢复这条回答。'}
   }
-  setDraft();
+  setDraft({style:chat?.turns.at(-1)?.style});
   historyList();
   latest();
   if(!small.matches)input.focus({preventScroll:true});
@@ -360,8 +392,8 @@ function openChat(chat) {
 $('#new').onclick=$('#start').onclick=()=>openChat(null);
 
 // Pace bursts without delaying a slow stream or manufacturing placeholder text.
-function receive({board,status},abort) {
-  const stream=board.begin({signal:abort.signal,maxChars:40000});
+function receive({board,status,turn},abort) {
+  const stream=streamEdition(board,turn,abort.signal);
   let buffer='',last=0,frame=0,finish,fail;
   function tick(time) {
     frame=0;
@@ -405,6 +437,7 @@ function receive({board,status},abort) {
     retry(){buffer='';stream.retry();status.textContent='正在重试'},
     cancel(){stream.cancel()},
     finish(output){
+      if(turn.search&&Array.isArray(output?.sources))turn.sources=output.sources;
       if(!buffer)return stream.finish(output);
       return new Promise((resolve,reject)=>{
         abort.signal.addEventListener('abort',()=>reject(abort.signal.reason),{once:true});
@@ -427,6 +460,7 @@ function historyFor(turns) {
 function failure(error,signal) {
   if(signal.reason?.message==='timeout')return '等待超时，请重试。';
   if(signal.aborted)return '已停止生成';
+  if(error.message==='search_failed')return '联网检索未能得到完整回答，请稍后重试，或编辑问题后关闭联网。';
   if(error.message==='429')return '今天的对话额度已用完。每个 IP 每天 10 次，全站每天 100 次，按北京时间零点重置。';
   if(error.message==='503')return '当前使用人数较多，请稍后再试。';
   return '这次回答没有完整生成，请检查网络或重试。';
@@ -475,7 +509,7 @@ async function run(turn,previous) {
   const timer=setTimeout(()=>controller.abort(new Error('timeout')),90000);
   try{
     const r=await fetch(api,{method:'POST',headers:{'Content-Type':'application/json'},
-      credentials:'omit',signal:controller.signal,body:JSON.stringify({question:turn.q,style:turn.style??'auto',history})});
+      credentials:'omit',signal:controller.signal,body:JSON.stringify({question:turn.q,style:'auto',search:!!turn.search,history})});
     if(!r.ok)throw Error(String(r.status));
     const result=await consumeSSE(r,receive(view,controller));
     if(!result)throw Error('cancelled');
@@ -511,7 +545,7 @@ $('#composer').onsubmit=e=>{
   e.preventDefault();
   if(pending){pending.abort();return}
   const text=input.value.trim();
-  const turn={q:text,style:choice.value};
+  const turn={q:text,style:choice.value,search:webActive()};
   if(attachment) {
     turn.fileName=attachment.name;
     turn.promptLength=text.length;

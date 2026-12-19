@@ -2,6 +2,7 @@
 import {createServer} from 'node:http';
 import {isIP} from 'node:net';
 import {makeQuota} from './quota.mjs';
+import {readSearch,searchRequest} from './search.mjs';
 
 const {MODEL_NAME,MODEL_API_KEY,MODEL_BASE_URL,STATE_DIRECTORY,WEB_ORIGIN='https://9963kk.github.io'}=process.env;
 if(!MODEL_NAME || !MODEL_API_KEY || !MODEL_BASE_URL || !STATE_DIRECTORY) throw Error('Missing model or state configuration');
@@ -21,7 +22,8 @@ flowers 花束，用花朵大小比较 1–8 个正值。mosaic 几何拼图，�
 
 function requestMessages(body){
   if(typeof body?.question!=='string' || !body.question.trim() || body.question.length>6000 ||
-    !styles.includes(body.style) || !Array.isArray(body.history) || body.history.length>6) return;
+    !styles.includes(body.style) || !Array.isArray(body.history) || body.history.length>6 ||
+    (body.search!==undefined&&typeof body.search!=='boolean')) return;
   const messages=[{role:'system',content:instructions}];
   for(const turn of body.history) {
     if(typeof turn?.q!=='string'||typeof turn.a!=='string') return;
@@ -30,14 +32,17 @@ function requestMessages(body){
   messages.push({role:'user',content:(body.style==='auto'?'':'本轮优先用 '+body.style+' 表达数据。\n')+body.question});
   return messages;
 }
-async function answer(messages,signal,send){
-  const response=await fetch(MODEL_BASE_URL.replace(/\/+$/,'')+'/chat/completions',{
+async function answer(messages,signal,send,search){
+  const path=search?'/messages':'/chat/completions';
+  const auth=search?{'anthropic-version':'2023-06-01','x-api-key':MODEL_API_KEY}:{Authorization:'Bearer '+MODEL_API_KEY};
+  const response=await fetch(MODEL_BASE_URL.replace(/\/+$/,'')+path,{
     method:'POST',signal,redirect:'error',
-    headers:{'Content-Type':'application/json',Authorization:'Bearer '+MODEL_API_KEY},
-    body:JSON.stringify({model:MODEL_NAME,messages,stream:true,max_tokens:2000,
+    headers:{'Content-Type':'application/json',...auth},
+    body:JSON.stringify(search?searchRequest(MODEL_NAME,messages):{model:MODEL_NAME,messages,stream:true,max_tokens:2000,
       temperature:0.2,response_format:{type:'json_object'}})
   });
   if(!response.ok) {await response.body?.cancel();throw Error('Upstream '+response.status)}
+  if(search)return readSearch(response,send);
   // Forward only text deltas, never upstream headers, reasoning or error payloads.
   let buffer='',raw='';
   for await(const chunk of response.body.pipeThrough(new TextDecoderStream())){
@@ -85,7 +90,7 @@ createServer(async(req,res)=>{
   const ip=req.headers['cf-connecting-ip'];
   if(req.method!=='POST'||!isIP(ip) || req.headers['content-type']?.split(';')[0]!=='application/json')return reject(400);
   if(active>=5)return reject(503);
-  let messages;
+  let messages,search;
   try{
     let size=0, chunks=[];
     for await(const part of req){
@@ -93,7 +98,9 @@ createServer(async(req,res)=>{
       if(size>49152)return reject(413);
       chunks.push(part);
     }
-    messages=requestMessages(JSON.parse(Buffer.concat(chunks).toString()));
+    const body=JSON.parse(Buffer.concat(chunks).toString());
+    messages=requestMessages(body);
+    search=body?.search===true;
   }catch{return reject(400)}
   if(!messages)return reject(400);
   if(active>=5)return reject(503);
@@ -105,9 +112,9 @@ createServer(async(req,res)=>{
   res.writeHead(200,{'Content-Type':'text/event-stream; charset=utf-8','X-Accel-Buffering':'no'});
   res.write(': connected\n\n');
   const send=(event,data)=>res.write('event: '+event+'\ndata: '+JSON.stringify(data)+'\n\n');
-  try{await answer(messages,ac.signal,send)}
+  try{await answer(messages,ac.signal,send,search)}
   catch(err){
     if(!ac.signal.aborted)console.warn('Generation failed',/^Upstream \d+$/.test(err.message)?err.message:err.name);
-    if(!res.destroyed)send('error',{error:'generation_failed'});
+    if(!res.destroyed)send('error',{error:search?'search_failed':'generation_failed'});
   }finally{clearTimeout(timeout);active--;res.end()}
 }).listen(8794,'127.0.0.1');
