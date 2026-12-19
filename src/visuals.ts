@@ -27,7 +27,7 @@ function columns(p:Props,c:Ctx){
       const size=scale(Math.abs(x.value)/span*100);
       const pos=x.value<0?base-size:base;
       const edge=x.value<0?'top:calc(100% - '+pos+'% + 5px)':'bottom:calc('+scale(pos+size)+'% + 5px)';
-      return `<div class="col-cell" title="${full(x,p,c)}"><i class="stick ${x.value===hi?'max':''}" style="height:${size}%;bottom:${pos}%;--i:${i}"></i><b style="${edge}">${c.fmt(x.value)}</b><span>${c.esc(x.label)}</span></div>`;
+      return `<div class="col-cell" title="${full(x,p,c)}"><i class="stick ${!c.live&&x.value===hi?'max':''}" style="height:${size}%;bottom:${pos}%;--i:${i}"></i><b style="${edge}">${c.fmt(x.value)}</b><span>${c.esc(x.label)}</span></div>`;
     }).join('')+'</div></div>'+unit(p,c);
 }
 function unit(p:Props,c:Ctx){return p.unit?'<span class="vis-unit">单位　'+c.esc(p.unit)+'</span>':''}

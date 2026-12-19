@@ -7,6 +7,7 @@ import { morph } from './morph.js';
 import { REGISTRY } from './components.js';
 import { esc, md, link, fmt, num, list } from './text.js';
 import { normalizeSpec } from './normalize.js';
+import { partTypes, seriesProblem } from './relations.js';
 import type { BoardSpec, Ctx } from './types.js';
 
 export type EngineOptions = {
@@ -55,7 +56,14 @@ export function createEngine(root: HTMLElement, opts: EngineOptions = {}) {
       let html = '';
       if (comp) {
         try {
-          html = comp.empty?.(b, c) ? (isLive ? comp.skeleton ?? '' : '') : comp.render(b, c);
+          const pending = isLive && (partTypes.has(comp.type) || comp.type==='trend');
+          const values = pending ? list(b).filter(x=>num(x.value)!==null && typeof x.label==='string') : [];
+          if (pending && (partTypes.has(comp.type) || seriesProblem({...b,items:values}))) {
+            // Until the denominator and dates are known, show observations, not a false whole or line.
+            html = values.length ? '<div class="pending-series ui">'+values.map(x=>
+              '<span>'+esc(x.label)+' <b>'+fmt(x.value)+esc(x.unit??b.unit)+'</b></span>').join('')+
+              '<small>正在核对数据…</small></div>' : comp.skeleton ?? '';
+          } else html = comp.empty?.(b, c) ? (isLive ? comp.skeleton ?? '' : '') : comp.render(b, c);
         } catch (error) {
           // 自定义组件可能还缺字段，不让一个预览中断其它块。
           if (!isLive) throw error;

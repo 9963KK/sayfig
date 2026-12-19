@@ -29,7 +29,10 @@ export function guessType(b: Record<string, any>): string | undefined {
 
 const NUM = /^-?\d+(\.\d+)?$/;
 const fixNums = (x: any) => {
-  if (x && typeof x === 'object' && typeof x.value === 'string' && NUM.test(x.value.trim())) return { ...x, value: Number(x.value) };
+  if (x && typeof x === 'object' && typeof x.value === 'string' && NUM.test(x.value.trim())) {
+    const value = Number(x.value);
+    if (Number.isFinite(value) && (!Number.isInteger(value) || Number.isSafeInteger(value))) return { ...x, value };
+  }
   return x;
 };
 

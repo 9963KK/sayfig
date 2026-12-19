@@ -378,6 +378,8 @@ function controls({turn,el,board,message,status,row}) {
     add(details,'p',turn.derived.reason);
   }
   if(turn.incomplete)add(el,'p','部分内容格式有误，画布只显示了通过校验的部分。','canvas-note');
+  for(const {reason,to} of turn.adjustments??[])
+    add(el,'p',reason+'已改用'+chartNames[to]+'。','canvas-note');
   else if(!visual&&(asked||/画出|画一|绘制|图表|柱状图|折线图|可视化/.test(unpack(turn).text))){
     if(turn.missing)add(el,'p',(turn.prose?'模型返回了普通文字。':'模型只返回了文字块。')+turn.missing,'canvas-note');
   }else if(asked&&visual&&!matched){
@@ -560,6 +562,7 @@ async function run(turn,previous) {
     if(pending!==controller)return;
     turn.page=result.spec;
     if(result.warnings.length)turn.incomplete=true;
+    if(result.adjustments?.length)turn.adjustments=result.adjustments;
     supplement(view);
     controls(view);
     if(replacing)chat.turns.pop();

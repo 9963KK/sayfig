@@ -1,4 +1,7 @@
 export const CHARTS=`
+.pending-series{display:flex;flex-wrap:wrap;gap:8px 18px;align-items:baseline;padding:14px 0;font-variant-numeric:tabular-nums}
+.pending-series small{color:var(--gb-fg3)}
+.pending-series b{margin-left:4px}
 .trend{overflow-x:auto}
 .trend .tr-plot,.trend .tr-x{min-width:calc(var(--n)*var(--pitch,32px))}
 .tr-pt.peak b{z-index:1}

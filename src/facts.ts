@@ -13,6 +13,13 @@ const number = /^([+\-−]?(?:\d{1,15})(?:\.\d{1,8})?)\s*([^\s\d.,，、:：/]+)
 const units = /^(?:[万亿千]?(?:元|人|个|件|次|页|本|台|份|单|家|辆|箱|张|杯|名|册|步|天|小时|分钟|秒|公里|千米|米|吨|公斤|千克|克|美元)|%|°[CF]|℃|℉|毫米|摄氏度|分|点|k?m|kg|ms|GB|MB|AQI|pages?|visits?|users?|units?|USD|CNY)$/i;
 
 export function period(label:string): [string,number] | undefined {
+  const ym = label.match(/^(\d{4})(?:-(\d{2})|年(\d{1,2})月)$/);
+  if (ym) {
+    const month = Number(ym[2] ?? ym[3]);
+    if (month >= 1 && month <= 12) return ['year-month',Number(ym[1])*12+month-1];
+  }
+  const yq = label.match(/^(\d{4})(?:年?\s*|-)Q([1-4])$/i);
+  if (yq) return ['year-quarter',Number(yq[1])*4+Number(yq[2])-1];
   const m = label.match(/^(\d{1,2}|[一二三四五六七八九十]{1,2})月$/);
   if (m) {
     const n = Number(m[1]) || months.indexOf(m[1]) + 1;
@@ -21,7 +28,7 @@ export function period(label:string): [string,number] | undefined {
   if (/^(周|星期)[一二三四五六日天]$/.test(label)) return ['week',days.indexOf(label.slice(-1).replace('天','日'))+1];
   if (/^\d{4}年?$/.test(label)) return ['year',parseInt(label)];
   if (/^[Qq][1-4]$/.test(label)) return ['quarter',Number(label[1])];
-  if (/^(?:[12]?\d|3[01])日$/.test(label)) return ['day',parseInt(label)];
+  if (/^(?:0?[1-9]|[12]\d|3[01])日$/.test(label)) return ['day',parseInt(label)];
   if (/^\d{4}-\d{2}-\d{2}$/.test(label)) {
     const date = new Date(label);
     if (Number.isFinite(+date) && date.toISOString().startsWith(label)) return ['date',+date/86400000];

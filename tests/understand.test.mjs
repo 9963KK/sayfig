@@ -64,7 +64,7 @@ test('ambiguous, conflicting, incomplete and oversized records do not become par
   assert.equal(understand({question:'1月 2，2月 3。画趋势',answer:'1月 3，2月 4。'}).action,'clarify');
   assert.ok(!understand({question:'你好',answer:'2026年12月19日，下午3点见。'}).block);
   const items=Array.from({length:17},(_,i)=>({label:'门店'+i,value:i}));
-  assert.equal(understand({question:'比较高低',data:{items}}).action,'clarify');
+  assert.deepEqual(expectBlock({question:'比较高低',data:{items}},'heatmap').items,items);
   expectBlock({question:'变化趋势',data:{items,relation:'ordered'}},'heatmap');
 });
 test('share charts require compatible amounts and a meaningful denominator',()=>{

@@ -7,32 +7,35 @@ import { bindBlock, datasetErrors, validName } from './data.js';
 import { REGISTRY } from './components.js';
 import type { BlockSpec, BoardSpec } from './types.js';
 import { normalizeSpec } from './normalize.js';
+import { seriesProblem, seriesTypes } from './relations.js';
 
-/** 按字段规则「修剪」一个值：太长的文字截断加「…」，多出来的条目去掉，null 和不在可选值里的可选字段删掉，「13°C」这类写成文字的数字换成数字。
- *  改不了的（缺必填字段、类型完全不对）留给校验去报错 */
-function fit(schema: JSONSchema | undefined, v: unknown): unknown {
+/** 可以修正纯数字字符串。不得在校验前删行、取数值前缀或缩短数据标签。 */
+function fit(schema: JSONSchema | undefined, v: unknown, preserve = false): unknown {
   if (v === null || v === undefined) return undefined;
   if (!schema) return v;
   if (schema.enum && !schema.enum.includes(v as never)) return undefined;
   switch (schema.type) {
     case 'string': {
       const t = typeof v === 'number' ? String(v) : v;
-      return typeof t === 'string' && schema.maxLength !== undefined && t.length > schema.maxLength ? t.slice(0, Math.max(1, schema.maxLength - 1)) + '…' : t;
+      return !preserve && typeof t === 'string' && schema.maxLength !== undefined && t.length > schema.maxLength ? t.slice(0, Math.max(1, schema.maxLength - 1)) + '…' : t;
     }
     case 'number': case 'integer': {
       if (typeof v !== 'string') return v;
-      const n = parseFloat(v.replace(/,/g, ''));
-      return Number.isFinite(n) ? n : v;
+      if (!/^[+-]?(?:\d+|\d{1,3}(?:,\d{3})+)(?:\.\d+)?(?:[eE][+-]?\d+)?$/.test(v.trim())) return v;
+      const n = Number(v.replace(/,/g, ''));
+      return Number.isFinite(n) && (!Number.isInteger(n) || Number.isSafeInteger(n)) ? n : v;
     }
     case 'array': {
       if (!Array.isArray(v)) return v;
-      const a = v.map((x) => fit(schema.items as JSONSchema, x)).filter((x) => x !== undefined);
-      return schema.maxItems !== undefined ? a.slice(0, schema.maxItems) : a;
+      return Array.from(v, x => fit(schema.items, x, true) ?? x);
     }
     case 'object': {
       if (!v || typeof v !== 'object' || Array.isArray(v)) return v;
       const o: Record<string, unknown> = Object.create(null);
-      for (const [k, x] of Object.entries(v)) { const y = fit(schema.properties?.[k], x); if (y !== undefined) o[k] = y; }
+      for (const [k, x] of Object.entries(v)) {
+        const y = fit(schema.properties?.[k], x, preserve || k==='unit');
+        if (y !== undefined) o[k] = y;
+      }
       return o;
     }
     default: return v;
@@ -43,7 +46,12 @@ export function fitBlock(b: BlockSpec): BlockSpec {
   const comp = b && typeof b.type === 'string' ? REGISTRY.get(b.type) : undefined;
   if (!comp) return b;
   const { type, ...props } = b;
-  return { type, ...(fit(comp.schema, props) as object) };
+  const block:BlockSpec = { type, ...(fit(comp.schema, props) as object) };
+  if (type && type!=='stats' && seriesTypes.has(type) && block.unit===undefined && Array.isArray(block.items)) {
+    const unit = block.items[0]?.unit;
+    if (typeof unit==='string' && block.items.every((x:unknown)=> (x as {unit?:unknown})?.unit===unit)) block.unit=unit;
+  }
+  return block;
 }
 
 /** id 是画布级元数据。自定义组件也可以用严格的字段规则。 */
@@ -63,9 +71,15 @@ export function validateBlock(b: BlockSpec, i: number, data?: BoardSpec['dataset
   if (!comp) return [`blocks[${i}].type: unknown "${String(b?.type)}" (use one of ${[...REGISTRY.keys()].join(', ')})`];
   const path = `blocks[${i}] (${b.type})`;
   try {
-    const { type: _t, id, ...props } = bindBlock(b, data);
+    const bound = bindBlock(b, data);
+    const { type: _t, id, ...props } = bound;
     if (comp.schema.properties?.id && id !== undefined) props.id = id;
-    return validate(comp.schema, props, path);
+    const errors = validate(comp.schema, props, path);
+    if (!errors.length) {
+      const problem = seriesProblem(bound);
+      if (problem) errors.push(path + '.items: ' + problem);
+    }
+    return errors;
   } catch (error) {
     return [path + '.' + (error as Error).message];
   }

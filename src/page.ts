@@ -1,7 +1,8 @@
 import { REGISTRY } from './components.js';
 import { normalizeSpec } from './normalize.js';
 import { applyPatch } from './patch.js';
-import { datasetErrors } from './data.js';
+import { bindBlock, datasetErrors } from './data.js';
+import { seriesTypes, seriesProblem } from './relations.js';
 import { validateBlock, identityErrors, fitBlock } from './tool.js';
 import type { BlockSpec, BoardSpec } from './types.js';
 
@@ -69,7 +70,28 @@ export function resolveBlocks(items: unknown[], current: BoardSpec | null, live:
   return live ? [...out, ...old.filter((_, i) => !referenced.has(i))] : out;
 }
 
-export type PageResult = { mode: PresentMode; spec: BoardSpec; warnings: string[] };
+export type ChartAdjustment = { index:number; from:string; to:string; reason:string };
+export type PageResult = { mode: PresentMode; spec: BoardSpec; warnings: string[]; adjustments?: ChartAdjustment[] };
+
+/** Only a new block can change geometry automatically. Keep all observations,
+ * the binding, and the block id. A failed replace/patch stays transactional. */
+function alternative(b:BlockSpec, i:number, datasets:BoardSpec['datasets']) {
+  if (!b.type || !seriesTypes.has(b.type)) return;
+  const fields = REGISTRY.get(b.type)?.schema.properties;
+  if (!fields) return;
+  let bound:BlockSpec;
+  try { bound=bindBlock(b,datasets); } catch { return; }
+  if (!Array.isArray(bound.items) || !bound.items.length || bound.items.length>84) return;
+  const n = bound.items.length;
+  const different = bound.items.some((x:{unit?:string})=>x?.unit!==undefined && x.unit!==bound.unit);
+  if (different && bound.items.some((x:{unit?:string})=>!x?.unit && !bound.unit)) return;
+  const type = different || bound.relation==='metrics' ? 'stats' : n>16 ? 'heatmap' : 'columns';
+  if (b.type===type || validateBlock({...b,type},i,datasets).length) return;
+  const problem = seriesProblem(bound);
+  const limit = fields.items?.maxItems;
+  if (!problem && (!limit || n<=limit)) return;
+  return {type,reason:problem ?? '原图最多容纳 '+limit+' 项，已保留全部 '+n+' 项。'};
+}
 
 /** 预览允许字段尚未写完。提交时逐块校验，坏块不能覆盖整张旧页面。 */
 export function resolvePage(raw: unknown, current: BoardSpec | null = null, live = false): PageResult | null {
@@ -97,6 +119,7 @@ export function resolvePage(raw: unknown, current: BoardSpec | null = null, live
     throw new TypeError('An update requires an existing page');
   }
   const warnings: string[] = [];
+  const adjustments:ChartAdjustment[] = [];
   const invalid = datasetErrors(obj.datasets);
   if (invalid.length) {
     if (live) return null;
@@ -128,10 +151,15 @@ export function resolvePage(raw: unknown, current: BoardSpec | null = null, live
         return [b];
       }
       const original = updating && 'replace' in items[i] ? current?.blocks?.[items[i].replace] : undefined;
-      // 更新和引用按原值校验，避免截断数据。新建的内联块仍沿用原有的容错处理。
+      // 只有新建的内联块才允许转换纯数字字符串。任何路径都不能裁掉记录。
       const candidate = !original && b.dataRef === undefined ? fitBlock(b) : b;
       const errors = validateBlock(candidate, i, datasets);
       if (!errors.length) return [candidate];
+      const change = !original && alternative(candidate,i,datasets);
+      if (change) {
+        adjustments.push({index:i,from:candidate.type!,to:change.type,reason:change.reason});
+        return [{...candidate,type:change.type}];
+      }
       if (original && data && original.dataRef !== undefined) {
         const fallbackErrors = validateBlock(original, i, datasets);
         if (fallbackErrors.length) throw new TypeError(fallbackErrors[0]);
@@ -143,5 +171,6 @@ export function resolvePage(raw: unknown, current: BoardSpec | null = null, live
     const ids = identityErrors(blocks);
     if (ids.length) throw new TypeError(ids[0]);
   }
-  return { mode, spec: { title, ...(datasets ? { datasets } : {}), blocks }, warnings };
+  return { mode, spec: { title, ...(datasets ? { datasets } : {}), blocks }, warnings,
+    ...(adjustments.length ? {adjustments} : {}) };
 }

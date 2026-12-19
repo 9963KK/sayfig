@@ -9,7 +9,7 @@ export { materializePage } from './data.js';
 export { parsePartialJson } from './partial-json.js';
 export { ToolError } from './schema.js';
 export type { JSONSchema, ToolDef } from './schema.js';
-export type { PageResult, PresentMode, Evidence } from './page.js';
+export type { PageResult, ChartAdjustment, PresentMode, Evidence } from './page.js';
 export type { BoardStream, StreamOptions } from './stream.js';
 export type { GenComponent, BoardSpec, BlockSpec, BlockPatch, Dataset, Datasets, PageInput, PatchInput, Ctx, Props } from './types.js';
 export { consumeSSE } from './sse.js';

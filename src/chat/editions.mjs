@@ -1,7 +1,7 @@
 import {isSeries,isTemperature,chartAt,composeBlock} from './charts.mjs';
 import {materializePage,registerComponent} from '../index.js';
 import {partition} from './partition.mjs';
-import {shareProblem} from '../relations.js';
+import {seriesProblem} from '../relations.js';
 
 // The same series can be read as a specimen plate, a painted grid, a
 // landscape, a study of colour or a typographic poster. Keep the data intact.
@@ -164,7 +164,9 @@ registerComponent({
     const positive=items.every(d=>d.value>0);
     const supports=id==='shanshui'?items.length<=16:
       items.length<=8&&positive&&!isTemperature(p.unit)&&Number.isFinite(items.reduce((n,d)=>n+d.value,0));
-    const art=supports&&!(id==='abstract'&&shareProblem(items,p.unit,p.title))&&painters[id];
+    const blocked = id==='abstract' ? ctx.live || seriesProblem({...p,items,type:'mosaic'}) :
+      id==='shanshui' && seriesProblem({...p,items,type:'trend'});
+    const art=supports&&!blocked&&painters[id];
     const hint={botanic:'花冠大小对应数值',abstract:'色块面积对应占比',shanshui:'依次看山脊上的圆点，越高数值越大',rhythm:'从左到右、由外向内读色环，满圈对应最大值'};
     const title=p.title?'<strong>'+ctx.esc(p.title)+'</strong>':'';
     const content=art?art(items)+'<figcaption>'+hint[id]+'</figcaption>'+legend(items,p.unit,id,ctx):typePoster(items,p.unit,ctx);

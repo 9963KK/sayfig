@@ -1,5 +1,5 @@
 import { period, readFacts, type Facts } from './facts.js';
-import { shareProblem } from './relations.js';
+import { isTotal, isRate, sequence, shareProblem } from './relations.js';
 import { validateSpec } from './tool.js';
 import type { BlockSpec } from './types.js';
 
@@ -71,13 +71,14 @@ function numeric(data:Facts, source:Source, requested:Intent|undefined, question
     return clarify(intent,source,'请提供完整的名称和有效数值，每组最多 84 项。');
   if (new Set(items.map(x=>x.label.trim())).size!==items.length)
     return clarify(intent,source,'名称有重复，请标明每一项代表的对象或时间。');
-  if (items.some(x=>/^(?:合计|总计|小计|总数|总额|总和|total|subtotal)$/i.test(x.label.trim())))
+  if (items.some(x=>isTotal(x.label)))
     return clarify(intent,source,'明细和合计不能重复计算，请把合计行单独列出。');
   const units = new Set(items.map(x=>x.unit?.trim() || data.unit?.trim() || ''));
   if (units.size>1 && units.has('')) return clarify(intent,source,'有些项目缺少单位，请先确认各项的计量单位。');
   const unit = [...units][0];
   const series = items.map(({label,value})=>({label,value}));
-  const values = {items:series,...(unit?{unit}:{})};
+  const values = {items:series,...(unit?{unit}:{}),...(relation?{relation}:{}),
+    ...(isRate(question+'\n'+answer) && /[%％]/.test(unit) ? {measure:'rate'}:{})};
   if (items.some(x=>x.target!==undefined) || intent==='progress') {
     if (units.size>1 || items.some(x=>x.target===undefined || x.target<=0 || x.value<0))
       return clarify('progress',source,'进度需要每项的实际值和正数目标，两者的单位要一致。');
@@ -93,10 +94,8 @@ function numeric(data:Facts, source:Source, requested:Intent|undefined, question
       type:'stats',items:items.map(({label,value,unit})=>({label,value,unit:unit||data.unit||''}))
     });
   }
-  const periods = items.map(x=>period(x.label.trim()));
-  const timed = periods.every(p=>p && p[0]===periods[0]?.[0]);
+  const {timed,problem:gaps} = sequence(items);
   const ordered = relation==='ordered' || (!relation && timed);
-  const gaps = timed && periods.some((p,i)=>i>0 && p![1]!==periods[i-1]![1]+1);
   const share = requested==='share' || (!requested && relation==='parts');
   const trend = requested==='trend' || (!requested && ordered);
   if (share) {
@@ -111,10 +110,11 @@ function numeric(data:Facts, source:Source, requested:Intent|undefined, question
   if (trend) {
     if (!ordered) return clarify('trend',source,'趋势需要先后顺序，请提供时间或明确的排列顺序。');
     if (gaps)
-      return clarify('trend',source,'时间不连续或顺序有误，直接连线会掩盖缺口。');
+      return clarify('trend',source,gaps);
     if (items.length>16) return draw('trend',source,'记录较多，用色块按原顺序呈现每项高低。',{...values,type:'heatmap'});
     return draw('trend',source,'要看相邻记录如何变化，按顺序连接各个数值。',{...values,type:'trend'});
   }
+  if (items.length>16) return draw('compare',source,'柱状图最多容纳 16 项，改用色块保留全部 '+items.length+' 项及其原值。',{...values,type:'heatmap'});
   const type = /柱状图|柱形图/.test(question) || items.length>10 || (timed && !/条形图|横条图/.test(question)) ? 'columns' : 'chart';
   return draw('compare',source,'要比较大小，让每项从同一条基线出发，保留原来的排列顺序。',{...values,type});
 }

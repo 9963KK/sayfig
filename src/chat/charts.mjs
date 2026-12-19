@@ -1,5 +1,5 @@
 import {validateSpec} from '../index.js';
-import {isTemperature,shareProblem} from '../relations.js';
+import {isTemperature} from '../relations.js';
 export {isTemperature};
 
 export const chartNames={
@@ -20,11 +20,6 @@ export function seriesData(block) {
 }
 function compatible(data,type) {
   if(!data||!isSeries(type))return false;
-  if(['mosaic','donut','segments'].includes(type) && shareProblem(data.items,data.unit,data.title))return false;
-  if(type==='flowers'){
-    const sum=data.items.reduce((n,item)=>n+item?.value,0);
-    if(!Number.isFinite(sum)||sum<=0||isTemperature(data.unit))return false;
-  }
   if(type==='stats'&&data.note)return false;
   return !validateSpec({blocks:[{...data,type}]},{strict:true}).length;
 }
@@ -49,6 +44,5 @@ export function composeBlock(block,edition,chart,final) {
     if(!final)return block;
   }
   if(edition==='auto'||data.items.length>42)return block;
-  const {id,title,note,unit,items}=data;
-  return {type:'composition',id,title,note,unit,items,edition};
+  return {...data,type:'composition',edition};
 }

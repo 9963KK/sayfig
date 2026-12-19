@@ -39,9 +39,10 @@ export function parsePartialJson(raw: string): unknown {
       const token = text.slice(i).match(/^(?:true|false|null|-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][+-]?\d+)?)/)?.[0];
       if (!token) break;
       i += token.length - 1;
+      // The next chunk can turn 1 into 126, 1.2 or 1e5. A delimiter seals a number.
+      if (/^[-\d]/.test(token) && !/[\s,\]}]/.test(text[i+1] ?? '')) break;
       end = i + 1;
       last = 'v';
-      if (/[.eE]/.test(text[i+1] || ' ')) break;
       continue;
     }
     last = ch;
