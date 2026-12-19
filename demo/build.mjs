@@ -1,5 +1,6 @@
+import {catalogMarkdown} from './catalog/markdown.mjs';
 import {build} from 'esbuild';
-import {readFile, writeFile} from 'node:fs/promises';
+import {mkdir, readFile, writeFile} from 'node:fs/promises';
 import {fileURLToPath} from 'node:url';
 
 const file = name => new URL(name, import.meta.url);
@@ -9,10 +10,13 @@ const asset = name => read('../brand/assets/' + name + '.svg');
 const favicon = 'data:image/svg+xml;base64,' + Buffer.from(await asset('favicon')).toString('base64');
 const symbol = await asset('S-01-symbol');
 const logo = await asset('S-01-motion');
+const wordmark = await asset('S-01-both');
 
 for (const [template, entry, output] of [
   ['index.html', 'main.js', 'offline.html'],
-  ['art/page.html', 'art/page.mjs', 'sayfig.html']
+  ['art/page.html', 'art/page.mjs', 'sayfig.html'],
+  ['catalog/page.html', 'catalog/page.mjs', 'features.html'],
+  ['chat/page.html', 'chat/page.mjs', 'chat.html']
 ]) {
   const result = await build({
     entryPoints: [fileURLToPath(file(entry))],
@@ -23,6 +27,16 @@ for (const [template, entry, output] of [
     .replaceAll('{{FAVICON}}', favicon)
     .replaceAll('{{SYMBOL}}', () => symbol)
     .replaceAll('{{LOGO}}', () => logo)
+    .replaceAll('{{WORDMARK}}', () => wordmark)
     .replace('/*script*/', () => result.outputFiles[0].text.replace(/<\/script/gi,'<\\/script'));
   await writeFile(file(output), html);
+  if(process.argv.includes('--pages') && ['chat.html','features.html'].includes(output)) {
+    const home=output==='chat.html';
+    const target=home?'../_site/':'../_site/features/';
+    await mkdir(file(target),{recursive:true});
+    await writeFile(file(target+'index.html'), html
+      .replaceAll('href="features.html"','href="features/"')
+      .replaceAll('href="https://9963kk.github.io/sayfig/"','href="'+(home?'./':'../')+'"'));
+  }
 }
+await writeFile(file('../docs/FEATURES.zh-CN.md'), catalogMarkdown(version));

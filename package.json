@@ -33,6 +33,7 @@
     "build": "tsc -p tsconfig.json",
     "prepack": "npm run demo",
     "test": "npm run demo && node --test tests/*.test.mjs",
+    "pages": "npm run demo -- --pages",
     "demo": "npm run build && npm run build:brand && node demo/build.mjs",
     "build:brand": "node brand/build.mjs"
   },
@@ -53,7 +54,7 @@
     "type": "git",
     "url": "git+https://github.com/9963KK/sayfig.git"
   },
-  "homepage": "https://github.com/9963KK/sayfig#readme",
+  "homepage": "https://9963kk.github.io/sayfig/",
   "bugs": {
     "url": "https://github.com/9963KK/sayfig/issues"
   }

@@ -1,0 +1,23 @@
+[Unit]
+Description=Sayfig streaming chat for GitHub Pages
+After=network-online.target
+
+[Service]
+Type=simple
+DynamicUser=yes
+WorkingDirectory=/opt/sayfig
+EnvironmentFile=/etc/sayfig/model.env
+StateDirectory=sayfig
+ExecStart=/usr/bin/node /opt/sayfig/chat.mjs
+Restart=on-failure
+RestartSec=4
+MemoryMax=192M
+TasksMax=32
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectHome=yes
+ProtectSystem=strict
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target

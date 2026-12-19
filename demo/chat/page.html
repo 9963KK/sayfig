@@ -1,0 +1,196 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="description" content="与 Sayfig 说画对话，把数据、思路和问题实时画成图。">
+<title>Sayfig 说画 · 一边回答，一边成画</title>
+<link rel="icon" type="image/svg+xml" href="{{FAVICON}}">
+<style>
+:root{--paper:#fffefa;--ink:#191a1d;--muted:#6b6b67;--line:#e4e3dd;--light:#f6f5f0;--shade:#ecebe5;--blue:#182bdd;--width:772px}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font:15px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Noto Sans CJK SC","Microsoft YaHei",sans-serif}
+button,input,textarea,select{font:inherit;color:inherit;background:none;border:0;padding:0}
+button,select{cursor:pointer}button:disabled{cursor:default;opacity:.45}
+a{color:inherit;text-decoration:none}svg{width:20px;height:20px;display:block;flex:none}
+button,a{touch-action:manipulation}
+button:focus-visible,a:focus-visible,select:focus-visible,summary:focus-visible{outline:3px solid #5364ee;outline-offset:2px}
+h1,h2,p,figure{margin:0}
+[hidden]{display:none!important}
+body,#app,aside,#main{height:100dvh;overflow:hidden}
+#app{display:flex}
+aside,#main{display:flex;flex-direction:column}
+aside{width:250px;background:var(--light);flex:none;padding:10px 12px 13px;border-right:1px solid #191a1d08;z-index:5}
+#main{position:relative;min-width:0;flex:1}
+header,.top,.navitem,.icon,.tools,.example,.message-actions,.saved,.byline,#attach,.model,#low,.controls{display:flex;align-items:center}
+header,.top,.tools,#low{justify-content:space-between}
+.top{padding:2px 0 20px 4px}
+.brand{display:flex;align-items:center;gap:3px;font-size:19px;letter-spacing:-.7px;font-weight:680}
+.brand svg,.byline svg{width:33px;height:33px}
+.icon{width:36px;height:36px;justify-content:center;border-radius:10px;flex:none}
+.icon:hover:enabled,.navitem:hover,.model:hover,.saved:hover,#prompts button:hover{background:var(--shade)}
+.navitem{padding:11px 10px;width:100%;border-radius:10px;gap:12px;font-size:14px}
+.navitem svg{width:19px}
+#find{padding:8px 10px;border-radius:9px;border:1px solid #ccccc6;background:var(--paper);width:100%;margin:4px 0}
+#recent{overflow:auto;flex:1;margin:26px -3px 14px 0;scrollbar-width:thin}
+#recent h2{color:var(--muted);font-size:13px;font-weight:500;padding:0 10px 8px}
+#empty{padding:6px 10px;color:var(--muted);font-size:13px}
+.saved{border-radius:9px}
+.saved.active{background:#e9e8e1}
+.saved button:first-child{padding:10px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;text-align:left;flex:1;font-size:14px}
+.saved .icon{opacity:0;width:30px;color:var(--muted);margin-right:4px}
+.saved .icon svg{width:16px}
+.saved:hover .icon,.saved:focus-within .icon,.saved.active .icon{opacity:1}
+#low{border-top:1px solid #e4e3dd;padding-top:10px}
+#low .navitem{width:auto}
+#low small{padding-right:10px;color:var(--muted)}
+header{flex:none;height:64px;padding:0 20px;gap:8px}
+.model{gap:7px;font-size:15px;font-weight:550;padding:8px 10px;cursor:pointer;border-radius:10px;list-style:none}
+.model::-webkit-details-marker{display:none}
+.model svg{width:15px;color:var(--muted)}
+#info{position:relative;margin-right:auto;z-index:3}
+#info[open] .model svg{transform:rotate(180deg)}
+#info p{position:absolute;top:46px;width:min(300px,75vw);z-index:2;background:white;box-shadow:0 6px 32px #17192317;border:1px solid var(--line);padding:16px;font-size:14px;border-radius:14px;line-height:1.7}
+header>a{font-size:14px;padding:6px 12px;border-radius:10px}
+header>a:hover{background:var(--light)}
+#open{display:none}
+.collapsed aside{display:none}
+.collapsed #open{display:flex}
+#stream{overflow:auto;scrollbar-width:thin;flex:1;overscroll-behavior:contain;scroll-padding-bottom:24px}
+#messages,.input-wrap{width:min(var(--width),calc(100% - 56px));margin:auto}
+#messages{padding:18px 0 28px}
+#messages:empty{padding:0}
+.user{display:table;margin:12px 0 24px auto;white-space:pre-wrap;max-width:82%;background:#f0f0ec;border-radius:20px;padding:11px 18px;overflow-wrap:anywhere;font-size:16px;line-height:1.65}
+.assistant{margin-bottom:30px;position:relative}
+.byline{font-weight:650;gap:3px;margin:0 0 10px -6px}
+.byline span{font-weight:400;font-size:13px;color:var(--muted);padding-left:6px}
+gen-board{--board-padding:0;--board-gap:20px;--bg:var(--paper);--fg:#191a1d;--fg-2:#31312e;--fg-3:#626361;--btn:#233bd3;--tile:#f3f2ed;--line:#dddcd7;--link:#182bdd;display:block;font-size:16px}
+.message-actions{gap:4px;color:var(--muted);margin:12px 0 0 -5px;font-size:13px}
+.message-actions .icon{height:32px;width:32px}
+.message-actions svg{width:17px}
+.error{font-size:14px;color:#984221;line-height:1.8;white-space:pre-line}
+#compose{position:relative;flex:none;padding:6px 0 max(12px,env(safe-area-inset-bottom))}
+#intro,#prompts{display:none}
+.fresh #stream{flex:0}
+.fresh #compose{flex:1;min-height:0;display:flex;overflow:auto;padding:32px 0 10vh}
+.fresh #intro{display:block;text-align:center;margin-bottom:32px}
+#intro svg{width:clamp(226px,26vw,286px);height:auto;margin:0 auto 15px}
+#intro h1{font-size:clamp(19px,2.2vw,24px);font-weight:540;letter-spacing:-.04em}
+#composer{border:1px solid #d9d9d3;background:white;border-radius:26px;padding:16px 14px 12px;box-shadow:0 3px 14px #2525220b,0 1px 4px #25252205}
+#composer:focus-within{border-color:#b4b4ad;box-shadow:0 3px 15px #25252210}
+textarea{width:100%;display:block;resize:none;outline:none;line-height:25px;min-height:42px;max-height:min(190px,28dvh);font-size:16px;padding:2px 6px;overflow-y:auto}
+textarea::placeholder{color:#83837e}
+.tools{margin-top:6px}
+.controls{gap:6px}
+#send{background:var(--ink);color:white;border-radius:100%}
+#send:disabled{background:#dfdfdb;color:#fff;opacity:1}
+#send:not(:disabled):hover{background:#353636}
+#file{border:1px solid var(--line);border-radius:50%}
+#attach{font-size:13px;max-width:100%;gap:8px;margin:0 5px 8px}
+#attach span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#attach .icon{height:24px;width:24px}
+#style{display:flex;align-items:center;gap:6px;position:relative;padding:5px 11px;border-radius:18px;color:#464641}
+#style:hover{background:var(--light)}
+#style select{appearance:none;padding:0 18px 0 0;font-size:14px}
+#style>svg:last-child{position:absolute;right:10px;width:14px;pointer-events:none}
+#style>svg:first-child{width:17px}
+.fresh #prompts{display:flex;gap:9px;flex-wrap:wrap;justify-content:center;margin:24px 0 0}
+.example{font-size:14px;line-height:1.5;border:1px solid var(--line);padding:10px 15px;border-radius:24px;gap:8px}
+.example svg{width:22px;height:20px}
+#notice{text-align:center;line-height:1.6;color:var(--muted);margin-top:9px;font-size:12px}
+.fresh #notice{margin-top:20px}
+#jump{position:absolute;top:-40px;left:calc(50% - 18px);border-radius:50%;background:white;border:1px solid var(--line);box-shadow:0 2px 6px #0001}
+#toast{position:absolute;z-index:4;bottom:22px;width:max-content;max-width:90%;left:50%;transform:translateX(-50%);background:var(--ink);color:white;padding:10px 16px;border-radius:12px;font-size:14px;pointer-events:none}
+#veil{display:none}
+@media(max-width:900px){
+ aside{width:225px}
+ #messages,.input-wrap{width:calc(100% - 38px)}
+ .example{font-size:13px;padding:9px 12px}
+}
+@media(max-width:760px){
+ #open{display:flex}
+ aside{display:none;position:fixed;inset:0 auto 0 0;width:min(83%,290px);padding-top:12px}
+ .drawer aside{display:flex}
+ .drawer #veil{display:block;position:fixed;inset:0;background:#14151a40;z-index:4}
+ .saved .icon{opacity:1}
+ header{height:56px;padding:0 10px;gap:2px}
+ .model{font-size:14px;padding:8px 6px}
+ #info p{left:-30px}
+ header>a{font-size:13px;padding:6px 8px}
+ #messages{width:calc(100% - 34px);padding-top:10px}
+ .input-wrap{width:calc(100% - 26px)}
+ .fresh #compose{padding:24px 0 max(42px,9vh)}
+ .fresh #intro{margin-bottom:24px}
+ #intro svg{width:min(68%,245px);margin-bottom:14px}
+ #composer{padding:13px 11px 10px;border-radius:23px}
+ textarea{font-size:16px}
+ .user{max-width:90%;font-size:15px}
+ .fresh #prompts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:20px auto 0;max-width:365px}
+ .example{justify-content:center;gap:6px;padding:11px 5px}
+ .example svg{width:19px}
+ #notice{font-size:11px}
+}
+@media(max-width:380px){
+ header>a{display:none}
+ .example{font-size:12px}
+}
+@media(max-height:520px){
+ .fresh #intro svg{width:155px;margin-bottom:5px}
+ .fresh #intro{margin-bottom:14px}
+ .fresh #compose{padding:6px 0 24px}
+}
+</style>
+</head>
+<body>
+<div id="app" class="fresh">
+  <button id="veil" aria-label="关闭侧栏"></button>
+  <aside aria-label="对话记录">
+    <div class="top"><a class="brand" href="https://9963kk.github.io/sayfig/">{{SYMBOL}}Sayfig 说画</a><button id="close" class="icon" data-icon="panel" aria-label="收起侧栏"></button></div>
+    <button class="navitem" id="new" data-icon="new">新对话</button>
+    <button class="navitem" id="search" data-icon="search">搜索对话</button>
+    <input id="find" type="search" hidden placeholder="搜索本机对话" aria-label="搜索本机对话">
+    <a class="navitem" data-icon="catalog" href="features.html">功能清单</a>
+    <div id="recent"><h2>最近对话</h2><div id="saved"></div><p id="empty">对话会保存在此浏览器中。</p></div>
+    <div id="low"><a class="navitem" href="https://github.com/9963KK/sayfig" data-icon="git">GitHub ↗</a><small>v{{VERSION}}</small></div>
+  </aside>
+  <div id="main">
+    <header>
+      <button class="icon" id="open" data-icon="panel" aria-label="打开侧栏"></button>
+      <details id="info"><summary class="model"><span id="model"></span><i data-icon="down"></i></summary><p id="about"></p></details>
+      <a href="features.html">功能清单</a>
+      <button class="icon" data-icon="new" id="start" aria-label="新对话"></button>
+    </header>
+    <main id="stream" data-genui-scroll><div id="messages"></div></main>
+    <div id="compose">
+      <button id="jump" hidden class="icon" aria-label="回到最新消息" data-icon="bottom"></button>
+      <div class="input-wrap">
+        <div id="intro">{{WORDMARK}}<h1>今天想把什么画出来？</h1></div>
+        <form id="composer">
+          <div id="attach" hidden><span></span><button type="button" id="remove" class="icon" data-icon="close" aria-label="移除附件"></button></div>
+          <textarea id="input" rows="1" maxlength="3200" aria-label="发送消息" placeholder="问一个问题，或粘贴一组数据…"></textarea>
+          <div class="tools">
+            <div class="controls">
+              <input id="upload" type="file" hidden accept=".txt,.csv,.json,.md">
+              <button type="button" id="file" class="icon" data-icon="plus" aria-label="添加文本或数据文件"></button>
+              <label id="style"><i data-icon="shape"></i><select id="choice" aria-label="选择构图">
+                <option value="auto">自动构图</option>
+                <option value="flowers">花束</option>
+                <option value="mosaic">几何拼图</option>
+                <option value="trend">折线图</option>
+                <option value="chart">条形图</option>
+                <option value="donut">环形图</option>
+              </select><svg viewBox="0 0 20 20"><path d="M5 8l5 5 5-5" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></label>
+            </div>
+            <button id="send" class="icon" aria-label="发送消息" disabled></button>
+          </div>
+        </form>
+        <div id="prompts" aria-label="示例问题"></div>
+        <p id="notice"></p>
+      </div>
+    </div>
+    <div id="toast" role="status" hidden></div>
+  </div>
+</div>
+<script>/*script*/</script>
+</body>
+</html>

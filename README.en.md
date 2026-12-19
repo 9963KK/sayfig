@@ -4,7 +4,9 @@
 
 **Sayfig is a real-time visualization library for AI conversations.** We explore how artistic composition can make an answer both beautiful and easier to read while the model is still writing it.
 
-[Download source and offline demos](https://github.com/9963KK/sayfig/archive/refs/heads/main.zip) · [Quick start](#quick-start) · [API guide in Chinese](docs/API.zh-CN.md) · [中文](README.md)
+[Try Sayfig](https://9963kk.github.io/sayfig/) · [Features (中文)](https://9963kk.github.io/sayfig/features/) · [Text list (中文)](docs/FEATURES.zh-CN.md) · [Download source and offline demos](https://github.com/9963KK/sayfig/archive/refs/heads/main.zip) · [Quick start](#quick-start) · [API guide in Chinese](docs/API.zh-CN.md) · [中文](README.md)
+
+In the [live chat](https://9963kk.github.io/sayfig/), try “Draw a bouquet from my daily reading totals” and paste your numbers. Ask for a mosaic next. The demo uses DeepSeek V4.1 Flash and allows up to 10 requests per IP and 100 sitewide each day. Chats are stored in the browser. The model receives your question, attachment text and recent context.
 
 ## One week of cycling, three ways to see it
 
@@ -31,10 +33,11 @@ Choose from 23 built-in components or [register your own drawing rules](demo/art
 
 ## Quick start
 
-**Try the demos.** [Download the ZIP](https://github.com/9963KK/sayfig/archive/refs/heads/main.zip), unzip it and open either file in your browser. Both use local sample data with Chinese labels. No installation or API key is required.
+**Try the demos.** [Download the ZIP](https://github.com/9963KK/sayfig/archive/refs/heads/main.zip), unzip it and open any of the files below in your browser. They use local sample data with Chinese labels. No installation or API key is required.
 
 | File | Try this |
 | --- | --- |
+| [demo/features.html](demo/features.html) | Search for “占比” to compare the geometric composition with a donut chart. Each built-in component has a preview and sample JSON. |
 | [demo/sayfig.html](demo/sayfig.html) | Select “一起看” to see all three views, then press “重播” to replay the week. Change Saturday’s distance after playback. |
 | [demo/offline.html](demo/offline.html) | Switch to bars, filter to the weekend, then undo once. The full week returns and the bars stay. |
 

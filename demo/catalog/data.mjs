@@ -1,0 +1,157 @@
+import { COMPONENTS, CANVAS_LAYOUTS, CANVAS_THEMES } from '../../dist/index.js';
+import { weekdays } from '../art/garden.mjs';
+
+export const week = [12, 18, 9, 23, 15, 28, 21];
+const amounts = (labels, values) => labels.map((label, i) => ({ label, value:values[i] }));
+const reading = amounts(weekdays, week);
+const channels = amounts(['搜索','推荐','广告','直接访问'], [480,300,240,180]);
+const hero = { title:'一周阅读', value:126, unit:'页', text:'读得最多的一天是周六，共 28 页。' };
+export const report = { blocks:[
+  { type:'hero', ...hero }, { type:'trend', items:reading, unit:'页' }
+] };
+
+export const sections = [];
+function group(id, name, note, rows) {
+  sections.push({id, name, note, rows});
+}
+
+const views = {
+  route:{name:'一线读完',question:'一周读了多少页？',caption:'每读一页，沿曲线画一个点。用颜色区分每天的阅读量。'},
+  flowers:{name:'一周花事',question:'哪天读得最多？',caption:'一天一朵花，一页一片花瓣。花心标出当天读了几页。'},
+  mosaic:{name:'七日构成',question:'周末读了几成？',caption:'色块面积与阅读量成正比，两块红色代表周六和周日。'}
+};
+const art = [
+  ['route','地图绘制','沿着圆点，读出七天的累计页数。'],
+  ['flowers','植物图谱','比较七朵花的大小，找出读得最多的一天。'],
+  ['mosaic','几何抽象','看红色面积，读出周末占比。']
+];
+group('art','艺术构图示例','同一周的阅读记录，三种自定义画法。', art.map(([id, key, summary]) => ({
+  id, name:views[id].name, key, summary, detail:views[id].question + ' ' + views[id].caption,
+  kind:'art', source:id==='mosaic'?'demo/art/mosaic.mjs':'demo/art/garden.mjs'
+})));
+
+function block(id, name, summary, detail, props) {
+  const {schema} = COMPONENTS.find(c => c.type === id);
+  const {properties, required} = schema;
+  const optional = Object.keys(properties).filter(k => !required.includes(k));
+  const fields = ['必填 ' + required.join('、')];
+  if (optional.length) fields.push('可选 ' + optional.join('、'));
+  for (const [key, field] of Object.entries(properties)) {
+    if (field.type !== 'array') continue;
+    const nested = field.items.required;
+    fields.push(key + ' ' + field.minItems + '–' + field.maxItems + ' 项' +
+      (nested?.length ? '，每项需 ' + nested.join('、') : ''));
+  }
+  return { id, name, key:id, summary, detail, kind:'component', fields, spec:{blocks:[{type:id, ...props}]} };
+}
+
+group('charts','数据图表','看趋势、比较数量、拆分占比，或跟踪目标进度。',[
+  block('trend','折线图','沿时间顺序看变化，找出高点和低点。','按传入顺序连线，至少需要两个有效点。适合逐日更新的阅读记录或气温。',{items:reading,unit:'页'}),
+  block('chart','横向条形图','比较不同渠道的人数，保留完整的类别名。','条长表示数量。按原顺序绘制，需要排名时请先对数据排序。',{items:channels,unit:'人'}),
+  block('columns','柱状图','看每月的净增减，正负值分列在零线上下。','同一单位的离散数值可以直接比较。把单位放在 unit 中，数值用数字。',{items:amounts(['一月','二月','三月','四月','五月'],[42,-16,31,53,-8]),unit:'人'}),
+  block('donut','环形图','把总数拆成几部分，看每部分占多少。','每项必须非负。提供原始数值即可，合计为零时不展示占比。',{items:channels,unit:'人'}),
+  block('segments','占比条','在一行里看构成，给周报留出更多空间。','以分段的长度表示占比，图例列出各项。使用非负数，合计为零时不展示占比。',{items:amounts(['工作日','周末'],[77,49]),unit:'页'}),
+  block('radar','雷达图','用同一把尺子比较多个维度的得分。','各维度需为非负数。可用正数 max 设统一上限，超过上限时自动扩展。',{max:100,items:amounts(['构图','节奏','配色','标注','可读性'],[95,73,88,65,90])}),
+  block('heatmap','热力图','按七格一行读出连续多天的活动强度。','每格对应一条记录，按输入顺序排列。对齐自然周时，请先在应用里处理缺失日期。',{items:[...week,18,15,4,13,23,29,10].map((value,i)=>({label:'第 '+(i+1)+' 天',value})),unit:'页'}),
+  block('progress','目标进度','对照计划，查看各项任务完成了多少。','每一项都需要非负的完成值和大于零的目标值。各项可以设不同目标。',{unit:'页',items:[{label:'本周',value:126,target:150},{label:'本月',value:368,target:500}]})
+]);
+
+group('content','图文与交互','把结论、上下文、来源和后续操作放在一起。',[
+  block('hero','主结论','用一个大数字或简短答案开篇。','适合天气、总量和摘要。标题必填，推荐放在页面首位。可加眉题、单位和一句解释。',hero),
+  block('stats','指标组','并排读总量、天数和日均值。','每个指标可单独标注单位或注解，也能共用区块单位。汇总值由应用提供。',{items:[{label:'累计页数',value:126,unit:'页'},{label:'阅读天数',value:7,unit:'天'},{label:'日均',value:18,unit:'页'}]}),
+  block('heading','小标题','给长回答分节，提示下一段的内容。','最多 60 个字符。用演示版式时，小标题跟随下一块内容一起翻页。',{text:'周末读了哪些书？'}),
+  block('text','正文','用短段落、列表和链接补足背景。','最多 800 个字符。支持简化的 Markdown，包括加粗、行内代码、链接和列表。',{text:'周末共读了 **49 页**。\n- 周六读了 28 页\n- 周日读了 21 页'}),
+  block('callout','重点提示','把最值得留意的一句话单独标出。','正文最多 300 个字符。tone 可用 info、tip 或 warn 表示信息、建议或提醒。',{tone:'tip',text:'只差 24 页就能完成每周 150 页的目标。'}),
+  block('cards','卡片列表','罗列项目、文章或参考资料，附上入口。','每张卡可加副标题、正文、标签和链接。站内路径交给应用处理，外部 HTTP(S) 链接在新标签页打开。',{items:[{title:'一周花事',tag:'植物图谱',body:'把一天的页数画成一朵花。'},{title:'七日构成',tag:'几何抽象',body:'每一块的面积都对应当天页数。'}]}),
+  block('quote','引文','保留原话，标明出处和原文链接。','适合摘录访谈或文章。引文最多 300 个字符，可附来源名称和链接。',{text:'一边回答，一边成画。',source:'Sayfig 说画',link:'https://github.com/9963KK/sayfig'}),
+  block('svg','SVG 插图','绘制常规图表难以表达的示意图。','接受最多 8,000 个字符的 SVG，可加图注。仅保留允许的基础图形、路径和文字等元素，过滤脚本、事件属性和外部引用。',{svg:'<svg viewBox="0 0 340 92"><circle cx="62" cy="46" r="40" fill="#ff391c"/><path d="M108 6H188V86Q108 86 108 6" fill="#182bdd"/><rect x="194" y="6" width="38" height="80" fill="#ffca12"/><path d="M238 86H318V6Z" fill="#049552"/></svg>',caption:'圆、四分之一圆、矩形和三角形'}),
+  block('actions','追问与导航','让读者继续提问，或打开站内页面。','按钮用 ask 传出问题，用 open 传出站内路径。点击下方按钮查看事件内容，示例不会发起请求。',{items:[{label:'只看周末',ask:'周末读了多少页？'},{label:'打开周报',open:'/reading/week/'}]})
+]);
+
+group('structure','结构与流程','比较多个方案，梳理时间顺序，解释系统如何运作。',[
+  block('compare','对比表','把多个选项按相同维度逐行比较。','每行填写维度名称和对应的值，values 的顺序要和列标题一致。',{columns:['周六','周日'],rows:[{label:'页数',values:['28 页','21 页']},{label:'书目',values:['城市建筑','自然笔记']}]}),
+  block('timeline','时间线','按时间讲述经历、历史和版本变化。','每条记录都要有时间和标题。按原顺序展示，适合把最近发生的事放在前面。',{items:[{when:'周日',title:'自然笔记',detail:'完成本周最后 21 页。'},{when:'周六',title:'城市建筑',detail:'读了 28 页，创下本周单日最高。'}]}),
+  block('steps','编号步骤','讲清如何完成一项操作。','按输入顺序连续编号，每步可以补充一段说明。',{items:[{title:'提出问题',detail:'这周一共读了多少页？'},{title:'选择构图',detail:'沿路线逐日增加标记。'},{title:'核对结果',detail:'数值与七天的累计页数一致。'}]}),
+  block('roadmap','路线图','按阶段规划项目，标出关键节点。','每个阶段都有标题，可再写时间和说明。适合阶段较少、需要顺序阅读的计划。',{items:[{title:'选题',when:'周一'},{title:'绘制',when:'周三'},{title:'试读',when:'周五'}]}),
+  block('diagram','流程图与关系图','给出节点和连线，自动排列系统或数据流。','节点用 id 连接。可选向右或向下排布、连线文字、分组和主节点。',{direction:'right',nodes:[{id:'a',label:'模型'},{id:'b',label:'Sayfig',kind:'main'},{id:'c',label:'画布'}],edges:[{from:'a',to:'b',label:'JSON'},{from:'b',to:'c'}]}),
+  block('layers','分层架构','从上到下说明每一层的职责。','每层写名称和 1–8 个条目，还能添加备注。适合说明系统由哪些部分组成。',{layers:[{name:'界面',items:['对话','画布']},{name:'渲染',items:['布局','组件','主题']},{name:'输入',items:['模型输出','工具结果']}]})
+]);
+
+const layoutNote = {
+  flow:'默认版式。适合从头读到尾的回答，按原顺序呈现标题和正文。',
+  dashboard:'按可用宽度排成一列或两列。只有一组数列且至少有两项有效数值时，提交后补充最高、平均和最低值。',
+  magazine:'通过刊头、分节和图注建立阅读顺序。含 2–12 条数据的数列在提交后附上明细。',
+  slides:'把小标题与后续内容分成一页，操作按钮跟随前一块。聚焦画布后可按左右键翻页，也可以调用 goToSlide 并监听 canvas-slide。'
+};
+group('layouts','页面版式','调整区块的排列方式。四个预览共用同一份阅读周报。',CANVAS_LAYOUTS.map(({id,name,hint,icon})=>({
+  id, name, key:id, kind:'layout', icon, summary:hint+'。', detail:layoutNote[id], spec:report
+})));
+
+const themes = {
+  alpine:'青绿山景，配合浅色背景和暖色点缀。',
+  folio:'米色纸底、朱红日轮和黑色曲线。',
+  orbit:'以深色星空和轨道纹样衬托亮色数据。',
+  sport:'用高对比的荧光绿和斜线强调速度感。',
+  classic:'沿用基础样式，跟随系统深浅色。'
+};
+group('themes','外观主题','主题控制颜色、字形和装饰。换主题会保留数据与构图。',CANVAS_THEMES.map(({id,name,colors})=>({
+  id, name, key:id, kind:'theme', colors, summary:themes[id],
+  detail:'在 gen-board 上设置 theme 属性即可切换。可以与四种版式组合使用，无需重新请求模型。',spec:report
+})));
+// 为每项行为指明实际入口。示例、版式和主题不计入内置组件。
+function features(id,name,note,rows) {
+  group(id,name,note,rows.map(([id,name,key,summary,detail,source])=>({
+    id,name,key,summary,detail,source:'src/'+source+'.ts',kind:'api'
+  })));
+}
+
+features('streaming','实时渲染','从第一段 JSON 到最后一次提交，控制画面何时出现、如何结束。',[
+  ['stream','增量绘制','board.begin','模型还在输出时，先画出已经收到的内容。','每次用 stream.write 传入新增的 JSON 字符串。同一帧的片段合并处理，parsePartialJson 可解析未完成的输入。需要立即预览时调用 stream.flush。','stream'],
+  ['object','对象输入','board.update','已有结构化数据时，直接预览或一次提交。','传入部分对象可预览。传入完整对象并指定 { final: true } 后，返回校验过的页面和警告。可用 board.flush 立即刷新。','element'],
+  ['increment','局部更新','DOM','逐步补齐文字、图表和列表，保留没变化的内容。','按块比较内容，只更新变化的节点。稳定 ID 有助于重排时复用节点。部分组件提供骨架占位，正在写入的文字带光标。','engine'],
+  ['commit','完成与确认','stream.finish','收齐一轮输出后，用完整数据确认画面。','默认严格解析收到的 JSON。也可把后端校验后的完整对象传给 finish。流默认最多接收 262,144 个 UTF-16 单元，可用 maxChars 调整。','stream'],
+  ['abort','取消与回滚','stream.cancel','断流或取消后，恢复到最近成功提交的页面。','支持 AbortSignal。每块画布同时只有一个写入流，新流会取消旧流，忽略迟到的片段。移除元素也会取消当前流。','element'],
+  ['retry','重新接收','stream.retry','保留上次提交的结果，清空这轮未完成的输入。','收到 retry 事件时可从头传新内容。需要重发请求时，由接入应用发起网络重试。','stream'],
+  ['follow','自动跟随','data-genui-scroll','新内容出现时跟到底部，向上阅读时暂停。','把 data-genui-scroll 放在滚动容器上。未指定时使用父元素。流式绘制前距底部不足 80 像素时继续跟随。','engine']
+]);
+
+features('editing','数据与编辑','追问时复用同一页的记录，只改动需要更新的内容。',[
+  ['new-page','新建与跳过','new / skip','新话题另起一页，简短回应可以保留原画面。','mode 为 new 时使用新数据，每页支持 1–10 个区块。传入 { skip: true } 保持已提交的页面。board.reset 可取消当前流并清空画布。','page'],
+  ['reorder','增删和重排','keep / replace','按原序号保留或替换区块，重新安排阅读顺序。','在 update 的 blocks 数组中列出最终顺序，序号从 0 开始。省略旧块即删除，也能插入新块。无效的替换会尽量保留旧块并返回警告。','page'],
+  ['patch','按字段修改','board.patch','只改一个标题、数值或列表中的一项。','为区块指定页内唯一的非空 id，最长 128 个字符。按 id 和路径更新已声明字段或已有数组下标，例如 /items/5/value。不能改根 id 或创建缺失的父对象。','patch'],
+  ['switch','保留数据换图','/type','在七种兼容图表之间切换，沿用顺序和单位。','可切换折线、条形、柱状、环形、占比条、雷达和热力图。新图需要满足条数与数值要求。单独修改类型无法自动补全进度图的目标值。','page'],
+  ['dataset','共享数据集','datasets','让多张图引用同一组数据，更新时保持一致。','用 dataRef 引用名称，数据集包含 items 和可选 unit。组件需支持绑定字段，不能重复提供已绑定的字段。更新时按名称整体替换。','data'],
+  ['materialize','展开数据引用','materializePage','给只接受内联数据的渲染器准备一份完整页面。','将各个 dataRef 解析为对应的 items 和单位，输出不含命名数据集的页面。原快照保留数据引用。','data'],
+  ['atomic','批量提交','patches','将更新后的摘要与明细一起提交，失败时整批回滚。','支持将 datasets 和 patches 放在同一条指令中。依次应用修改，最终统一校验，任一图不兼容都会拒绝这次提交。筛选和求和由应用完成。','patch']
+]);
+
+features('history','快照与历史','按需记录成功的修改，回到之前的版本。',[
+  ['snapshot','读取快照','board.snapshot','取出最近确认的完整画面，供下一次编辑使用。','返回可序列化的副本，不包含尚未提交的预览。board.boardTitle 可读取画布标题。','element'],
+  ['undo','撤销、重做与跳转','BoardHistory','从任意已记录版本重新查看或继续编辑。','成功提交后由应用调用 record。使用 undo、redo 或 checkout(index) 取出快照，再交给画布。默认最多保留 30 版，可设上限。回退后新建版本会替换后续分支。','history'],
+  ['restore','保存与恢复','history.restore','重开页面时恢复历史、当前位置和可重做的版本。','应用可将记录器序列化为 JSON，读取后用 restore 校验并恢复。库本身不写入浏览器存储，连续编辑演示使用当前标签页的 sessionStorage。','history']
+]);
+
+features('models','模型与工具','让模型输出结构化内容，或将画布接入已有的 Agent。',[
+  ['sse','接收事件流','consumeSSE','读取服务端的 SSE 增量、重试和完成事件。','支持 delta、retry、done 事件，以及 Chat Completions 的 choices[0].delta.content 和 [DONE]。输入应当组成一个画布 JSON 对象。','sse'],
+  ['tool-stream','工具参数流','toolIndex','只读取指定工具调用的参数，避免和正文混在一起。','确认工具名称后，向 consumeSSE 传入 toolIndex。按该序号收集 function.arguments 的片段。','sse'],
+  ['prompt','生成排版提示词','presenterPrompt','告诉模型有哪些组件、何时换页、何时在原图上改。','根据已注册组件生成中文提示词，含选图建议和输入格式。由应用传给模型，模型服务、鉴权和艺术构图选择由接入方安排。','presenter-prompt'],
+  ['context','整理上下文','pageText','把现有画面和工具查到的资料提供给模型。','pageText 整理区块编号、ID、类型和数据集摘要。evidenceText 按长度预算整理工具参数和结果。精确计算仍需原始数据。','page'],
+  ['show-tool','整页工具','makeGenTool','给 Agent 注册一项绘制完整页面的工具。','默认工具名 canvas_show。返回工具描述、输入 schema 和运行方法。从注册表获取组件定义，工具校验成功后返回摘要。','tool'],
+  ['patch-tool','编辑工具','makePatchTool','让 Agent 对当前页提出字段或数据集修改。','默认工具名 canvas_patch。基于当前快照校验 patches 或 datasets，返回完整快照。应用决定何时提交和保存。','patch'],
+  ['resolve','服务端解析','resolvePage','在服务端合并新页、重排或局部修改。','传入模型对象和可选的当前快照，得到 mode、spec 和 warnings。跳过时返回 null。resolveBlocks 可单独处理区块顺序引用。','page']
+]);
+
+features('integration','应用接入与扩展','把画布放进应用，定义自己的组件和交互。',[
+  ['embed','嵌入浏览器','gen-board','在原生网页或框架中使用同一个 Web Component。','客户端导入 sayfig/element 后嵌入 <gen-board>，在 React 等框架中可通过 ref 调用方法。使用 Shadow DOM 隔离样式。主入口 sayfig 可以在 Node 中加载，运行时无第三方依赖。','element'],
+  ['custom','自定义组件','registerComponent','把一条记录变成自己的图形，让它随输入生长。','定义 type、usage、schema 和 render，可提供 skeleton 和 empty。前后端分别注册。ctx.live 区分预览和提交，应用负责提供可信渲染函数并用 ctx.esc 转义文本。','components'],
+  ['events','交互事件','genui-ask','接收追问、站内跳转和演示翻页事件。','监听 genui-ask 的 detail.q、genui-open 的 detail.path 和 canvas-slide 的 index、count。应用决定如何回答问题或处理路由。','element'],
+  ['styling','适配宿主样式','CSS','调整画布底色、文字、链接、留白和区块间距。','通过 --bg、--fg、--tile、--line、--btn、--link 调整基础颜色，用 --board-padding 和 --board-gap 调整排版。基础样式支持深浅色和减少动效偏好。','styles'],
+  ['normalize','输入整理','normalizeSpec','修正常见模型格式偏差，减少因格式问题中断绘制。','支持部分字符串化数组、单块输入和数字字符串。normalizeBlock 可处理单个区块。新建内联块时 fitBlock 还会裁短超长字段和多余条目。','normalize'],
+  ['validation','严格校验','validateSpec','提交前核对组件字段、数值范围、ID 和引用。','传入 { strict: true } 直接检查原始对象，返回错误列表。新建时可查看 warnings，区分被忽略的块和成功提交的内容。','tool']
+]);
+
+export const notes = [
+  '功能清单使用本地示例数据。阅读示例按七天设计，曲线最多容纳 130 个点。',
+  '此处展示的三种构图是自定义示例。在线对话另有花束和几何拼图两种绘制规则，支持自动选择和手动换图。',
+  '接入 Sayfig 库时，模型调用、数据查询、业务计算和跨设备保存由应用负责。Sayfig 接收结构化内容，负责绘制、更新与校验。'
+];

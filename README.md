@@ -4,7 +4,9 @@
 
 **Sayfig（说画）是一个把艺术构图带进 AI 对话的实时可视化库。** 模型一边回答，画布一边绘制。我们在探索怎样借鉴不同的艺术风格，让一幅图既有美感，又能把读者关心的事讲清楚。
 
-[下载源码与离线演示](https://github.com/9963KK/sayfig/archive/refs/heads/main.zip) · [快速开始](#快速开始) · [API 手册](docs/API.zh-CN.md) · [English](README.en.md)
+[在线对话](https://9963kk.github.io/sayfig/) · [功能清单](https://9963kk.github.io/sayfig/features/) · [文字版](docs/FEATURES.zh-CN.md) · [下载源码与离线演示](https://github.com/9963KK/sayfig/archive/refs/heads/main.zip) · [快速开始](#快速开始) · [API 手册](docs/API.zh-CN.md) · [English](README.en.md)
+
+在[在线对话](https://9963kk.github.io/sayfig/)里试试「把一周阅读量画成花束」，再追问「换成几何拼图」。示例站使用 DeepSeek V4.1 Flash，每个 IP 每天最多 10 次，全站每天最多 100 次。对话保存在当前浏览器，问题、附件文字与近期上下文会发送给模型。
 
 ## 同一周的骑行，三种读法
 
@@ -31,10 +33,11 @@
 
 ## 快速开始
 
-**先试效果**　[下载 ZIP](https://github.com/9963KK/sayfig/archive/refs/heads/main.zip) 并解压，直接用浏览器打开下面的文件。两个演示都用本地样例数据，无需安装或模型密钥。
+**先试效果**　[下载 ZIP](https://github.com/9963KK/sayfig/archive/refs/heads/main.zip) 并解压，直接用浏览器打开下面的文件。示例都使用本地数据，无需安装或模型密钥。
 
 | 打开文件 | 试一试 |
 | --- | --- |
+| [demo/features.html](demo/features.html) | 搜索「占比」，展开几何构图和环形图，对照预览。内置组件都附有可复制的 JSON。 |
 | [demo/sayfig.html](demo/sayfig.html) | 选「一起看」，点「重播」。等七天画完，勾选「把周六从 28 改为 32 公里」。 |
 | [demo/offline.html](demo/offline.html) | 换成柱状图，选「只看周末」，再撤销一次。全周数据恢复，图表仍是柱状图。 |
 

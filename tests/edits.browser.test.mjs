@@ -1,3 +1,4 @@
+import { sections } from '../demo/catalog/data.mjs';
 import { before, after, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright-core';
@@ -250,4 +251,97 @@ test('the Sayfig demo streams one record at a time and preserves existing artwor
   } finally {
     await p.close();
   }
+});
+
+test('the offline feature list filters, previews, streams and opens individual entries on mobile',async()=>{
+  const p=await browser.newPage({reducedMotion:'reduce'});
+  p.on('pageerror',e=>errors.push(e.message));
+  try {
+    const url=new URL('../demo/features.html',import.meta.url);
+    await p.goto(url.href);
+    const rows=sections.flatMap(section=>section.rows);
+    const visible=p.locator('.entry:visible');
+    const search=p.locator('#query');
+    assert.equal(await visible.count(),rows.length);
+    await search.fill('内置组件');
+    assert.equal(await visible.count(),rows.filter(row=>row.kind==='component').length);
+    await search.fill('');
+    await p.click('#toggle');
+    await p.waitForFunction(n=>[...document.querySelectorAll('gen-board')].filter(b=>b.snapshot).length===n,
+      rows.filter(row=>row.spec).length+1);
+    assert.deepEqual(await p.evaluate(()=>[...document.querySelectorAll('gen-board')].filter(board=>
+      !board.shadowRoot.querySelector('.block')?.childElementCount).map(board=>board.closest('details').id)),[]);
+    await p.click('#toggle');
+    await p.locator('aside button').filter({hasText:'数据图表'}).click();
+    assert.equal(await visible.count(),sections.find(s=>s.id==='charts').rows.length);
+    await search.fill('Donut');
+    assert.equal(await visible.getAttribute('id'),'donut');
+    await p.click('#donut > summary');
+    await p.click('#donut .snippet summary');
+    assert.deepEqual(JSON.parse(await p.locator('#donut pre').textContent()),
+      await p.locator('#donut gen-board').evaluate(board=>JSON.parse(JSON.stringify(board.snapshot))));
+    await search.fill('no matching feature');
+    await p.click('#empty button');
+    assert.equal(await visible.count(),rows.length);
+
+    await p.setViewportSize({width:320,height:840});
+    await p.selectOption('#category','art');
+    await p.click('#route > summary');
+    assert.equal(await p.locator('#route [data-km]').count(),126);
+    await p.locator('#route input').press('Home');
+    assert.equal(await p.locator('#route [data-km]').count(),12);
+    await p.selectOption('#category','all');
+    await p.goto(url.href+'#trend');
+    await p.waitForSelector('#trend[open] .tr-pt.peak b');
+    assert.ok(await p.locator('#trend .tr-pt.peak b').evaluate(label=>
+      label.getBoundingClientRect().top>=label.closest('.trend').getBoundingClientRect().top));
+    await p.goto(url.href+'#actions');
+    await p.click('#actions [data-ask]');
+    assert.match(await p.locator('#actions .response').textContent(),/genui-ask.*周末/);
+    await p.goto(url.href+'#stream');
+    await p.click('#stream .controls button');
+    await p.click('#stream .controls button');
+    assert.equal(await p.locator('#stream .tr-pt').count(),7);
+    assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+  } finally {
+    await p.close();
+  }
+});
+
+test('chat streams a board, changes artwork locally, sends context and reopens its history',async()=>{
+  const p=await browser.newPage({reducedMotion:'reduce'});
+  p.on('pageerror',e=>errors.push(e.message));
+  const requests=[];
+  try {
+    const body=await readFile(new URL('../demo/chat.html',import.meta.url),'utf8');
+    await p.route('https://9963kk.github.io/sayfig/',route=>route.fulfill({body,contentType:'text/html'}));
+    await p.route('https://jcchapi.com/api/sayfig/chat',route=>{
+      requests.push(route.request().postDataJSON());
+      const spec={blocks:[{type:'flowers',unit:'页',items:[{label:'周一',value:5},{label:'周二',value:10}]},{type:'text',text:'周二更多。'}]};
+      const stream=JSON.stringify(spec).match(/.{1,16}/g).map(d=>'event: delta\ndata: '+JSON.stringify({d})+'\n\n').join('');
+      return route.fulfill({contentType:'text/event-stream',body:stream+'event: done\ndata: {}\n\n',
+        headers:{'access-control-allow-origin':'https://9963kk.github.io'}});
+    });
+    await p.goto('https://9963kk.github.io/sayfig/');
+    assert.equal(await p.locator('body').innerText().then(text=>text.includes('骑行')),false);
+    await p.fill('#input','周一读了 5 页，周二 10 页，画成花束。');
+    await p.press('#input','Enter');
+    await p.waitForSelector('.message-actions select');
+    assert.equal(await p.locator('gen-board .flower').count(),2);
+    await p.selectOption('.message-actions select','mosaic');
+    assert.equal(await p.locator('gen-board .print rect').count(),2);
+    assert.equal(requests.length,1);
+    await p.fill('#input','换回花束');
+    await p.click('#send');
+    await p.waitForFunction(()=>document.querySelectorAll('.message-actions').length===2);
+    assert.equal(JSON.parse(requests[1].history[0].a).blocks[0].type,'mosaic');
+    await p.reload();
+    await p.click('.saved button:first-child');
+    assert.equal(await p.locator('gen-board').count(),2);
+    await p.setViewportSize({width:320,height:700});
+    await p.click('#open');
+    await p.click('#new');
+    assert.equal(await p.locator('#messages .user').count(),0);
+    assert.equal(await p.locator('#intro').isVisible(),true);
+  }finally{await p.close()}
 });

@@ -8,7 +8,8 @@
 
 - 组件和校验逻辑在 `src/`。运行时接口从 `src/index.ts` 和 `src/element.ts` 导出。
 - `demo/art/` 是自定义绘制示例。调整示例后运行 `npm run demo`，打开 `demo/sayfig.html`。生成的 HTML 由模板和脚本构建，修改源文件即可。
-- 01 号圆弧 S 的源文件在 `brand/assets/`。更新后执行 `npm run demo`，再检查封面与两个离线演示。
+- 功能清单的说明和预览数据在 `demo/catalog/data.mjs`。运行 `npm run demo` 会同时生成 `demo/features.html` 和 `docs/FEATURES.zh-CN.md`。新增组件时，请提供可以通过严格校验的示例。
+- 01 号圆弧 S 的源文件在 `brand/assets/`。更新后执行 `npm run demo`，再检查封面与三个离线页面。
 
 ## 提交问题或改动
 
@@ -25,3 +26,13 @@
 ## 发布前
 
 核对版本号、变更记录、许可证和素材来源。用干净目录验证 `npm ci`、`npm test` 和 `npm pack --dry-run`。检查归档中的文件清单，确保示例不需要个人模型服务。当前项目还没有选定项目许可证。
+
+## 在线对话与发布
+
+`demo/chat/` 包含对话界面和自定义画法。运行 `npm run pages` 会生成 `_site/index.html` 和 `_site/features/index.html`。GitHub Actions 在 main 分支收到推送后构建并发布这两个页面。
+
+`server/chat.mjs` 是独立部署的对话服务，使用 Node.js 22.13 或更新的 22.x 版本。服务器通过环境变量读取 `MODEL_BASE_URL`、`MODEL_NAME`、`MODEL_API_KEY`、`STATE_DIRECTORY` 和 `WEB_ORIGIN`。不要在静态文件或构建参数里放模型密钥。自建时将 `demo/chat/page.mjs` 的接口地址和展示的模型名改成自己的配置，设置对应站点的来源。
+
+服务仅监听本机。反向代理只应信任来自本机 Cloudflare Tunnel 的 `CF-Connecting-IP`，直接访问的客户端不能自行指定访客地址。每天按上海时间重置，每个 IP 可发起 10 次生成，全站 100 次。请求发往模型前记一次，取消和上游失败不会返还次数。切换已生成图表的画法无需调用模型。
+
+浏览器最多保存 25 段对话，访客可以自行删除。每次请求包括当前问题、附件文字及最近最多六轮的部分上下文。代理不保存对话内容，计数保存在服务器状态目录的 SQLite 数据库中。更新服务端代码需要单独更新服务。

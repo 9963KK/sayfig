@@ -95,12 +95,13 @@ main{width:90%}header{padding:12px 0}.brand{gap:5px}.brand b{font-size:18px}
 .foot{font-size:13px}
 }
 @container(width < 520px){gen-board{aspect-ratio:356/458}}
+@media(max-width:440px){nav a[href="#demo"]{display:none}}
 @media(max-width:360px){.brand b{font-size:16px}.buttons{gap:9px}.black{padding:10px 12px}}
 </style></head>
 <body><main id="top">
 <header>
   <a class="brand" href="#top"><span id="mini" aria-hidden="true">{{SYMBOL}}</span><b>Sayfig 说画</b></a>
-  <nav><a href="#demo">骑行示例</a><a href="https://github.com/9963KK/sayfig">GitHub ↗</a><span class="version">v{{VERSION}}</span></nav>
+  <nav><a href="#demo">骑行示例</a><a href="features.html">功能清单</a><a href="https://github.com/9963KK/sayfig">GitHub ↗</a><span class="version">v{{VERSION}}</span></nav>
 </header>
 <section class="hero">
   <h1 id="nameplate">{{LOGO}}</h1>
