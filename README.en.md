@@ -10,7 +10,9 @@
   <a href="README.md">中文</a>
 </p>
 
-**Sayfig is a library for rendering visual answers in AI chats.** Charts, diagrams and data illustrations take shape as the model streams structured data. On a follow-up, your assistant can keep the first chart, add a comparison or change a single value.
+**Clear at a glance. Worth a second look.**
+
+In Sayfig, a picture takes shape as the AI answers. Drawing on painting and editorial design, we explore how the right composition can bring out both the meaning and the beauty in the information itself.
 
 ## Ads drove 60% of signups. Did they also bring in the most paying users?
 
@@ -23,7 +25,7 @@ A user asks your analytics assistant, “Where did these signups come from?” T
 
 **Invites brought in the most paying users.** The yellow area grows from **10% of signups** (100 of 1,000) to **52% of paying users** (26 of 50).
 
-Bars make it easy to compare counts. To compare the mix of channels across groups of very different sizes, we borrowed a composition from geometric abstraction. Each group fills an equal-sized rectangle. Color identifies the channel and area shows its share.
+Bar lengths make it easy to compare counts. To see how the mix of channels changes, we borrowed an idea from geometric abstraction. Both compositions use the same frame and each channel keeps its color. Follow the yellow of friend invites from one picture to the next. What starts as a small corner fills just over half the canvas.
 
 [Try it in the chat](https://9963kk.github.io/sayfig/) with this sample prompt or substitute your own numbers.
 
