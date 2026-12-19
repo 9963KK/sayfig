@@ -42,6 +42,38 @@ if (result?.warnings.length) console.warn(result.warnings)
 
 `render` 接收完整画布对象，也支持 `update` 和 `patch`。要保留宿主的原生正文，只传图形块。需要让 Sayfig 一起排版时，可以把 `{type:'text',text:'六月卖出 236 个。'}` 加进 `blocks`。切换图表只影响选中的块。卸载或虚拟列表回收消息时，调用 `message.destroy()`。
 
+## 让同一条消息支持几种比较
+
+已有应用只需传入可选的 `context`。应用不提供这个参数时，组件沿用普通画布的渲染方式。模型或数据服务提供完整的原始记录，按原顺序输出，第一期也保留。
+
+```js
+import { mountMessage } from 'sayfig/chat'
+
+const message = mountMessage(document.querySelector('#answer'), {
+  context: { question: '哪个月增量最大？', blockId: 'sales' }
+})
+message.render({ blocks: [{
+  id: 'sales', type: 'columns', measure: 'value', unit: '个',
+  items: [126, 165, 148, 192, 205, 236].map((value, i) => ({
+    label: (i + 1) + '月', value
+  }))
+}] })
+console.log(message.snapshot.blocks[0].items.length) // 6 条原始记录
+console.log(message.plan.spec.blocks[0].items.length) // 5 次相邻变化
+message.setMetric('growthRate')
+message.setView('sales', { chart: 'columns', style: 'swiss' })
+message.render({ mode: 'patch', patches: [
+  { id: 'sales', path: '/items/2/value', value: 168 }
+] })
+console.log(message.plan.decision.analysis.points)
+```
+
+`message.snapshot` 是提交后的原始数据，保留数据集绑定，供追问、存档和修改使用。`message.plan.spec` 是按当前口径计算的画布，`message.plan.decision` 说明数据来源、计算方式和可能需要确认的内容。艺术风格和手选图型只影响最终绘制。`setMetric` 重新使用快照计算，`setView` 不改计算结果。导出图片使用当前画面。重新加载已保存的消息时，将口径放在 `context.metric`，图形选择放在 `views`。
+
+当回答包含多组数值时，为目标区块传入 `blockId`。新消息只有纯文字时，组件会在提交后尝试补图。已有数值块时，建议明确传入 [`measure` 的含义](UNDERSTAND.zh-CN.md)。来历不明的变化数据会保留原图供核对。若回答还包含外部正文、搜索来源或工具事件，继续让宿主管理这些内容。
+
+Node.js 接入方可以调用 `planAnswer(result.spec, {question, blockId})`，其中 `result` 是 `resolvePage` 返回的完整有效结果。只在明确修改了已有原始记录后，才把第三个参数 `revised` 传为 `true`，让编辑后的数值优先于问题中的旧值。示例网站通过 `planning: 'metrics-v1'` 告知配套服务前端支持本地计算。其他服务只要遵循相同数据约定即可。
+
 ## 流式输出
 
 如果后端已经转发 Sayfig SSE 事件或 Chat Completions 的 JSON 正文增量，可以直接传入浏览器的 Response。这里的接口由宿主提供。

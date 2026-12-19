@@ -43,6 +43,12 @@ Bar lengths make it easy to compare counts. To see how the mix of channels chang
 
 [Explore 23 built-in components](docs/FEATURES.zh-CN.md) · [Preview layouts and themes](https://9963kk.github.io/sayfig/features/) · [See how the flowers and mosaics are drawn](src/chat/graphics.mjs)
 
+## How much, how many more, or how fast?
+
+June has the highest sales. April has the largest increase in units. February has the highest growth rate. [Change the March figure](https://9963kk.github.io/sayfig/understand/) to see which of those answers changes. Each difference and percentage links back to two original observations.
+
+Pass `context: {question, blockId: 'sales'}` to `mountMessage` with a series marked `measure: 'value'`. Call `message.setMetric('delta')` or `message.setMetric('growthRate')` to recalculate locally. Keep `message.snapshot` for edits and history. Read the projected series from `message.plan.spec`. In Node.js, use `calculateMetric(data, metric)` to calculate on a complete series without a browser or model request.
+
 ## Embed a chart in your chat
 
 Mount one instance in each assistant message. Readers can switch chart types, choose an art style, and save the displayed chart as a PNG. Your application owns the conversation, credentials, and model connection.

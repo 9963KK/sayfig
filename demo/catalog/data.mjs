@@ -132,7 +132,7 @@ features('history','快照与历史','按需记录成功的修改，回到之前
 ]);
 
 features('models','模型与工具','让模型输出结构化内容，或将画布接入已有的 Agent。',[
-  ['understand','信息理解与选图','understand','根据问题和完整记录，判断何时画图、保留文字或提示缺项。','传入 question 和 answer，或通过 data 提供原始数据。返回意图、数据出处、原因和可选的图形块。可在浏览器和 Node 中运行。','understand'],
+  ['understand','信息理解与选图','understand','用同一组记录比较原值、增量和增长率，遇到缺期或口径不明时提示核对。','understand 根据问题决定画图、保留文字或追问。calculateMetric 可以独立计算并追溯到原始行。planAnswer 用于已有回答，支持浏览器与 Node。','understand'],
   ['sse','接收事件流','consumeSSE','读取服务端的 SSE 增量、重试和完成事件。','支持 delta、retry、done 事件，以及 Chat Completions 的 choices[0].delta.content 和 [DONE]。输入应当组成一个画布 JSON 对象。','sse'],
   ['tool-stream','工具参数流','toolIndex','只读取指定工具调用的参数，避免和正文混在一起。','确认工具名称后，向 consumeSSE 传入 toolIndex。按该序号收集 function.arguments 的片段。','sse'],
   ['prompt','生成排版提示词','presenterPrompt','告诉模型有哪些组件、何时换页、何时在原图上改。','根据已注册组件生成中文提示词，含选图建议和输入格式。由应用传给模型，模型服务、鉴权和艺术构图选择由接入方安排。','presenter-prompt'],

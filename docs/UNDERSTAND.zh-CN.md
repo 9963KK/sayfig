@@ -4,7 +4,46 @@
 
 一家面包店记录了半年的销量。问「哪一个月卖得最多」，我们想一眼看见最高的那根柱子。问「从三月起销量怎样变化」，视线会跟着相邻的点走。问「一共卖了几个」，一个准确的数字就足够了。
 
-`understand` 根据问题和一组完整记录，返回展示建议、数据出处和原因。它可以在 Node.js 或浏览器里独立运行，不需要模型密钥。在线对话先由模型处理自然语言和上下文。已有图形照常流式绘制，只有完整的纯文字回答才会尝试在本地补一张图。
+`understand` 根据问题和一组完整记录，返回展示建议、数据出处和原因。它可以在 Node.js 或浏览器里独立运行，不需要模型密钥。在线对话由模型给出记录，客户端可以在收到相邻两期之后逐步画出变化。完整的纯文字回答也可以在本地补图。
+
+## 先确定要比较的量
+
+| 问题 | 口径 `metric` | 参与比较的数值 | 最高值 |
+| --- | --- | --- | --- |
+| 哪个月卖得最多？ | `value` | 126、165、148、192、205、236 | 六月 236 个 |
+| 哪个月的销量增量最大？ | `delta` | 39、−17、44、13、31 | 四月多卖 44 个 |
+| 哪个月增长率最高？ | `growthRate` | 30.95%、−10.30%、29.73%、6.77%、15.12% | 二月约 30.95% |
+
+首期没有上期记录。增长率用相邻增量除以上期原值，比较时保留计算精度，最后才缩短图上的标签。把三月的 148 改为 168，四月的增量会变成 24，二月的 39 就成为最大增量。[动手试试](https://9963kk.github.io/sayfig/understand/)。
+
+```js
+import { understand, calculateMetric } from 'sayfig'
+
+const data = {
+  unit: '个',
+  items: [126, 165, 148, 192, 205, 236].map((value, i) => ({
+    label: (i + 1) + '月', value
+  }))
+}
+const result = understand({ question: '哪个月增量最大？', data })
+if (result.analysis) {
+  const { points, highest } = result.analysis
+  console.log(highest.map(i => points[i])) // 4月、44、原始行 [2, 3]
+}
+const check = calculateMetric(data, 'growthRate')
+if (!check.ok) console.warn(check.reason)
+```
+
+应用已经知道比较口径时，可以给 `understand` 传入可选的 `metric`，或者直接使用 `calculateMetric(data, metric)`。后者成功时返回 `{ok:true, analysis}`，失败时返回 `{ok:false, reason}`。两个入口使用同一个计算函数。
+
+- `data.measure` 描述输入中已有的数值。`value` 表示原值，`rate` 表示转化率等独立比率，`delta` 和 `growthRate` 表示已算好的增量和增长率。已算好的数值不再重复求差、求比。百分数按 20 表示 20%。
+- `analysis.input` 和 `inputUnit` 保存原始记录和共同单位。`points[i].rows` 是来源行在 `input` 中从零开始的下标。`highest`、`lowest` 是结果点在 `points` 中的下标数组，保留全部并列项。
+- `displayedMetric` 表示图上展示的量。问「画出销量走势，哪个月增长最多」时，图上仍是六个月原值，`analysis.metric` 为 `delta`，解释来自五次相邻变化。[在原始曲线上找增长最多的月份](https://9963kk.github.io/sayfig/understand/#change)。
+- 问「增长最快」时，`action` 为 `clarify`，`choices` 给出 `delta` 和 `growthRate`。传入用户选中的 `metric` 即可重算，不需要再请求模型。
+- 比率从 20% 升至 25%，相差 5 个百分点，相对增长 25%。基期为零、为负或缺期时停止统一计算增长率。月份序列不会拿上个月冒充去年同期。计算以输入顺序为准，未标时间的记录需要明确声明 `relation:'ordered'`。
+- 指定两个时期时，可用 `calculateMetric(data, 'delta', {from:'3月', to:'6月'})` 或给 `understand`、消息的 `context` 传入 `interval: {from:'3月', to:'6月'}`。只取指定两条原值，不会把中间的缺失记录当成零。输入顺序相反会改变差值符号和增长率的基期。
+- `focus` 表示标记规则。最高、最低、全部负数、全部正数、持平和不标重点分别对应 `highest`、`lowest`、`negative`、`positive`、`zero` 和 `none`。最小跌幅 `smallestDrop` 只比较负值，最小涨幅 `smallestRise` 只比较正值。
+- `selected` 是本次问题应标出的 `analysis.points` 下标，可能有多个，也可能为空。问「哪个月跌幅最小」时，−20%、−2.5%、0%、4% 对应的下标为 `[1]`。要在原始走势上标出变化时，`block.focusRows` 指向各次变化的终点行。四月的增量为 44 个，对应 `selected:[2]`，来源行是 `[2,3]`，原图标记 `focusRows:[3]`。
 
 ## 从一段文字开始
 
@@ -50,17 +89,17 @@ if (result.action === 'render') {
 
 免构建页面可以使用全局方法 `Sayfig.understand`。只在渲染时选择艺术风格。切换画法无需重新提取数据。
 
-## 第一版的识别范围
+## 识别范围
 
 | 输入线索 | 判断依据 |
 | --- | --- |
 | 标签和值、简单两列 Markdown 表格、CSV 或制表符分隔的两列数据 | 每行都必须能完整读取，混合单位分开显示 |
 | 月份、星期、季度、年份、连续日期或已声明的有序数据 | 看变化用折线，超过 16 项可用热力图。缺期不自动补零 |
-| 比高低、看排名 | 数值从同一基线出发，保留输入顺序，不擅自排序 |
+| 比高低、看排名 | 数值从同一基线出发，保留输入顺序。17 至 84 项用热力图，更多记录需先分组 |
 | 看构成、看份额 | 同一整体才能计算，合计行、负数、温度、独立转化率等会阻止补画占比图 |
 | 明确目标和实际值 | 用进度条，缺目标时不猜测分母 |
 | 连续编号的步骤、年份对应的事件、单条箭头链 | 分别用步骤、时间线、流程图，复杂分支交给模型或应用提供节点和边 |
 
 本地解析以中文和常见标记为主，每次识别一组数据。支持的单位和格式见 [提取规则](../src/facts.ts)。复杂长文、带引号的 CSV、多个数值列、跨轮指代、正则无法识别的单位和隐含关系，建议由上游传入明确的记录或完整画布。规则不执行求和、事实核验、单位换算或联网查询。不同来源的记录冲突时保留原文，避免自行拼接。即使标签和单位一致，也要由业务方确认数据能否相加和整体范围是否完整。
 
-[技术决策与验证](DECISIONS.zh-CN.md) · [判断示例和反例](../tests/understand.test.mjs) · [查看实现](../src/understand.ts)
+[技术决策与验证](DECISIONS.zh-CN.md) · [研究与复现实验](RESEARCH.zh-CN.md) · [判断示例和反例](../tests/metrics.test.mjs) · [查看实现](../src/understand.ts)

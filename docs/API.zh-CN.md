@@ -206,10 +206,14 @@ try {
 
 从主入口导入 `presenterPrompt()`，在服务端作为专用排版调用的系统提示词。用 `pageText(spec)` 传入带编号的当前页，`evidenceText(items)` 整理这轮工具返回的资料。按顺序输出 mode、title、blocks，块内先写 type。下面说明完整页面和按序号重排的调用方式。按 ID 编辑的契约见上文。
 
+数值块可用 `measure` 标明输入已有的量，用 `relation` 标明各条记录的关系。两项的取值均列在 `makeGenTool().inputSchema` 中。例如，两个渠道的转化率分别是 40% 和 60%，各自的分母是该渠道的访问量。传入 `measure:'rate', relation:'categories'` 后，即使数值刚好合计 100%，也不会将它们画成整体份额。使用 `replace` 切换图型且沿用同一组记录时，原单位、口径和关系随数据保留。更换数据时请在新块中提供相应标记。详见[比较口径和来源行](UNDERSTAND.zh-CN.md)。
+
 - 独立排版采用 `{"mode":"new","title":"周报","blocks":[...]}`，单页最多 10 个块。下次可输出 `{"mode":"update","blocks":[{"keep":0},{"replace":1,"type":"text","text":"已更新"}]}`。字段编号从 0 开始，数组是最终顺序，未列出的旧块会删除。`{"skip":true}` 保持原页。块可带唯一且稳定的字符串 id，帮助重排时保留节点。
 - 在现有 Agent 中注册完整页面工具可使用 `const tool = makeGenTool()`。将 `{type:'function',function:{name:tool.name,description:tool.description,parameters:tool.inputSchema}}` 交给 Chat Completions。参数生成时把对应的增量交给画布，结束后调用 `tool.run(tool.normalize!(args))` 做工具级校验并返回摘要。这个工具只接受完整 blocks。按 ID 编辑可另行注册 canvas_patch。
 
-新建内联块时按各组件约束修剪长度、纠正部分数值格式并忽略无效块，查看返回值的 warnings 获取错误。需要严格拒绝时可先运行 `validateSpec(spec)`。直接传入完整对象时由应用控制其大小。
+新建内联块时可以把完整的数字字符串转成数值。记录过多时保留原值、标签、顺序和单位，尝试改用能容纳全部记录的图形。例如 17 项柱状图改成热力图。气温占比、缺期折线等也会尝试改用离散比较。检查返回值中的 `adjustments` 可知原图型、替代图型、输入块序号和原因。无法完整展示时，`warnings` 列出被忽略的无效块。没有任何有效块时抛出异常。已有图形的 `replace` 和 `patch` 继续遵循上面的回滚规则。
+
+接入方希望拒绝所有不合适的图形时，先执行 `validateSpec(spec, {strict:true})`。它会同时检查组件字段、数据绑定、时间顺序、份额和单位约束。对于同一组数据上的多个问题，见[计算与选图](UNDERSTAND.zh-CN.md)。
 
 ## 内置组件
 

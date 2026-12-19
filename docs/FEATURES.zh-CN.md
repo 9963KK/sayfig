@@ -230,8 +230,8 @@ v0.4.0 · [在线体验](https://9963kk.github.io/sayfig/) · [交互清单](htt
 
 让模型输出结构化内容，或将画布接入已有的 Agent。
 
-- **[信息理解与选图](../src/understand.ts)**　`understand`　根据问题和完整记录，判断何时画图、保留文字或提示缺项。<br>
-  传入 question 和 answer，或通过 data 提供原始数据。返回意图、数据出处、原因和可选的图形块。可在浏览器和 Node 中运行。
+- **[信息理解与选图](../src/understand.ts)**　`understand`　用同一组记录比较原值、增量和增长率，遇到缺期或口径不明时提示核对。<br>
+  understand 根据问题决定画图、保留文字或追问。calculateMetric 可以独立计算并追溯到原始行。planAnswer 用于已有回答，支持浏览器与 Node。
 
 - **[接收事件流](../src/sse.ts)**　`consumeSSE`　读取服务端的 SSE 增量、重试和完成事件。<br>
   支持 delta、retry、done 事件，以及 Chat Completions 的 choices[0].delta.content 和 [DONE]。输入应当组成一个画布 JSON 对象。
