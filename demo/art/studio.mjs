@@ -1,6 +1,6 @@
 import {consumeSSE, registerComponent} from '../../dist/index.js';
 import '../../dist/element.js';
-import {garden,capacity,colors,weekdays as week} from './garden.mjs';
+import {garden,capacity,views,weekdays as week} from './garden.mjs';
 export function initStudio(){
 const byId=id=>document.getElementById(id), board=document.querySelector('gen-board');
 const values=[12,18,9,23,15,28,21];
@@ -10,6 +10,16 @@ style.textContent=`
 .gb>.block.rt-enter,.block .rt-enter{animation:none}
 .artwork{position:relative;background:#f7f3e7;--paper:#f7f3e7;--ink:#192f35;--fine:#405954;--stem:#184840}
 .artwork svg{display:block;width:100%;height:auto;color:var(--ink)}
+:host([data-composition=all]) .artwork{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
+:host([data-composition=all]) svg+svg{border-left:1px solid #b9b8ab}
+@container (width < 720px){
+ :host([data-composition=all]) .artwork{grid-template-columns:1fr}
+ :host([data-composition=all]) svg+svg{border-left:none;border-top:1px solid #b9b8ab}
+}
+.artwork [data-art="flowers"]{background:#f8f3e8;--paper:#f8f3e8}
+.artwork [data-art="flowers"] .digit{font-style:italic}
+.artwork [data-art="mosaic"]{background:#f8f4e6;--ink:#17181a;--fine:#343435;font-family:Arial,"Noto Sans CJK SC",sans-serif}
+.artwork [data-art="mosaic"] .digit{font-family:inherit;font-weight:800;letter-spacing:-.05em}
 .artwork .digit{font-family:Georgia,"Times New Roman",serif;font-variant-numeric:lining-nums}
 .artwork::after{content:"";position:absolute;inset:0;pointer-events:none;mix-blend-mode:multiply;opacity:.105;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='164' height='164'%3E%3Cfilter id='grain'%3E%3CfeTurbulence type='fractalNoise' seed='41' baseFrequency='.72' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Cpath fill='%23fff' filter='url(%23grain)' d='M0 0H164V164H0Z'/%3E%3C/svg%3E")}
 @keyframes unfold{0%{opacity:0;transform:scale(.24)}72%{opacity:1;transform:scale(1.08)}100%{opacity:1;transform:scale(1)}}
@@ -20,6 +30,9 @@ style.textContent=`
 .sprout path{stroke-dasharray:640;animation:enterStem .44s ease both}
 .leaf,.bloom{animation:appear .20s ease .18s both}
 .stamp,.labels text,.labels path{animation:appear .25s ease .56s both}
+[data-tile],[data-tile] text{transition:transform .48s ease,font-size .48s ease}
+.mosaic [data-tile],.mosaic [data-tile].rt-enter{animation:appear .28s ease .39s both}
+[data-tile] rect{transition:width .48s ease,height .48s ease}
 .finish{animation:appear .16s ease .75s both}
 }
 `;
@@ -35,26 +48,39 @@ const known=(rows,final)=>{
  return km;
 };
 let current, shown=[], run='live';
-let route=true,narrow=board.clientWidth<520;
-const draw=km=>garden(km,route,narrow);
+let view='route',width=board.clientWidth;
+const portrait=w=>view==='all'?w>=720:w<520;
+const draw=km=>(view==='all'?['route','flowers','mosaic']:[view])
+ .map(key=>garden(km,key,portrait(width))).join('');
 // 只有切换画幅或构图才重排整幅图。流式更新仍由画布逐项处理，保留已绘制的节点。
 function reframe(){
  const art=board.shadowRoot.querySelector('.artwork');
  if(art)art.innerHTML=draw(shown);
 }
 new ResizeObserver(([entry])=>{
- const compact=entry.contentRect.width<520;
- if(narrow!==compact){narrow=compact;reframe()}
+ const next=entry.contentRect.width;
+ const changed=portrait(width)!==portrait(next);
+ width=next;
+ if(changed)reframe();
 }).observe(board);
-const views=byId('views').querySelectorAll('button');
-for(const button of views)button.onclick=()=>{
- if(button.getAttribute('aria-pressed')==='true')return;
- route=button.dataset.view==='route';
- for(const item of views)item.setAttribute('aria-pressed',String(item===button));
+const buttons=byId('views').querySelectorAll('button');
+function describe(){
+ board.dataset.composition=byId('exhibit').dataset.composition=view;
+ width=board.getBoundingClientRect().width;
+ const {question,caption,colors}=views[view];
+ byId('demo-title').textContent=question;
+ byId('caption').textContent=caption;
+ [...byId('week').children].forEach((item,i)=>item.style.setProperty('--day',colors[i]));
+ for(const item of buttons)item.setAttribute('aria-pressed',String(item.dataset.view===view));
+}
+for(const button of buttons)button.onclick=()=>{
+ if(view===button.dataset.view)return;
+ view=button.dataset.view;
+ describe();
  reframe();
 };
 registerComponent({
- type:'rideart',usage:'七日骑行里程，逐日绘制轨迹或花束',
+ type:'rideart',usage:'按日绘制骑行里程，用路线读累计、花朵比单日、色块看周末占比',
  schema:{type:'object',properties:{items:{type:'array',minItems:7,maxItems:7,items:{type:'object',properties:{label:{type:'string'},value:{type:'number'}},required:['label','value']}}},required:['items']},
  render(b,ctx){
    const km=known(b.items,!ctx.live);
@@ -62,7 +88,8 @@ registerComponent({
  }
 });
 const raw=byId('raw'),gate=byId('gate'),more=byId('more'),play=byId('play'),step=byId('next');
-byId('week').innerHTML=week.map((d,i)=>'<div style="--day:'+colors[i]+'">'+d+'<b></b></div>').join('');
+byId('week').innerHTML=week.map(d=>'<div>'+d+'<b></b></div>').join('');
+describe();
 function refresh(){
  const n=shown.length;
  byId('exhibit').dataset.run=run;

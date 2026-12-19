@@ -1,10 +1,17 @@
+import {mosaic,pigments} from './mosaic.mjs';
 const sum=ns=>ns.reduce((acc,x)=>acc+x,0);
 export const weekdays=['周一','周二','周三','周四','周五','周六','周日'];
 export const colors=['#224c99','#d84226','#eb9b18','#157568','#224c99','#d84226','#eb9b18'];
 // 固定每公里的步长，留出周六再增加四公里的空间。
 export const capacity=130;
 const maps=new Map();
-export function garden(km,route,narrow){
+export const views={
+  route:{name:'一线骑完',question:'一周骑了多远？',caption:'地图构图 · 每个点代表一公里，颜色标出每天的起止。路线仅作示意。',colors},
+  flowers:{name:'一周花事',question:'哪天骑得最远？',caption:'植物图谱 · 一天一朵花，一公里一片花瓣。花朵的面积随里程增大，花心标出公里数。',colors},
+  mosaic:{name:'七日构成',question:'周末占了多少？',caption:'几何抽象 · 每块面积与当天的里程成正比。红色部分表示周末里程占已记录总里程的比例。',colors:pigments},
+  all:{name:'一起看',question:'同一周，三种读法',caption:'用路线看累计，用花朵比较每天的里程，用红色面积看周末占比。播放时，三幅图会同步更新。',colors}
+};
+export function garden(km,view,narrow){
  const [W,H]=narrow?[356,458]:[760,512];
  const days=weekdays, total=sum(km);
   const ink='var(--ink)',stem='var(--stem)',quiet='var(--fine)',paper='var(--paper)';
@@ -21,13 +28,21 @@ export function garden(km,route,narrow){
   function block(x,y,draw,trans=''){
     return '<g transform="translate('+point(x,y)+') '+trans+'">'+draw+'</g>';
   }
-  function headline(w,h,legend){
+  function headline(w){
+    const max=Math.max(0,...km);
+    const weekend=sum(km.slice(5));
+    const isMosaic=view==='mosaic',isFlower=view==='flowers';
+    const title=isMosaic?'周末占比':isFlower?'单日最远':'七日骑行';
+    const value=isMosaic?(weekend?(100*weekend/total).toFixed(1):'—'):isFlower?max:total;
+    const unit=isMosaic?(weekend?'%':''):'km';
+    const legend=isMosaic?(weekend?'周末 '+weekend+' / '+total+' km':'等待周末记录'):
+      isFlower?(max?days[km.indexOf(max)]+' · 一瓣一公里':'一瓣一公里'):'一点一公里 · 示意路径';
     const small=w<635,pad=small?16:26, sz=small?44:Math.min(w*.089,68),y=small?29:39;
     const bike=circle(6,11,4.8,'none','stroke="'+ink+'" stroke-width="1.4"')+
       circle(23,11,4.8,'none','stroke="'+ink+'" stroke-width="1.4"')+
       line('M6 11 11 3.5 15 11H6M15 11 20 3.5H11L9 1H7M23 11 19 .5H22',ink,1.3);
-    return block(pad,y-14,bike)+label(pad+37,y,'七日骑行',small?14:17,'start',ink,650)
-      +label(pad-2,y+sz*.95,total+'<tspan dx="5" font-size="'+(small?15:19)+'">km</tspan>',sz,'start',ink,500,'digit')
+    return block(pad,y-14,bike)+label(pad+37,y,title,small?14:17,'start',ink,650)
+      +label(pad-2,y+sz*.95,value+'<tspan dx="5" font-size="'+(small?15:19)+'">'+unit+'</tspan>',sz,'start',ink,500,'digit')
       +label(pad,y+sz*.95+(small?22:26),legend,small?11.5:14,'start',quiet);
   }
   function flower(i,r,details){
@@ -52,12 +67,12 @@ export function garden(km,route,narrow){
   }
   function herbarium(w,h,opt){
     const narrow=w<510, ratio=w/710;
-    const pos=narrow?[[.13,.387,34],[.43,.341,43],[.15,.667,30],[.714,.177,48],[.425,.606,39],[.8,.481,54],[.735,.779,43]]:
-      [[.094,.699,45],[.247,.46,59],[.347,.707,38],[.454,.25,71],[.58,.581,54],[.756,.262,84],[.876,.65,67]];
+    const pos=narrow?[[.13,.387],[.43,.341],[.15,.667],[.714,.177],[.425,.606],[.8,.481],[.735,.779]]:
+      [[.094,.699],[.247,.46],[.347,.707],[.454,.25],[.58,.581],[.756,.262],[.876,.65]];
     const size=narrow?Math.min(w/322,1.17):Math.min(ratio,1.16);
     let stalks='',leaves='',blooms='';
-    pos.slice(0,km.length).forEach(([fx,fy,rad],i)=>{
-      const x=fx*w,y=fy*h,r=(i===5?rad*Math.sqrt(km[5]/28):rad)*size, low=h+14,bx=w*(.50+(i-3)*.02);
+    pos.slice(0,km.length).forEach(([fx,fy],i)=>{
+      const x=fx*w,y=fy*h,r=Math.sqrt(km[i])*(narrow?10.6:15), low=h+14,bx=w*(.50+(i-3)*.02);
       const bend=(i%2===0?1:-1)*w*.052, cx=x+bend,cy=y+(h-y)*.5;
       const p=(t)=>([(1-t)*(1-t)*x+2*(1-t)*t*cx+t*t*bx,(1-t)*(1-t)*y+2*(1-t)*t*cy+t*t*low]);
       stalks+='<g class="sprout">'+line('M'+point(bx,low)+' Q'+point(cx,cy)+' '+point(x,y),stem,1.7*size+.45)+'</g>';
@@ -73,7 +88,7 @@ export function garden(km,route,narrow){
       const name=opt.labels?'<rect x="-16" y="'+(-r-21)+'" width="32" height="17" fill="'+paper+'"/>'+label(0,-r-8,days[i],narrow?11.8:15,'middle',quiet,550):'';
       blooms+='<g class="bloom" data-day="'+i+'">'+block(x,y,circle(0,0,r*1.02,paper)+flower(i,r,opt.labels)+'<g class="stamp">'+name+'</g>')+'</g>';
     });
-    return '<g class="stalks">'+stalks+'</g><g class="leaves">'+leaves+'</g><g class="blooms">'+blooms+'</g>'+headline(w,h,'每瓣 1 km');
+    return '<g class="stalks">'+stalks+'</g><g class="leaves">'+leaves+'</g><g class="blooms">'+blooms+'</g>';
   }
   function mapGeometry(w,h){
     const small=w<615, pp=(x,y)=>point(x*w,y*h);
@@ -144,11 +159,14 @@ export function garden(km,route,narrow){
     const guide='<path d="'+d+'" pathLength="'+capacity+'" stroke-dasharray="'+length+' '+capacity+'" stroke="'+quiet+'" opacity=".36" stroke-width=".82" fill="none"/>';
     const startPin=circle(first.x,first.y,mark*.73,ink);
     const endPin=km.length===7?'<g class="finish">'+block(last.x,last.y,paint('M0 -4L7 0 0 4Z',ink),'rotate('+angle+')')+'</g>':'';
-    return '<g>'+ground+guide+startPin+'</g><g class="dots">'+foot+'</g><g class="labels">'+text+'</g>'+headline(w,h,'一点一公里 · 示意路径')+endPin;
+    return '<g>'+ground+guide+startPin+'</g><g class="dots">'+foot+'</g><g class="labels">'+text+'</g>'+endPin;
   }
-  const title=route?'一线骑完':'一周花事';
+  const layout=views[view];
   const summary=km.map((n,i)=>days[i]+n+' 公里').join('，');
-  const alt=title+'，合计 '+total+' 公里，'+summary;
-  return '<svg viewBox="0 0 '+W+' '+H+'" role="img" aria-label="'+alt+'">'+
-    (route?journey(W,H):herbarium(W,H,{labels:true}))+'</svg>';
+  const metric=view==='flowers'&&km.length?'单日最远 '+Math.max(...km)+' 公里，':
+    view==='mosaic'&&km.length>5?'周末占比 '+(100*sum(km.slice(5))/total).toFixed(1)+'%，':'';
+  const alt=layout.name+'，'+metric+'合计 '+total+' 公里，'+summary;
+  const drawing=view==='route'?journey(W,H):view==='flowers'?herbarium(W,H,{labels:true}):mosaic(km,W,H,days);
+  return '<svg viewBox="0 0 '+W+' '+H+'" data-art="'+view+'" role="img" aria-label="'+alt+'">'+
+    drawing+headline(W)+'</svg>';
 }

@@ -1,7 +1,7 @@
 {
   "name": "sayfig",
   "version": "0.4.0",
-  "description": "Sayfig 说画 — Stream AI responses into charts, timelines and custom visuals, then update them in place on the next turn.",
+  "description": "Sayfig 说画 — Real-time visualization for AI conversations. Explore how cartography, botanical illustration and geometric abstraction reveal different stories in the same data.",
   "type": "module",
   "exports": {
     ".": {

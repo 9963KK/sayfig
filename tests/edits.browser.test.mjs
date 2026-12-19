@@ -201,6 +201,10 @@ test('the Sayfig demo streams one record at a time and preserves existing artwor
     }));
     await p.click('[data-view=flowers]');
     assert.deepEqual(await totals(),[130,0]);
+    assert.match(await p.locator('gen-board svg').getAttribute('aria-label'),/单日最远 32 公里/);
+    await p.click('[data-view=mosaic]');
+    assert.equal(await p.locator('gen-board [data-tile]').count(),7);
+    assert.match(await p.locator('gen-board svg').getAttribute('aria-label'),/周末占比 40.8%/);
     await p.click('[data-view=route]');
     assert.deepEqual(await totals(),[0,130]);
     await p.click('#more');
@@ -225,6 +229,24 @@ test('the Sayfig demo streams one record at a time and preserves existing artwor
     await p.click('#next');
     assert.deepEqual(await totals(),[0,12]);
     assert.equal(await p.locator('#exhibit').getAttribute('data-run'),'paused');
+    await p.click('[data-view=all]');
+    const tiles=p.locator('gen-board [data-tile]');
+    const mosaic=p.locator('gen-board [data-art=mosaic]');
+    assert.equal(await p.locator('gen-board svg').count(),3);
+    assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+    for(const [i,km] of [12,30,39,62,77,105,126].entries()){
+      if(i)await p.click('#next');
+      assert.deepEqual(await totals(),[km,km]);
+      assert.equal(await tiles.count(),i+1);
+      if(i<5)assert.match(await mosaic.textContent(),/等待周末记录/);
+    }
+    assert.match(await mosaic.textContent(),/38.9%/);
+    await p.setViewportSize({width:1240,height:900});
+    await p.waitForFunction(()=>document.querySelector('gen-board').shadowRoot.querySelector('svg').viewBox.baseVal.width===356);
+    await p.click('#more');
+    assert.deepEqual(await totals(),[130,130]);
+    assert.match(await mosaic.textContent(),/40.8%/);
+    assert.match(await p.locator('gen-board [data-art=flowers]').textContent(),/32km/);
   } finally {
     await p.close();
   }

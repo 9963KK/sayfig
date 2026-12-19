@@ -2,26 +2,32 @@
 
 # Watch an answer take shape
 
-**Sayfig is a streaming visualization library for AI assistants.** Draw charts, timelines and custom graphics while the model responds. On the next turn, change the data or switch charts in place while keeping the rest of the page intact.
+**Sayfig is a real-time visualization library for AI conversations.** We explore how artistic composition can make an answer both beautiful and easier to read while the model is still writing it.
 
 [Download source and offline demos](https://github.com/9963KK/sayfig/archive/refs/heads/main.zip) · [Quick start](#quick-start) · [API guide in Chinese](docs/API.zh-CN.md) · [中文](README.md)
 
-![Seven daily rides form a winding trail of 126 dots, one per kilometre](docs/stream.gif)
+## One week of cycling, three ways to see it
 
-**A week on one trail**　Each daily record adds a stretch of coloured dots, one per kilometre. Change Saturday’s ride from 28 to 32 kilometres and four more dots appear. The first five days stay in place. The same seven rides can also become seven flowers, one petal per kilometre. [See how both views are drawn](demo/art/garden.mjs).
-
-## Answer a follow-up on the same chart
-
-A product team asks how many new users each channel brought in. A bar chart makes the counts easy to compare. When someone asks “What share came from each channel?”, the model only needs to change the chart type. The doughnut chart reuses all four names and counts.
+Should seven rides look like a trail, a bouquet or an abstract painting? It depends on the question. Watch the same daily records arrive in all three views.
 
 <picture>
-  <source media="(max-width: 620px)" srcset="docs/channels-mobile.png">
-  <img src="docs/channels.png" alt="Sample data shown as bars and a doughnut chart. Of 1,200 users, search brought in 480 (40%), referrals 300 (25%), ads 240 (20%) and direct visits 180 (15%).">
+  <source media="(max-width: 620px)" srcset="docs/compositions-mobile.gif">
+  <img src="docs/compositions.gif" alt="Seven daily records draw a dotted trail, grow seven flowers and divide an abstract painting into areas. Correcting Saturday updates all three views.">
 </picture>
 
-- **Build an analytics assistant.** Switch charts, edit a title or undo an edit. If a streamed update fails, the canvas restores the last committed view.
-- **Prepare a project update.** Put milestones on a timeline and compare options in a table. Switch to slides for a meeting without another model call.
-- **Design your own visuals.** Start with 23 built-in components or [register a custom component](demo/art/studio.mjs) to decide how each record appears.
+| What do you want to know? | Composition | How to read it |
+| --- | --- | --- |
+| How far did I ride? | [Cartography](docs/stream.gif) | Each kilometre adds one dot along an illustrative route. Follow the trail to see 126 km accumulate. |
+| Which day was the longest? | [Botanical illustration](demo/art/garden.mjs) | Each day grows one flower, each kilometre one petal. Saturday's 28-petal flower is the largest. |
+| How much did I ride on the weekend? | [Geometric abstraction](demo/art/mosaic.mjs) | Area represents distance. The two red fields cover 38.9% of the composition, or 49 of 126 km. |
+
+At the end, Saturday changes from 28 to 32 km. The trail gains four dots, one flower grows four new petals, and the weekend expands to 40.8% of the painting. The same edit means something different in each view.
+
+## Design for the question
+
+The bouquet makes the longest ride easy to spot. But telling Thursday’s 23 kilometres from Sunday’s 21 by counting petals would be slow. Each flower carries its distance at the centre so readers can see the pattern first and check the exact number second.
+
+Choose from 23 built-in components or [register your own drawing rules](demo/art/studio.mjs). You decide how a record becomes a mark. Sayfig draws it as the data arrives, keeps the data when you switch views and applies corrections on the next turn.
 
 ## Quick start
 
@@ -29,14 +35,24 @@ A product team asks how many new users each channel brought in. A bar chart make
 
 | File | Try this |
 | --- | --- |
-| [demo/sayfig.html](demo/sayfig.html) | Play the ride data and switch to the flower view midweek. Watch the same records turn into petals. |
+| [demo/sayfig.html](demo/sayfig.html) | Select “一起看” to see all three views, then press “重播” to replay the week. Change Saturday’s distance after playback. |
 | [demo/offline.html](demo/offline.html) | Switch to bars, filter to the weekend, then undo once. The full week returns and the bars stay. |
 
 **Add Sayfig to your app.** Your app fetches data, runs calculations and calls the model. Sayfig renders the model’s structured output in the browser and updates the view as new data arrives.
 
 Version 0.4.0 is available from source and has yet to be published to the public npm registry. Use Node.js 22. Run `npm ci` and `npm pack` in the repository root, then run `npm install /path/to/sayfig-0.4.0.tgz` in your app.
 
-Place `<gen-board></gen-board>` on the page. To reproduce the channel comparison, start with the counts.
+In a front-end project that supports ES modules, place `<gen-board></gen-board>` on the page and import `sayfig/element`. For a working example of the three compositions, see [the stream receiver and view switcher](demo/art/studio.mjs).
+
+<details>
+<summary>Use a built-in chart to compare channel counts and shares</summary>
+
+The same four channel counts can be drawn as bars or as a doughnut chart. Change the chart type without sending the records again.
+
+<picture>
+  <source media="(max-width: 620px)" srcset="docs/channels-mobile.png">
+  <img src="docs/channels.png" alt="Sample data shown as bars and a doughnut chart. Of 1,200 users, search brought in 480 (40%), referrals 300 (25%), ads 240 (20%) and direct visits 180 (15%).">
+</picture>
 
 ```js
 import 'sayfig/element'
@@ -60,12 +76,17 @@ For the follow-up, switch to percentages on the same board.
 board.patch({ id: 'sources', path: '/type', value: 'donut' })
 ```
 
+</details>
+
 <details>
 <summary>Stream new records into a line chart</summary>
 
 Run this on the same page. Monday and Tuesday appear first. After 800 milliseconds, the line extends to Wednesday.
 
 ```js
+import 'sayfig/element'
+
+const board = document.querySelector('gen-board')
 const stream = board.begin()
 stream.write('{"blocks":[{"id":"ride","type":"trend","unit":"km","items":[')
 stream.write('{"label":"Mon","value":12},{"label":"Tue","value":18}')
