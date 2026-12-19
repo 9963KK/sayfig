@@ -1,7 +1,12 @@
+import {chartNames,chartOf,chartIds} from './charts.mjs';
+import {mark} from '../catalog/marks.mjs';
 import {icon} from './icons.mjs';
 import {editions,editionIds,thumbnail,editionOf} from './editions.mjs';
 
-const graphic=id=>id==='auto'?icon('shape'):thumbnail(id);
+function graphic(kind,id) {
+  if(kind==='chart')return id==='auto'?icon('plot'):mark({id});
+  return id==='auto'?icon('shape'):thumbnail(id);
+}
 const menu=document.querySelector('#picker');
 let trigger;
 
@@ -38,20 +43,23 @@ function focusOption(option) {
   else if(option.offsetTop+option.offsetHeight>menu.scrollTop+menu.clientHeight-6)
     menu.scrollTop=option.offsetTop+option.offsetHeight-menu.clientHeight+6;
 }
-function open(button,label,onChange) {
+function open(button,label,onChange,ids) {
   if(trigger===button)return dismissPicker(true);
   dismissPicker();
   trigger=button;
   button.setAttribute('aria-expanded','true');
   menu.setAttribute('aria-label',label);
-  for(const id of editionIds) {
+  const kind=menu.dataset.kind=button.dataset.kind;
+  for(const id of ids) {
     const option=document.createElement('button');
     option.type='button';
     option.tabIndex=-1;
     option.setAttribute('role','menuitemradio');
     option.setAttribute('aria-checked',String(button.value===id));
     option.dataset.value=id;
-    option.innerHTML='<span class="swatch">'+thumbnail(id)+'</span><span>'+editions[id]+'</span>'+icon('check');
+    const preview=kind==='chart'?graphic(kind,id):'<span class="swatch">'+thumbnail(id)+'</span>';
+    const name=kind==='chart'?chartNames[id]:editions[id];
+    option.innerHTML=preview+'<span>'+name+'</span>'+icon('check');
     option.onclick=()=>{
       dismissPicker(true);
       if(id===button.value)return;
@@ -66,12 +74,21 @@ function open(button,label,onChange) {
   if(trigger)focusOption(menu.querySelector('[aria-checked=true]')??menu.firstElementChild);
 }
 export function setChoice(button,id) {
-  id=editionOf(id);
+  const kind=button.dataset.kind;
+  id=kind==='chart'?chartOf(id):editionOf(id);
+  const name=kind==='chart'?chartNames[id]:editions[id];
   button.value=id;
-  button.innerHTML=graphic(id)+'<span>'+editions[id]+'</span>'+icon('down');
-  button.setAttribute('aria-label',button.dataset.label+'，当前为'+editions[id]);
+  button.innerHTML=graphic(kind,id)+'<span>'+name+'</span>'+icon('down');
+  button.setAttribute('aria-label',button.dataset.label+'，当前为'+name);
+}
+export function chartPicker(button,id,label,onChange=()=>{},ids=chartIds) {
+  setup(button,'chart',ids,id,label,onChange);
 }
 export function picker(button,id,label,onChange=()=>{}) {
+  setup(button,'style',editionIds,id,label,onChange);
+}
+function setup(button,kind,ids,id,label,onChange) {
+  button.dataset.kind=kind;
   button.type='button';
   button.classList.add('picker-button');
   button.dataset.label=label;
@@ -79,22 +96,26 @@ export function picker(button,id,label,onChange=()=>{}) {
   button.setAttribute('aria-controls',menu.id);
   button.setAttribute('aria-expanded','false');
   setChoice(button,id);
-  button.onclick=()=>open(button,label,onChange);
+  button.onclick=()=>open(button,label,onChange,ids);
   button.onkeydown=e=>{
     if(e.key==='ArrowDown'||e.key==='ArrowUp'){
       e.preventDefault();
-      open(button,label,onChange);
+      open(button,label,onChange,ids);
     }
   };
 }
 
 menu.onkeydown=e=>{
   const item=document.activeElement;
-  const i=editionIds.indexOf(item.dataset.value),n=editionIds.length;
+  const i=Array.prototype.indexOf.call(menu.children,item),n=menu.children.length;
+  // The chart menu starts with a full-width automatic option.
+  const chart=menu.dataset.kind==='chart';
+  const down=chart?(i===0?1:i+2<n?i+2:0):(i+2)%n;
+  const up=chart?(i===0?n-1:Math.max(0,i-2)):(i+n-2)%n;
   const target={
     ArrowRight:item.nextElementSibling??menu.firstElementChild,
-    ArrowDown:menu.children[(i+2)%n],
-    ArrowUp:menu.children[(i+n-2)%n],
+    ArrowDown:menu.children[down],
+    ArrowUp:menu.children[up],
     ArrowLeft:item.previousElementSibling??menu.lastElementChild,
     Home:menu.firstElementChild,End:menu.lastElementChild
   }[e.key];

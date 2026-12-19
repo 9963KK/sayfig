@@ -103,11 +103,12 @@ header>a:hover{background:var(--light)}
 .busy .byline [data-piece="4"]{animation-delay:.3s}
 .busy .byline [data-piece="5"]{animation-delay:.4s}
 gen-board{--board-padding:0;--board-gap:17px;--bg:var(--paper);--fg:var(--ink);--fg-2:#272824;--fg-3:#626361;--btn:#233bd3;--tile:#f5f4ef;--line:#dddcd7;--link:var(--blue);display:block;font-size:16px}
+.canvas-note{color:var(--muted);font-size:13px;margin-top:12px}
 .message-actions{gap:3px;flex-wrap:wrap;color:var(--muted);margin:14px 0 0 -5px;font-size:13px}
 .message-actions .icon,.user-actions .icon{height:32px;width:32px}
 .message-actions .icon svg,.user-actions svg{width:17px}
 .message-actions .icon.copied,.user-actions .copied{color:#05824a}
-gen-board .picker-button{padding:5px 9px;gap:6px;font:13px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Noto Sans CJK SC",sans-serif;margin:8px 0 0 auto;background:#ffffffa6;border:1px solid #191a1d1a}
+gen-board .picker-button{padding:5px 9px;gap:6px;font:13px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Noto Sans CJK SC",sans-serif;margin:0;background:#ffffffa6;border:1px solid #191a1d1a}
 gen-board .picker-button>svg:first-child{width:19px}
 gen-board .picker-button:hover,gen-board .picker-button[aria-expanded=true]{background:white;border-color:#191a1d40}
 .turn:not(:last-child) .last-only,.working .last-only,.is-editing .last-only{display:none}
@@ -146,7 +147,7 @@ textarea::placeholder{color:#83837e}
 #editing{width:100%;background:transparent;justify-content:space-between;padding:0 0 8px;border-radius:0;border-bottom:1px solid var(--line);color:var(--muted)}
 #editing button{margin-left:auto}
 .picker-button{gap:7px;padding:7px 11px;border-radius:20px;color:#41423e;font-size:14px;white-space:nowrap}
-.picker-button:hover,.picker-button[aria-expanded=true],#choice:not([value=auto]){background:var(--light)}
+.picker-button:hover,.picker-button[aria-expanded=true],#composer .picker-button:not([value=auto]){background:var(--light)}
 .sources{margin:14px 0 0;font-size:13px;color:var(--muted)}
 .sources summary{display:flex;align-items:center;gap:6px;list-style:none;width:fit-content;border-radius:9px;padding:4px 7px;margin-left:-6px}
 .sources summary::-webkit-details-marker{display:none}
@@ -170,9 +171,13 @@ textarea::placeholder{color:#83837e}
 #picker [data-value=shanshui] .swatch{background:#f6f1df}
 #picker [data-value=rhythm] .swatch{background:#fbf4de}
 #picker [data-value=abstract] .swatch{padding:5px 10px}
-#picker button>svg{width:16px;height:16px;stroke-width:2.4}
-#picker [aria-checked=false]>svg{visibility:hidden}
-.picker-button:not([value=auto])>svg:first-child{width:30px;height:18px}
+#picker button>svg:last-child{width:16px;height:16px;stroke-width:2.4}
+#picker[data-kind=chart] button{grid-template-columns:24px 1fr 16px;min-height:44px;gap:9px;border-radius:10px}
+#picker[data-kind=chart] button:first-child{grid-column:1/-1}
+#picker[data-kind=chart] button>svg:first-child{width:22px;height:20px}
+#picker[data-kind=chart] button:first-child:not(:only-child){margin-bottom:3px}
+#picker [aria-checked=false]>svg:last-child{visibility:hidden}
+.picker-button[data-kind=style]:not([value=auto])>svg:first-child{width:30px;height:18px}
 .fresh #prompts{display:flex;gap:9px;flex-wrap:wrap;justify-content:center;margin:23px 0 0}
 .example{font-size:14px;line-height:1.5;border:1px solid var(--line);padding:10px 15px;border-radius:24px;gap:8px}
 .example svg{width:22px;height:20px;transition:transform .24s var(--ease)}
@@ -207,7 +212,7 @@ textarea::placeholder{color:#83837e}
  .drawer aside{display:flex;animation:drawer .24s var(--ease)}
  .drawer #veil{display:block;position:fixed;inset:0;background:#14151a40;z-index:4;animation:appear .18s var(--ease)}
  #find{font-size:16px}
- #choice{padding:7px 8px;gap:5px}
+ #composer .picker-button{padding:7px 8px;gap:5px}
  header{height:56px;padding:0 10px;gap:2px}
  .model{font-size:14px;padding:8px 6px}
  #about{left:-30px}
@@ -230,14 +235,18 @@ textarea::placeholder{color:#83837e}
 @media(hover:none),(max-width:760px){
  .saved .icon,.user-actions{opacity:1}
  .message-actions .icon,.user-actions .icon{width:36px;height:35px}
- #choice,#file,#send{min-height:38px}
+ #composer .picker-button,#file,#send{min-height:38px}
  #file,#send{width:38px}
+}
+@media(max-width:410px){
+ #composer .picker-button>svg:first-child{display:none}
+ #composer .picker-button{padding:6px;gap:3px;font-size:13px}
 }
 @media(max-width:380px){
  header>a{display:none}
  .example{font-size:12px}
- #choice{padding:6px;gap:4px}
  .controls{gap:3px}
+ gen-board .picker-button{gap:4px;padding:6px 7px}
 }
 @media(max-height:520px){
  .fresh #intro svg{width:155px;margin-bottom:5px}
@@ -298,6 +307,7 @@ textarea::placeholder{color:#83837e}
             <div class="controls">
               <input id="upload" type="file" hidden accept=".txt,.csv,.json,.md">
               <button type="button" id="file" class="icon" data-icon="plus" aria-label="添加文本或数据文件"></button>
+              <button type="button" id="chart" aria-label="选择图表类型"></button>
               <button type="button" id="choice" aria-label="选择艺术风格"></button>
             </div>
             <button id="send" class="icon" aria-label="发送消息" disabled></button>

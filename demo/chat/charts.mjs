@@ -1,0 +1,52 @@
+import {validateSpec} from '../../dist/index.js';
+
+export const chartNames={
+  auto:'自动图表',trend:'折线图',columns:'柱状图',chart:'条形图',donut:'环形图',
+  segments:'占比条',radar:'雷达图',heatmap:'热力图',stats:'指标卡',flowers:'花束',mosaic:'几何拼图'
+};
+export const chartIds=Object.keys(chartNames);
+export const chartOf=id=>chartIds.includes(id)?id:'auto';
+export const isSeries=type=>chartOf(type)!=='auto';
+export const isTemperature=unit=>/°[CF]|℃|℉|摄氏|华氏/i.test(unit??'');
+
+// Only one comparable series can move between charts. Keep item notes and
+// independent measurements (e.g. temperature, humidity, AQI) on their cards.
+export function seriesData(block) {
+  if(!isSeries(block?.type)||!Array.isArray(block.items)||!block.items.length)return;
+  const unit=block.items[0]?.unit??block.unit;
+  if(block.items.some(item=>item?.note||item?.target!=null||(item?.unit??block.unit)!==unit))return;
+  return unit===undefined?block:{...block,unit};
+}
+function compatible(data,type) {
+  if(!data||!isSeries(type))return false;
+  if(['mosaic','donut','segments','flowers'].includes(type)){
+    const sum=data.items.reduce((n,item)=>n+item?.value,0);
+    if(!Number.isFinite(sum)||sum<=0||isTemperature(data.unit))return false;
+  }
+  if(type==='stats'&&data.note)return false;
+  return !validateSpec({blocks:[{...data,type}]},{strict:true}).length;
+}
+export function chartOptions(block){
+  const data=seriesData(block);
+  if(!data)return [];
+  const choices=chartIds.filter(type=>compatible(data,type));
+  return choices.some(type=>type!==block.type)?['auto',...choices]:[];
+}
+export function chartAt(turn,i){
+  return chartOf(turn.charts?.[i]??turn.chart);
+}
+
+// An explicit chart keeps its geometry under every art direction. With
+// automatic geometry the illustration itself can encode the series.
+export function composeBlock(block,edition,chart,final) {
+  if(!edition||(edition==='auto'&&chart==='auto'))return block;
+  const data=seriesData(block);
+  if(!data)return block;
+  if(chart!=='auto'){
+    if(compatible(data,chart))return {...data,type:chart};
+    if(!final)return block;
+  }
+  if(edition==='auto'||data.items.length>42)return block;
+  const {id,title,note,unit,items}=data;
+  return {type:'composition',id,title,note,unit,items,edition};
+}

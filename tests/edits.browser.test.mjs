@@ -331,12 +331,12 @@ test('chat streams a board, changes artwork locally, sends context and reopens i
     assert.equal(await p.locator('#choice').getAttribute('value'),'botanic');
     await p.fill('#input','周一读了 5 页，周二 10 页，画成花束。');
     await p.press('#input','Enter');
-    await p.waitForSelector('gen-board .picker-button');
+    await p.waitForSelector('gen-board .picker-button[data-kind=style]');
     assert.equal(requests[0].style,'auto');
     assert.equal(requests[0].search,true);
     assert.equal(await p.locator('gen-board .edition .corolla').count(),2);
     for(const [style,selector] of [['shanshui','path'],['rhythm','circle'],['swiss','.press'],['abstract','rect']]){
-      await p.click('gen-board .picker-button');
+      await p.click('gen-board .picker-button[data-kind=style]');
       assert.equal(await p.locator('#picker .swatch svg').count(),6);
       await p.click('#picker [data-value='+style+']');
       assert.equal(await p.locator('gen-board .block[data-type=composition]').getAttribute('data-edition'),style);
@@ -391,8 +391,9 @@ test('changing one chart preserves mixed units, adjacent artwork, prose and open
     await p.reload();
     await p.click('.saved button:first-child');
     await p.click('.sources summary');
-    const buttons=p.locator('gen-board .picker-button');
+    const buttons=p.locator('gen-board .picker-button[data-kind=style]');
     assert.equal(await buttons.count(),2);
+    assert.equal(await p.locator('gen-board [data-kind=chart]').count(),1);
     const text=await p.locator('gen-board .text').elementHandle();
     const chart=await p.locator('gen-board .edition').elementHandle();
     const read=()=>text.evaluate(el=>{
@@ -418,11 +419,69 @@ test('changing one chart preserves mixed units, adjacent artwork, prose and open
     await p.waitForSelector('gen-board .trend');
     await buttons.last().click();
     await p.click('#picker [data-value=shanshui]');
+    const type=p.locator('gen-board [data-kind=chart]');
+    await type.click();
+    assert.equal(await p.locator('#picker [data-value=donut]').count(),0);
+    await p.click('#picker [data-value=columns]');
+    assert.deepEqual(await p.locator('.col-cell b').allTextContents(),['1','4']);
+    assert.deepEqual(await read(),original);
     await p.reload();
     await p.click('.saved button:first-child');
     assert.deepEqual(await buttons.evaluateAll(els=>els.map(el=>el.value)),['auto','shanshui']);
+    assert.equal(await type.getAttribute('value'),'columns');
+    assert.equal(await p.locator('#chart').getAttribute('value'),'auto');
+    assert.equal(await p.locator('.col-cell').count(),2);
     assert.equal(await p.locator('#choice').getAttribute('value'),'swiss');
     assert.deepEqual(await p.evaluate(()=>JSON.parse(localStorage.getItem('sayfig.chat.v1'))[0].turns[0].page),turn.page);
+  }finally{await p.close()}
+});
+
+test('chart choice reaches the server, keeps structure under art changes and explains missing charts',async()=>{
+  const p=await browser.newPage({viewport:{width:320,height:750},reducedMotion:'reduce'});
+  p.on('pageerror',e=>errors.push(e.message));
+  const requests=[];
+  const url='https://9963kk.github.io/sayfig/';
+  try{
+    const body=await readFile(new URL('../demo/chat.html',import.meta.url),'utf8');
+    await p.route(url,r=>r.fulfill({body,contentType:'text/html'}));
+    await p.route('https://jcchapi.com/api/sayfig/chat',r=>{
+      requests.push(r.request().postDataJSON());
+      const text={type:'text',text:'四月增量最大。'};
+      const trend={type:'trend',unit:'个',items:[126,165,148,192,205,236].map((value,i)=>({label:(i+1)+'月',value}))};
+      const output=[{blocks:[trend,text]},{blocks:[text]},{blocks:[text],format:'prose'},
+        {blocks:[{type:'columns',items:[{label:'月份'}]},text]}][requests.length-1];
+      return r.fulfill({contentType:'text/event-stream',body:'event: done\ndata: '+JSON.stringify({output})+'\n\n',
+        headers:{'access-control-allow-origin':'https://9963kk.github.io'}});
+    });
+    await p.goto(url);
+    const pick=async(selector,id)=>{
+      await p.click(selector);
+      await p.click('#picker [data-value='+id+']');
+    };
+    await pick('#chart','columns');
+    await pick('#choice','botanic');
+    const ask=async()=>{
+      await p.fill('#input','画出变化趋势');
+      await p.click('#send');
+      await p.waitForSelector('.turn:last-child .message-actions');
+    };
+    await ask();
+    assert.equal(requests[0].style,'columns');
+    const values=['126','165','148','192','205','236'];
+    assert.deepEqual(await p.locator('.col-cell b').allTextContents(),values);
+    await pick('gen-board [data-kind=style]','abstract');
+    assert.deepEqual(await p.locator('.col-cell b').allTextContents(),values);
+    await pick('gen-board [data-kind=chart]','trend');
+    assert.deepEqual(await p.locator('.tr-pt b').allTextContents(),values.map(v=>v+'个'));
+    await pick('gen-board [data-kind=chart]','auto');
+    assert.equal(await p.locator('.edition li').count(),6);
+    assert.equal(requests.length,1);
+    assert.ok(await p.evaluate(()=>document.querySelector('#composer').scrollWidth<=document.querySelector('#composer').clientWidth));
+    for(const reason of [/文字块/,/普通文字/,/格式有误/]){
+      await ask();
+      assert.match(await p.locator('.turn:last-child .canvas-note').innerText(),reason);
+    }
+    assert.equal(JSON.parse(requests[1].history[0].a).blocks[0].type,'trend');
   }finally{await p.close()}
 });
 

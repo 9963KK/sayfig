@@ -1,15 +1,16 @@
 import {editionCSS,showEdition,streamEdition} from './editions.mjs';
-import {consumeSSE} from '../../dist/index.js';
+import {chartAt,chartOf,chartNames,chartOptions} from './charts.mjs';
+import {consumeSSE,materializePage} from '../../dist/index.js';
 import '../../dist/element.js';
 import {paintFrame,styleBoard} from './graphics.mjs';
 import {icon} from './icons.mjs';
 import {mark} from '../catalog/marks.mjs';
-import {picker,setChoice,dismissPicker} from './picker.mjs';
+import {picker,chartPicker,setChoice,dismissPicker} from './picker.mjs';
 
 const api='https://jcchapi.com/api/sayfig/chat';
 const $=s=>document.querySelector(s);
 const app=$('#app'), input=$('#input'), send=$('#send'), scroller=$('#stream');
-const messages=$('#messages'), choice=$('#choice'), info=$('#info');
+const messages=$('#messages'), choice=$('#choice'), chart=$('#chart'), info=$('#info');
 const small=matchMedia('(max-width: 760px)');
 const reduced=matchMedia('(prefers-reduced-motion: reduce)');
 const storageKey='sayfig.chat.v1';
@@ -76,7 +77,8 @@ if(!online) {
 }
 document.addEventListener('click',e=>{if(!info.contains(e.target))info.open=false});
 document.addEventListener('focusin',e=>{if(!info.contains(e.target))info.open=false});
-picker(choice,'auto','选择下一条回答的图表风格');
+chartPicker(chart,'auto','选择下一条回答的图表类型');
+picker(choice,'auto','选择下一条回答的艺术风格');
 
 const find=$('#find'),search=$('#search'),dialog=$('#deletion');
 function searchMode(show) {
@@ -170,22 +172,23 @@ function refresh() {
   app.classList.toggle('is-editing',!!editing);
   app.classList.toggle('working',!!pending);
 }
-function setDraft({text='',file=null,style='auto'}={}) {
+function setDraft({text='',file=null,style='auto',chart:type='auto'}={}) {
   input.maxLength=Math.max(3200,text.length);
   input.value=text;
   attachment=file;
   setChoice(choice,style);
+  setChoice(chart,type);
   refresh();
 }
 function draft() {
-  return {text:input.value,file:attachment,style:choice.value};
+  return {text:input.value,file:attachment,style:choice.value,chart:chart.value};
 }
 // Only keep the attachment once, inside the prompt sent to the model.
 // Older saved conversations only contain q and page.
-function unpack({q,fileName,promptLength,style='auto'}) {
-  if(!fileName)return {text:q,style};
+function unpack({q,fileName,promptLength,style='auto',chart='auto'}) {
+  if(!fileName)return {text:q,style,chart};
   const file={name:fileName,text:q.slice(promptLength+(promptLength?2:0)+('附件 '+fileName+'\n').length)};
-  return {text:q.slice(0,promptLength),file,style};
+  return {text:q.slice(0,promptLength),file,style,chart};
 }
 function edit(view) {
   if(pending||editing)return;
@@ -317,22 +320,40 @@ function boardFor(turn,arriving=false) {
 function controls({turn,el,board,status,row}) {
   row.classList.remove('busy');
   status.textContent='';
+  const {blocks}=materializePage(turn.page);
+  let visual=false,matched=false;
   board.shadowRoot.querySelectorAll('.gb > .block').forEach((block,i)=>{
     const slot=block.querySelector('slot');
     if(!slot)return;
-    const select=add(board,'button');
-    select.slot=slot.name;
-    picker(select,block.dataset.edition,'切换这张图的风格',id=>{
-      turn.artwork={...turn.artwork,[i]:id};
+    visual=true;
+    const menuButton=()=>{
+      const select=add(board,'button');
+      select.slot=slot.name;
+      return select;
+    };
+    const change=(key,id)=>{
+      turn[key]={...turn[key],[i]:id};
       showEdition(board,turn);
       if(!reduced.matches)block.firstElementChild.animate([{opacity:.5},{opacity:1}],{duration:240,easing:'ease-out'});
       store();
-    });
+    };
+    const options=chartOptions(blocks[i]);
+    const type=chartAt(turn,i);
+    if(blocks[i].type===turn.chart||options.includes(turn.chart))matched=true;
+    if(options.length)chartPicker(menuButton(),options.includes(type)?type:'auto','切换这张图的类型',id=>change('charts',id),options);
+    picker(menuButton(),block.dataset.edition,'切换这张图的风格',id=>change('artwork',id));
   });
+  const asked=chartOf(turn.chart)!=='auto';
+  if(turn.incomplete)add(el,'p','部分内容格式有误，画布只显示了通过校验的部分。','canvas-note');
+  else if(!visual&&(asked||/画出|画一|绘制|图表|柱状图|折线图|可视化/.test(unpack(turn).text))){
+    add(el,'p',turn.prose?'模型返回了普通文字，未提供可绘制的数据。':'模型只返回了文字块，未提供图表数据。','canvas-note');
+  }else if(asked&&visual&&!matched){
+    add(el,'p','这组数据不适合用'+chartNames[turn.chart]+'展示，已按数据选择图表。','canvas-note');
+  }
   if(turn.sources?.length)showSources(el,turn.sources);
   const bar=add(el,'div',null,'message-actions');
   copyAction(bar,'复制回答',()=>board.shadowRoot.querySelector('.gb').innerText);
-  button(bar,'retry','重新生成',()=>run({...turn,page:undefined,sources:undefined,artwork:undefined},{row,turn})).classList.add('last-only');
+  button(bar,'retry','重新生成',()=>run({q:turn.q,fileName:turn.fileName,promptLength:turn.promptLength,style:turn.style,chart:turn.chart},{row,turn})).classList.add('last-only');
 }
 
 function showSources(el,sources){
@@ -371,7 +392,8 @@ function openChat(chat) {
       controls(view);
     }catch{view.status.textContent='此版本无法恢复这条回答。'}
   }
-  setDraft({style:chat?.turns.at(-1)?.style});
+  const last=chat?.turns.at(-1);
+  setDraft({style:last?.style,chart:last?.chart});
   historyList();
   latest();
   if(!small.matches)input.focus({preventScroll:true});
@@ -424,6 +446,7 @@ function receive({board,status,turn},abort) {
     retry(){buffer='';stream.retry();status.textContent='正在重试'},
     cancel(){stream.cancel()},
     finish(output){
+      if(output?.format==='prose')turn.prose=true;
       if(Array.isArray(output?.sources))turn.sources=output.sources;
       if(!buffer)return stream.finish(output);
       return new Promise((resolve,reject)=>{
@@ -484,7 +507,7 @@ async function run(turn,previous) {
     const saved=editing.draft;
     editing=null;
     setDraft(saved);
-  }else if(!previous)setDraft({style:turn.style});
+  }else if(!previous)setDraft({style:turn.style,chart:turn.chart});
   else refresh();
   if(from&&!reduced.matches){
     const dy=from.top-composer.getBoundingClientRect().top;
@@ -496,12 +519,13 @@ async function run(turn,previous) {
   const timer=setTimeout(()=>controller.abort(new Error('timeout')),90000);
   try{
     const r=await fetch(api,{method:'POST',headers:{'Content-Type':'application/json'},
-      credentials:'omit',signal:controller.signal,body:JSON.stringify({question:turn.q,style:'auto',search:true,history})});
+      credentials:'omit',signal:controller.signal,body:JSON.stringify({question:turn.q,style:chartOf(turn.chart),search:true,history})});
     if(!r.ok)throw Error(String(r.status));
     const result=await consumeSSE(r,receive(view,controller));
     if(!result)throw Error('cancelled');
     if(pending!==controller)return;
     turn.page=result.spec;
+    if(result.warnings.length)turn.incomplete=true;
     controls(view);
     if(replacing)chat.turns.pop();
     chat.turns.push(turn);
@@ -532,7 +556,7 @@ $('#composer').onsubmit=e=>{
   e.preventDefault();
   if(pending){pending.abort();return}
   const text=input.value.trim();
-  const turn={q:text,style:choice.value};
+  const turn={q:text,style:choice.value,chart:chart.value};
   if(attachment) {
     turn.fileName=attachment.name;
     turn.promptLength=text.length;

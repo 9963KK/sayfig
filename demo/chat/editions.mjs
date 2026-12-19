@@ -1,4 +1,5 @@
-import {registerComponent} from '../../dist/index.js';
+import {isSeries,isTemperature,chartAt,composeBlock} from './charts.mjs';
+import {materializePage,registerComponent} from '../../dist/index.js';
 import {startStream} from '../../dist/stream.js';
 import {partition} from '../art/mosaic.mjs';
 
@@ -111,25 +112,13 @@ export function thumbnail(id) {
   return painters[id](sample);
 }
 
-const series=new Set(['flowers','mosaic','trend','chart','columns','donut','segments','heatmap','radar']);
-const visuals=new Set([...series,'stats','progress','diagram','steps','timeline','roadmap','layers','compare','svg']);
-function compose(spec,styles) {
-  if(!styles.some(id=>id&&id!=='auto'))return spec;
-  return {...spec,blocks:spec.blocks.map((b,i)=>{
-    const edition=styles[i];
-    if(!edition||edition==='auto'||!Array.isArray(b.items))return b;
-    let unit=b.unit;
-    if(b.type==='stats'){
-      unit=b.items[0]?.unit??b.unit;
-      if(b.items.some(item=>item?.note||(item?.unit??b.unit)!==unit))return b;
-    }else if(!series.has(b.type))return b;
-    return {type:'composition',id:b.id,title:b.title,note:b.note,unit,items:b.items,edition};
-  })};
-}
+const visuals=new Set(['progress','diagram','steps','timeline','roadmap','layers','compare','svg']);
 function draw(board,spec,turn,final) {
   // Keep the original blocks and their order. Only visuals get a style or a control.
-  const styles=(spec.blocks??[]).map((b,i)=>visuals.has(b?.type)?editionOf(turn.artwork?.[i]??turn.style):null);
-  board.update(compose(spec,styles),{final});
+  const page=final&&spec.datasets?materializePage(spec):spec;
+  const styles=(page.blocks??[]).map((b,i)=>isSeries(b.type)||visuals.has(b.type)?editionOf(turn.artwork?.[i]??turn.style):null);
+  const blocks=page.blocks.map((b,i)=>composeBlock(b,styles[i],chartAt(turn,i),final));
+  board.update({...page,blocks},{final});
   if(!final)board.flush();
   board.shadowRoot.querySelectorAll('.gb > .block').forEach((block,i)=>{
     const style=styles[i];
@@ -184,7 +173,7 @@ registerComponent({
     if(!items.length)return '';
     const positive=items.every(d=>d.value>0);
     const supports=id==='shanshui'?items.length<=16:
-      items.length<=8&&positive&&!/°[CF]|℃|℉|摄氏|华氏/.test(p.unit)&&Number.isFinite(items.reduce((n,d)=>n+d.value,0));
+      items.length<=8&&positive&&!isTemperature(p.unit)&&Number.isFinite(items.reduce((n,d)=>n+d.value,0));
     const art=supports&&painters[id];
     const hint={botanic:'花冠大小对应数值',abstract:'色块面积对应占比',shanshui:'依次看山脊上的圆点，越高数值越大',rhythm:'从左到右、由外向内读色环，满圈对应最大值'};
     const title=p.title?'<strong>'+ctx.esc(p.title)+'</strong>':'';
@@ -207,6 +196,36 @@ export const editionCSS=`
     color:#18231f;overflow:hidden
   }
   .block[data-edition]:where(:not([data-edition=auto])):has(slot){padding-bottom:10px}
+  .block[data-edition] slot{display:flex;justify-content:flex-end;gap:6px;flex-wrap:wrap;margin-top:9px}
+  .block[data-type=trend] .trend,.block[data-type=columns] .visual{min-height:clamp(244px,36cqi,270px)}
+  .block[data-type=trend] .tr-plot{height:clamp(184px,29cqi,220px);margin-top:14px}
+  /* Fixed chart types retain their axes and geometry when the art changes. */
+  .block[data-edition]:where(:not([data-edition=auto])){
+    --series-1:var(--print);--series-2:#dc432c;--series-3:#edaf29;--series-4:#214fa9;
+    --series-5:#247559;--series-6:#cc6775;--series-7:#238798;--series-8:#655293;
+    --track:color-mix(in srgb,var(--print) 11%,var(--ground))
+  }
+  .block[data-edition]:not([data-edition=auto]) .bar i{background:var(--track)}
+  .block[data-edition=botanic] :is(.stick,.bar s){border-radius:70% 5% 0 0;background:#52825b}
+  .block[data-edition=botanic] .stick.max{background:#bd4932}
+  .block[data-edition=botanic] .tr-pt:before{width:12px;height:12px;border-radius:80% 5%;background:#52825b;transform:translate(-2px,-2px)}
+  .block[data-edition=abstract] :is(.col-cell,.bar,.tr-pt){--paint:#214fa9}
+  .block[data-edition=abstract] :is(.col-cell,.bar,.tr-pt):nth-of-type(3n+1){--paint:#dc432c}
+  .block[data-edition=abstract] :is(.col-cell,.bar,.tr-pt):nth-of-type(3n+2){--paint:#edaf29}
+  .block[data-edition=abstract] :is(.stick,.bar s),.block[data-edition=abstract] .tr-pt:before{border-radius:0;background:var(--paint);box-shadow:inset 0 0 0 1.5px #191b1c}
+  .block[data-edition=abstract] .tr-area,.block[data-edition=swiss] .tr-area{fill:none}
+  .block[data-edition=shanshui] .stick{border-radius:55% 55% 0 0/26px 26px 0 0;background:linear-gradient(#215851,#62948d 56%,#d4decb)}
+  .block[data-edition=shanshui] .tr-area{fill:#719a8b66}
+  .block[data-edition=shanshui] .tr-line{stroke-width:1.5px}
+  .block[data-edition=rhythm] .stick{border-radius:40px 40px 0 0;background:repeating-linear-gradient(to top,#244fa4 0 13px,#fbf4de 13px 15px)}
+  .block[data-edition=rhythm] .stick.max{background:#c1432a}
+  .block[data-edition=rhythm] .tr-pt:before{border-radius:50%;background:#edaf29;box-shadow:0 0 0 3px #244fa4}
+  .block[data-edition=rhythm] .tr-pt:nth-child(even):before{background:#dc432c}
+  .block[data-edition=swiss]{--series-2:#191b1c}
+  .block[data-edition=swiss] :is(.stick,.bar s){border-radius:0;background:#191b1c}
+  .block[data-edition=swiss] .stick.max{background:var(--print)}
+  .block[data-edition=swiss] .tr-line{stroke:#191b1c;stroke-width:3px}
+  .block[data-edition=swiss] .tr-pt:before{background:var(--print)}
   .edition{margin:0;display:grid;gap:12px}
   .edition strong{font-size:1.12em;line-height:1.4}
   .edition svg{display:block;width:100%;height:auto}

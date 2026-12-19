@@ -83,7 +83,7 @@ export async function readSearch(response,send) {
         if(!ended)throw Error('Incomplete search response');
         const blocks=answerBlocks(raw);
         if(!started)send('delta',{d:JSON.stringify({blocks})});
-        send('done',{output:{blocks,sources:[...links.values()]}});
+        send('done',{output:{blocks,sources:[...links.values()],...(!started?{format:'prose'}:{})}});
         return;
       }
     }

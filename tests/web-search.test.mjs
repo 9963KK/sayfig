@@ -49,6 +49,7 @@ test('search accepts plain prose and citation wrappers without printing raw JSON
     let output;
     await readSearch(events(links,'end_turn',text),(event,data)=>{if(event==='done')output=data.output});
     assert.deepEqual(output.blocks,[{type:'text',text:'检索结果'}]);
+    assert.equal(output.format,text.includes('"blocks"')?undefined:'prose');
   }
   await assert.rejects(readSearch(events(links,'end_turn','{"blocks":['),()=>{}));
 });
