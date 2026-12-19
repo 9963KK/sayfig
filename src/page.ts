@@ -1,0 +1,147 @@
+import { REGISTRY } from './components.js';
+import { normalizeSpec } from './normalize.js';
+import { applyPatch } from './patch.js';
+import { datasetErrors } from './data.js';
+import { validateBlock, identityErrors, fitBlock } from './tool.js';
+import type { BlockSpec, BoardSpec } from './types.js';
+
+export type Evidence = { name: string; title: string; args: string; result: string };
+export type PresentMode = 'new' | 'update' | 'patch';
+
+/** 资料：每个工具调用一段（参数 + 原样的结果），太长的截断，总长有上限 */
+export function evidenceText(items: Evidence[], max = 11000) {
+  // 每个调用平分额度（扣掉标题和参数那几行），调用再多也每个都留一段，不会把最后几个整个挤掉
+  const per = Math.max(200, Math.floor(max / Math.max(1, items.length)) - 360);
+  return items.map((e) => `## ${e.title}（${e.name}）\n参数：${e.args.slice(0, 300)}\n结果：${e.result.slice(0, per)}`).join('\n\n').slice(0, max);
+}
+
+/** 当前这一页给模型看：每块一行，带编号；太长的块截断（模型用 keep 引用它，不需要看全） */
+export function pageText(spec: BoardSpec, max = 7000) {
+  const blocks = spec.blocks ?? [];
+  const per = Math.max(240, Math.floor((max - 200) / Math.max(1, blocks.length)));
+  const lines = blocks.map((b, i) => {
+    const { id, type, dataRef, ...rest } = b;
+    const j = JSON.stringify({ id, type, dataRef, ...rest });
+    return `[${i}] ${j.length > per ? j.slice(0, per) + '…（截断）' : j}`;
+  });
+  const data = Object.entries(spec.datasets ?? {}).map(([key, d]) =>
+    JSON.stringify({ name: key, count: d.items.length, unit: d.unit }));
+  return [`标题：${spec.title ?? ''}`, ...lines, ...data].join('\n').slice(0, max);
+}
+
+function replacement(old: BlockSpec, next: BlockSpec): BlockSpec {
+  const b = { ...next };
+  if (b.id === undefined && old.id !== undefined) b.id = old.id;
+  const chart = (t?: string) => !!t && ['trend','chart','columns','donut','segments','radar','heatmap'].includes(t);
+  if (chart(old.type) && chart(next.type) && !('items' in next) && !('dataRef' in next)) {
+    if (old.dataRef !== undefined) b.dataRef = old.dataRef;
+    else b.items = old.items;
+    if (old.unit !== undefined && !('unit' in next)) b.unit = old.unit;
+  }
+  return b;
+}
+
+/** 把模型给的块（可能引用当前页的块）换成真正的块。live：还在生成，没被引用到的旧块先留在后面，免得页面一下子变短 */
+export function resolveBlocks(items: unknown[], current: BoardSpec | null, live: boolean): BlockSpec[] {
+  const old = current?.blocks ?? [];
+  const out: BlockSpec[] = [];
+  const referenced = new Set<number>();
+  for (const it of items) {
+    if (!it || typeof it !== 'object') { out.push(it as BlockSpec); continue; }
+    const b = it as Record<string, any>;
+    if (live && !('keep' in b) && !('replace' in b) && !REGISTRY.has(b.type)) continue;
+    if ('keep' in b) {
+      const i = Number(b.keep);
+      if (Number.isInteger(i) && old[i]) { out.push(old[i]); referenced.add(i); }
+      continue;
+    }
+    if ('replace' in b) {
+      const { replace, ...rest } = b;
+      const i = Number(replace);
+      if (Number.isInteger(i)) referenced.add(i);
+      const prior = old[i];
+      const next = prior ? replacement(prior, rest) : rest;
+      out.push(live && prior && validateBlock(next, i, current?.datasets).length ? prior : next);
+      continue;
+    }
+    out.push(b);
+  }
+  return live ? [...out, ...old.filter((_, i) => !referenced.has(i))] : out;
+}
+
+export type PageResult = { mode: PresentMode; spec: BoardSpec; warnings: string[] };
+
+/** 预览允许字段尚未写完。提交时逐块校验，坏块不能覆盖整张旧页面。 */
+export function resolvePage(raw: unknown, current: BoardSpec | null = null, live = false): PageResult | null {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+    if (live) return null;
+    throw new TypeError('Expected a board object');
+  }
+  const obj = raw as Record<string, unknown>;
+  if (obj.skip === true) return null;
+  if (obj.mode === 'patch' || (!obj.mode && (Object.hasOwn(obj, 'patches') ||
+      (Object.hasOwn(obj, 'datasets') && !Object.hasOwn(obj, 'blocks') && !Object.hasOwn(obj, 'title'))))) {
+    try {
+      if (!current) throw new TypeError('A patch requires an existing page');
+      return { mode: 'patch', spec: applyPatch(current, obj), warnings: [] };
+    } catch (error) {
+      if (live) return null;
+      throw error;
+    }
+  }
+  const normalized = normalizeSpec(raw, live).blocks ?? [];
+  const items = normalized.slice(0, 10);
+  const updating = obj.mode === 'update' || (!obj.mode && items.some(b => 'keep' in b || 'replace' in b));
+  if (updating && !current?.blocks?.length) {
+    if (live) return null;
+    throw new TypeError('An update requires an existing page');
+  }
+  const warnings: string[] = [];
+  const invalid = datasetErrors(obj.datasets);
+  if (invalid.length) {
+    if (live) return null;
+    throw new TypeError(invalid[0]);
+  }
+  const data = obj.datasets as BoardSpec['datasets'];
+  const datasets = updating && current?.datasets ? { ...current.datasets, ...data } : data;
+  if (normalized.length > 10) warnings.push('Only the first 10 blocks are used');
+  const mode = updating ? 'update' : 'new';
+  const title = typeof obj.title === 'string' && (!updating || obj.blocks !== undefined)
+    ? obj.title.slice(0, 80) : updating ? current?.title : undefined;
+  if (updating && !live) {
+    for (const b of items) {
+      if ('keep' in b && 'replace' in b) throw new TypeError('Choose either keep or replace');
+      if ('keep' in b || 'replace' in b) {
+        const i = 'keep' in b ? b.keep : b.replace;
+        if (!Number.isInteger(i) || !current?.blocks?.[i]) throw new RangeError('Unknown page block reference');
+      }
+    }
+  }
+  let blocks = updating ? resolveBlocks(items, current, live) : items;
+  if (live && updating && data && blocks.some((b, i) =>
+      b.dataRef !== undefined && validateBlock(b, i, datasets).length)) return null;
+  if (!live) {
+    blocks = blocks.flatMap((b, i) => {
+      if (updating && 'keep' in items[i]) {
+        const errors = validateBlock(b, i, datasets);
+        if (errors.length) throw new TypeError(errors[0]);
+        return [b];
+      }
+      const original = updating && 'replace' in items[i] ? current?.blocks?.[items[i].replace] : undefined;
+      // 更新和引用按原值校验，避免截断数据。新建的内联块仍沿用原有的容错处理。
+      const candidate = !original && b.dataRef === undefined ? fitBlock(b) : b;
+      const errors = validateBlock(candidate, i, datasets);
+      if (!errors.length) return [candidate];
+      if (original && data && original.dataRef !== undefined) {
+        const fallbackErrors = validateBlock(original, i, datasets);
+        if (fallbackErrors.length) throw new TypeError(fallbackErrors[0]);
+      }
+      warnings.push(...errors.map(msg => original ? msg + ' (kept previous block)' : msg));
+      return original ? [original] : [];
+    });
+    if (!blocks.length) throw new TypeError(warnings[0] || 'Expected at least one valid block');
+    const ids = identityErrors(blocks);
+    if (ids.length) throw new TypeError(ids[0]);
+  }
+  return { mode, spec: { title, ...(datasets ? { datasets } : {}), blocks }, warnings };
+}

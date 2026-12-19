@@ -1,0 +1,19 @@
+// 此入口可以在 Node 或浏览器加载。注册 Web Component 请导入子路径 /element。
+export { COMPONENTS, REGISTRY, registerComponent } from './components.js';
+export { makeGenTool, validateSpec, fitBlock } from './tool.js';
+export { normalizeSpec, normalizeBlock } from './normalize.js';
+export { presenterPrompt } from './presenter-prompt.js';
+export { evidenceText, pageText, resolveBlocks, resolvePage } from './page.js';
+export { makePatchTool } from './patch.js';
+export { materializePage } from './data.js';
+export { parsePartialJson } from './partial-json.js';
+export { ToolError } from './schema.js';
+export type { JSONSchema, ToolDef } from './schema.js';
+export type { PageResult, PresentMode, Evidence } from './page.js';
+export type { BoardStream, StreamOptions } from './stream.js';
+export type { GenComponent, BoardSpec, BlockSpec, BlockPatch, Dataset, Datasets, PageInput, PatchInput, Ctx, Props } from './types.js';
+export { consumeSSE } from './sse.js';
+export { BoardHistory } from './history.js';
+export type { HistoryState } from './history.js';
+export { CANVAS_THEMES, type CanvasTheme } from './themes.js';
+export { CANVAS_LAYOUTS, type CanvasLayout } from './layouts.js';

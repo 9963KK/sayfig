@@ -1,0 +1,244 @@
+# Sayfig API
+
+让模型按顺序输出结构化 JSON。浏览器在 JSON 尚未完整时先显示已知字段，随后局部更新 DOM。使用 Web Component 和 Shadow DOM，支持原生页面与组件框架。服务端可单独使用主入口。
+
+## 0.4.0 版式
+
+从主入口导入 `CANVAS_LAYOUTS` 可获得版式的 ID、名称、图标路径与提示。给 `gen-board` 设置 `layout` 属性即可重新组合现有区块。切换版式不会修改快照、图表类型或配色，也不会中断正在写入的流。
+
+| layout | 组织方式 |
+| --- | --- |
+| flow | 默认值，按原顺序连续阅读 |
+| dashboard | 看板按可用宽度排成一或两列。只有一张数列图表且至少有两项有效数值时，提交后计算最大值、均值和最小值 |
+| magazine | 刊头、分节、图注，2 至 12 项的数列附明细栏 |
+| slides | 每组内容一页，标题与后续区块同页，按钮与前一块同页。聚焦画布或翻页栏后可以用左右方向键 |
+
+```js
+board.setAttribute('layout', 'slides');
+board.addEventListener('canvas-slide', e => console.log(e.detail.index, e.detail.count));
+if (board.slideCount > 1) board.goToSlide(1); // 第二页，slideIndex 从 0 开始
+```
+
+## 0.3.0 风格和图表
+
+组件库内置 23 种组件，主入口导出 `CANVAS_THEMES`。在 `gen-board` 上设置 `theme` 属性即可切换外观。山岚使用 `alpine`，纸刊使用 `folio`，极夜使用 `orbit`，竞速使用 `sport`。省略属性或指定 `classic` 沿用经典样式。主题独立于画布数据，无需重新请求模型。
+
+```js
+// 使用下面骑行周报示例中的 board 和 distance 区块
+board.setAttribute('theme', 'alpine');
+board.patch({id:'distance', path:'/type', value:'donut'});
+```
+
+图表的每个数据项包含 `label` 和数值 `value`。可用 `items` 内联数据，也可引用已有数据集。可选字段包括 `title`、`note` 和 `unit`。兼容的数据可以在折线图、横向条形图、竖向柱图、环形图、占比条、雷达图和热力图之间切换。
+
+| 新组件 | 数据要求 |
+| --- | --- |
+| 竖向柱图 `columns` | 1 至 16 项，可包含负数 |
+| 环形图 `donut`、占比条 `segments` | 2 至 8 项非负数，合计为零时不显示占比 |
+| 雷达图 `radar` | 3 至 8 项非负数，可用正数 `max` 指定统一刻度上限，最高值超过上限时自动扩展 |
+| 热力图 `heatmap` | 1 至 84 项，每行 7 格 |
+| 目标进度 `progress` | 1 至 10 项，数值非负，每项还需正数 `target` |
+| 路线图 `roadmap` | 2 至 6 个阶段，每项含 `title`，可选 `when` 和 `detail` |
+
+## 0.2.0 连续编辑
+
+打开源码包根目录的 `demo/offline.html` 可在离线状态体验换图、只改标题、筛选周末、失败回滚与撤销重做。安装包保留原来的主入口和 `/element` 子路径。无需安装运行时依赖。
+
+### 为每块设置稳定 ID
+
+```ts
+import 'sayfig/element';
+import { BoardHistory, materializePage } from 'sayfig';
+
+const board = document.querySelector('gen-board')!;
+const history = new BoardHistory(30);
+const items = [12, 18, 9, 23, 15, 28, 21].map((value, i) => ({
+  label: '周' + '一二三四五六日'[i], value
+}));
+
+board.update({
+  title: '骑行周报',
+  datasets: { ride: { items, unit: 'km' } },
+  blocks: [
+    { id: 'total', type: 'hero', title: '总里程', value: 126, unit: 'km' },
+    { id: 'distance', type: 'trend', dataRef: 'ride' }
+  ]
+}, { final: true });
+history.record(board.snapshot!);
+
+// 换图只发类型，原数据、单位和排序保留
+history.record(board.patch({id:'distance', path:'/type', value:'chart'}).spec);
+history.record(board.patch({id:'total', path:'/title', value:'累计里程'}).spec);
+
+// 第三方渲染器只接受内联 items 时可以展开快照
+const inline = materializePage(board.snapshot!);
+```
+
+有 ID 的块能在排序后继续修改。ID 可选，提供时必须是页内唯一的非空字符串，最多 128 个字符。旧版没有 ID 的页面仍可用 `keep` 和 `replace`。
+
+### 数据与视图
+
+- `datasets` 以名称保存数据，每项包含 `items` 对象数组和可选 `unit`。只有 schema 声明了相应字段的组件才能绑定。绑定后，同一块不能再次提供已绑定字段。
+- `mode: "new"` 从新数据开始。`update` 与 `patch` 继承当前页数据，按名称整体替换传入的数据集。切换到另一个已存在的数据集可对已绑定块修改 `/dataRef`。
+- 旧版的内联 `items` 也能直接改 `/type`。在旧版 update 模式下，以上七类图表之间的 `replace` 省略 `items`、`dataRef` 时会沿用原数据与单位。未指定新 ID 时继承原 ID。
+- 切换类型时先校验兼容性。折线图接受 2 至 16 个点，横向条形图接受 1 至 10 个点。超过目标组件容量会拒绝此次换图并保留原图。多个组件共用数据时，新数据需要同时符合所有相关组件的要求。
+- `pageText` 会把 ID、类型和数据引用放在块的开头，附上数据集名称、数量和单位。需要重新计算时，应用应另行提供真实数据或可调用的计算工具。
+
+### 模型、SSE 和失败处理
+
+模型可在 `presenterPrompt()` 下输出下列对象。把 JSON 增量发给 `board.begin()` 返回的流即可。已有完整对象时也可以调用 `board.update(input, {final:true})`。服务端可调用 `resolvePage(input, current)` 获得完整页面。
+
+```json
+{"mode":"patch","patches":[{"id":"distance","path":"/type","value":"chart"}]}
+```
+
+路径以区块为根，支持已声明字段和现有数组下标，例如内联卡片列表的 `/items/1/title`。支持新增 schema 中已有的可选字段。修改整组内联条目可替换 `/items`。禁止修改根 ID、创建中间对象、访问原型属性或越界下标。新增、删除和排序区块用 `update`。
+
+| 输入 | 提交行为 |
+| --- | --- |
+| `patch` 或 `board.patch(...changes)` | 按顺序应用一批修改，最终一起校验。失败抛错，整批回滚 |
+| `update` 中的 `replace` 无效 | 保留对应旧块并在 `warnings` 中说明，合法的其他块仍可提交 |
+| 共享数据导致 `keep` 的区块失效、引用不存在的旧序号、ID 重复 | 拒绝本轮更新，保留已提交页面 |
+| 新增的块缺少必填字段 | 返回警告并忽略该块。整页没有有效块时抛错 |
+| 取消或断流 | 停止预览，回到最近一次成功提交 |
+
+工具调用方式可在已有页面时注册 `makePatchTool(current)`。默认名称为 `canvas_patch`，参数是 `{patches, datasets?}`，也可单独传 `{datasets}`。调用 `tool.run(args)` 返回通过校验的完整快照。工具本身不会写入页面或保存状态。选择原始指令或完整快照提交一次即可。
+
+### 同时改数据和摘要
+
+```ts
+const weekend = items.slice(5);
+const next = board.update({
+  mode: 'patch',
+  datasets: { ride: { items: weekend, unit: 'km' } },
+  patches: [{ id:'total', path:'/value', value: weekend.reduce((n, x) => n + x.value, 0) }]
+}, { final:true });
+if (next) history.record(next.spec);
+```
+
+示例由应用完成筛选和求和，画布负责一次提交摘要和图表。业务计算、数据查询、表单提交和跨端同步由接入方实现。
+
+### 撤销、重做与恢复
+
+```ts
+const previous = history.undo();
+if (previous) board.update(previous, {final:true});
+
+const json = JSON.stringify(history); // 由应用保存
+const restored = new BoardHistory(30);
+const current = restored.restore(JSON.parse(json));
+if (current) board.update(current, {final:true});
+const redo = restored.redo();
+if (redo) board.update(redo, {final:true});
+```
+
+`BoardHistory` 是可选的独立记录器。每次成功提交后调用 `record`。撤销、重做和 `checkout(index)` 的结果直接送给画布即可，索引从 0 开始。记录器默认保留最近 30 版，回退后创建新版本将替换后续分支。库不会访问浏览器存储。离线演示使用当前标签页的 sessionStorage，禁用时仅在内存里保留。跨设备持久化与并发冲突由应用负责。
+
+### 本地验证
+
+独立源码包使用 Node 22，运行 `npm ci`、`npm test`。浏览器测试使用本机 Chromium 或 Chrome，可设置 `CHROME_PATH`。只构建包运行 `npm run build`，重新生成演示运行 `node demo/build.mjs`。
+
+## 从一段 JSON 开始
+
+先在页面放置 `<gen-board></gen-board>`。在浏览器模块中运行以下代码。
+
+```ts
+import 'sayfig/element';
+
+const board = document.querySelector('gen-board')!;
+const stream = board.begin();
+stream.write('{"title":"周报","blocks":[{"type":"text","text":"已完');
+stream.flush();  // 立即显示「已完」。真实流通常不需要手动刷新
+stream.write('成 3 项"}]}');
+const page = stream.finish();
+console.log(page?.spec, page?.warnings);
+```
+
+每次 `write` 只传**新增字符串**。同一帧的多个片段会合并处理。预览解析器每帧检查当前 JSON 前缀，按块比较并更新 DOM。已解析为对象的输入可直接传给 `board.update(partial)`，最后调用 `board.update(fullSpec, { final: true })`。两条接入路径选一条。
+
+| 操作 | 效果 |
+| --- | --- |
+| `board.begin({signal, maxChars})` | 开始一轮，自动取消旧流。默认上限 262144 个 UTF-16 单元 |
+| `stream.finish(output?)` | 默认严格解析已收齐的 JSON。传入完整对象时以该对象为准。返回页面与警告，跳过或已关闭时返回 null |
+| `stream.cancel()` | 停止预览并恢复上次提交结果，已关闭的流忽略迟到的片段 |
+| `stream.retry()` | 清空当前输入，沿用同一个已提交页面作为基准 |
+| `board.snapshot` | 最近完整页面的副本，可序列化。可交给 BoardHistory 记录 |
+| `board.reset()` | 取消当前流，并清空画布和基准页 |
+
+## 连接 SSE 接口
+
+后端在应用内负责认证与模型选择。示例中的 `/api/gen` 由应用后端提供。服务端按 SSE 格式发送 `event: delta` 和 `data: {"d":"..."}`，可发 `retry` 重试，最后发 `done` 和 `{"output":{...}}`。每个事件后有空行。
+
+```ts
+import 'sayfig/element';
+import { consumeSSE, pageText } from 'sayfig';
+
+const board = document.querySelector('gen-board')!;
+const ac = new AbortController();
+const stream = board.begin({ signal: ac.signal });
+const current = board.snapshot;
+try {
+  const response = await fetch('/api/gen', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      task: 'present', stream: true,
+      input: {
+        question: '本周骑行多少公里？', answer: '126 公里',
+        evidence: '本周 7 天合计 126 公里',
+        ...(current ? { current: pageText(current) } : {})
+      }
+    }),
+    signal: ac.signal
+  });
+  await consumeSSE(response, stream);
+} catch (error) {
+  stream.cancel();
+  if (!ac.signal.aborted) throw error;
+}
+```
+
+同一方法也支持 Chat Completions 的 SSE 正文，预期 `choices[0].delta.content` 是 JSON 片段，最后为 `[DONE]`。若页面数据来自工具调用，使用 `consumeSSE(response, stream, { toolIndex: 0 })` 仅接收指定下标的函数参数。应用负责先确认工具名。模型普通散文、Markdown 代码围栏、多个对象连写都不会被当成完整画布。中途断流、解析失败或全部块无效会恢复已提交页并抛出异常。
+
+## 模型侧约定
+
+从主入口导入 `presenterPrompt()`，在服务端作为专用排版调用的系统提示词。用 `pageText(spec)` 传入带编号的当前页，`evidenceText(items)` 整理这轮工具返回的资料。按顺序输出 mode、title、blocks，块内先写 type。下面说明完整页面和按序号重排的调用方式。按 ID 编辑的契约见上文。
+
+- 独立排版采用 `{"mode":"new","title":"周报","blocks":[...]}`，单页最多 10 个块。下次可输出 `{"mode":"update","blocks":[{"keep":0},{"replace":1,"type":"text","text":"已更新"}]}`。字段编号从 0 开始，数组是最终顺序，未列出的旧块会删除。`{"skip":true}` 保持原页。块可带唯一且稳定的字符串 id，帮助重排时保留节点。
+- 在现有 Agent 中注册完整页面工具可使用 `const tool = makeGenTool()`。将 `{type:'function',function:{name:tool.name,description:tool.description,parameters:tool.inputSchema}}` 交给 Chat Completions。参数生成时把对应的增量交给画布，结束后调用 `tool.run(tool.normalize!(args))` 做工具级校验并返回摘要。这个工具只接受完整 blocks。按 ID 编辑可另行注册 canvas_patch。
+
+新建内联块时按各组件约束修剪长度、纠正部分数值格式并忽略无效块，查看返回值的 warnings 获取错误。需要严格拒绝时可先运行 `validateSpec(spec)`。直接传入完整对象时由应用控制其大小。
+
+## 内置组件
+
+| 类型 | 主要字段 |
+| --- | --- |
+| hero | title、value、unit、kicker、text |
+| heading、text、callout | text，可给 callout 指定 tone |
+| stats、trend、chart、columns、donut、segments、radar、heatmap | items，每项有 label 和数值 value，可带 unit |
+| progress | items，每项有 label、value 和 target |
+| roadmap | items，每项有 title，可带 when、detail |
+| compare | columns、rows，每行有 label 和 values |
+| timeline、steps | items，每项有 title、detail，时间线还要 when |
+| cards | items，每项有 title，可带 subtitle、body、tag、link |
+| diagram | nodes 与 edges，由组件计算布局，可选 direction 与分组 |
+| layers | layers，每层有 name、items |
+| svg | svg 和可选 caption，浏览器按基础图形和属性白名单过滤 |
+| quote | text、source、link |
+| actions | items，每项有 label 以及 ask 或 open |
+
+详细字段约束见导出的 `COMPONENTS` 中每一项的 schema。自定义组件用 `registerComponent({ type, usage, schema, render })`，在服务端生成工具或提示词前、在前端绘制前分别注册。自定义 render 是受信任的应用代码。渲染模型文本使用 `ctx.esc`，绝对不要直接拼接未经处理的 HTML。
+
+## 事件与外观
+
+`genui-ask` 事件带 `detail.q`，`genui-open` 带 `detail.path`。应用自行决定如何处理追问与站内导航。外部 HTTP(S) 链接在新窗口打开。将 `data-genui-scroll` 放在可滚动的祖先上，用户向上翻阅时会停止自动跟随。
+
+```css
+gen-board {
+  --btn: #265adf;
+  --board-padding: 24px;
+  --board-gap: 20px;
+}
+```
+
+默认跟随系统深浅色，也可通过宿主的 `--bg`、`--fg`、`--tile`、`--line` 和 `--link` 设置颜色。在 React 等框架中，通过 ref 调用元素方法。SSR 项目在客户端挂载阶段导入 `sayfig/element`，卸载时取消请求。

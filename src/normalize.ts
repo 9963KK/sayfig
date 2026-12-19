@@ -1,0 +1,59 @@
+// 容错：模型给画布的参数常见几种小错，在这里纠正，而不是让整张画失败——
+//   blocks 写成了 JSON 字符串；单个块没包成数组；块里忘了写 type；items 写成了字符串；数值写成了 "426"。
+// 流式过程中（partial=true）用容错 JSON 解析，参数没写完也能画；最终校验前也先过一遍这里。
+import { parsePartialJson } from './partial-json.js';
+import type { BlockSpec, BoardSpec } from './types.js';
+
+const parse = (s: string, partial: boolean) => {
+  try { return JSON.parse(s); } catch { return partial ? parsePartialJson(s) : undefined; }
+};
+
+/** 根据字段猜块的类型 */
+export function guessType(b: Record<string, any>): string | undefined {
+  if (b.nodes || b.edges) return 'diagram';
+  if (b.layers) return 'layers';
+  if (typeof b.svg === 'string') return 'svg';
+  if (b.columns || b.rows) return 'compare';
+  const first = Array.isArray(b.items) ? b.items.find((x: unknown) => x && typeof x === 'object') : undefined;
+  if (first) {
+    if ('when' in first) return 'timeline';
+    if ('ask' in first || 'open' in first) return 'actions';
+    if ('value' in first) return 'stats';
+    if ('title' in first) return 'cards';
+  }
+  if ('value' in b && typeof b.title === 'string') return 'hero';
+  if (b.source) return 'quote';
+  if (typeof b.text === 'string') return 'text';
+  return undefined;
+}
+
+const NUM = /^-?\d+(\.\d+)?$/;
+const fixNums = (x: any) => {
+  if (x && typeof x === 'object' && typeof x.value === 'string' && NUM.test(x.value.trim())) return { ...x, value: Number(x.value) };
+  return x;
+};
+
+export function normalizeBlock(raw: unknown, partial = false): BlockSpec | null {
+  if (typeof raw === 'string') return raw.trim() ? { type: 'text', text: raw } : null;
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+  const b: Record<string, any> = { ...(raw as object) };
+  for (const k of ['items', 'rows', 'columns', 'nodes', 'edges', 'layers']) if (typeof b[k] === 'string') b[k] = parse(b[k], partial) ?? b[k];
+  if (Array.isArray(b.items)) b.items = b.items.map(fixNums);
+  if (typeof b.type !== 'string' || !b.type) { const t = guessType(b); if (t) b.type = t; }
+  return b as BlockSpec;
+}
+
+export function normalizeSpec(raw: unknown, partial = false): BoardSpec {
+  let spec: any = raw;
+  if (typeof spec === 'string') spec = parse(spec, partial) ?? {};
+  if (!spec || typeof spec !== 'object') return {};
+  let blocks: any = spec.blocks;
+  if (typeof blocks === 'string') blocks = parse(blocks, partial);
+  if (blocks && typeof blocks === 'object' && !Array.isArray(blocks)) blocks = [blocks];
+  // 只给了一个块、没有 blocks（例如直接传了 {type:"cards", items:[…]}）
+  if (!blocks && (spec.type || guessType(spec))) blocks = [spec];
+  const out: BoardSpec = typeof spec.title === 'string' ? { title: spec.title } : {};
+  if (Object.hasOwn(spec, 'datasets')) out.datasets = spec.datasets;
+  out.blocks = Array.isArray(blocks) ? blocks.map((b: unknown) => normalizeBlock(b, partial)).filter(Boolean) as BlockSpec[] : [];
+  return out;
+}

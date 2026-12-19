@@ -1,0 +1,49 @@
+<!doctype html><html lang="zh-CN"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" type="image/svg+xml" href="{{FAVICON}}">
+<title>Sayfig 说画 · 连续编辑</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f3f6f6;color:#16353b;font:15px/1.6 system-ui,'PingFang SC','Microsoft YaHei',sans-serif}
+main,header>div{width:min(1180px,93%);margin:auto}
+header{border-bottom:1px solid #dae3e5;background:white}
+header>div,.row,nav,.status,.source{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+header>div{height:62px}.brand{display:flex;align-items:center;gap:12px;font-size:19px;letter-spacing:-.5px}.brand b{font-size:11px;line-height:21px;padding:0 7px;color:#157061;border-radius:6px;background:#e3f4ed;font-weight:650;letter-spacing:0}
+.logo svg{width:32px;height:auto;display:block}
+small{font-size:13px;color:#5a727a}.intro{margin:26px 0 22px}h1,h2,p{margin:0}h1{font-size:27px;letter-spacing:-.7px}h2{font-size:16px}.intro p{color:#536e77;margin-top:5px;font-size:14px}
+.layout{display:grid;grid-template-columns:minmax(0,1.8fr) minmax(340px,1fr);gap:20px;align-items:start}
+.card{border:1px solid #dbe5e6;border-radius:18px;background:#fff;box-shadow:0 2px 4px #16353b03;min-width:0}
+.row{padding:15px 22px;border-bottom:1px solid #e4eaed}
+.version{font-size:13px;font-variant-numeric:tabular-nums;font-weight:650;color:#23635c}.version:before{content:"";display:inline-block;background:#24a58c;width:7px;height:7px;margin-right:9px;border-radius:50%;vertical-align:2px}
+button{font:inherit;font-size:13px;line-height:1.5;cursor:pointer;font-weight:550;background:white;color:inherit;border:1px solid #d5e1e3;padding:7px 13px;border-radius:9px;transition:background .15s}
+button:hover:enabled{background:#e7f5f1;color:#075949;border-color:#66b5a6}button:focus-visible{outline:3px solid #2d9188;outline-offset:3px}button:disabled{color:#98aab0;background:#f6f8f9;cursor:default}
+nav{gap:6px}nav button{padding:6px 11px}
+gen-board{--btn:#007d70;--link:#116e66;--fg:#123841;--bg:white;--tile:#eff6f5;--fg-2:#526f73;--fg-3:#506e78;--board-padding:28px 30px;--board-gap:24px}
+.source{margin:0 27px;padding:19px 0;border-top:1px solid #e1e8e8;font-size:13px;color:#526f73}.source span:last-child{font:13px/1.6 monospace}
+aside{display:grid;gap:15px;min-width:0}.panel{padding:20px 21px}.actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin:14px 0}.actions button{padding:11px 4px;font-size:14px}
+#switch{background:#076f61;color:white;border-color:#076f61}#switch:hover{background:#03594e}#switch:disabled{opacity:.7}
+.status{display:block;background:#eef7f4;padding:11px 13px;border-radius:9px;color:#196556;font-size:13px}
+.status[data-error=true]{background:#fff2db;color:#834a0f}
+.inspect{background:#153740;color:white;border-radius:17px;overflow:hidden}
+.inspect .row{border-color:#ffffff22}.inspect small{color:#a2d2c7;font-variant-numeric:tabular-nums}
+pre{white-space:pre-wrap;overflow-wrap:anywhere;margin:0;padding:18px 22px;min-height:210px;max-height:300px;overflow:auto;color:#c4f3e1;font:13px/1.65 ui-monospace,monospace;tab-size:2}
+details{font-size:13px;color:#567079}summary{cursor:pointer;font-weight:650}details pre{padding:10px;background:white;color:#184458;min-height:0;border-radius:10px;margin-top:10px}
+footer{padding:20px 0 40px;color:#5a727a;font-size:12px}
+@media(max-width:875px){.layout{grid-template-columns:minmax(0,1fr);gap:12px}.intro{margin:18px 0}h1{font-size:23px}gen-board{--board-padding:20px 16px;--board-gap:18px}.source{margin:0 17px;padding:12px 0}.row{padding:12px 15px}.panel{padding:16px}.intro p{font-size:13px}.brand{font-size:17px}.actions{margin:10px 0}.actions button{font-size:13px;padding:9px 0}header>div{height:54px}small{font-size:12px}nav button{font-size:12px;padding:6px 8px}.source span:last-child{font-size:12px}}
+@media(max-width:420px){main,header>div{width:94%}.intro p{line-height:1.55}.row{gap:5px}header small{font-size:11px}.version{font-size:12px}.source{font-size:12px}.brand{gap:8px}}
+</style></head><body>
+<header><div><strong class="brand"><span class="logo" aria-hidden="true">{{SYMBOL}}</span>Sayfig 说画 <b>v{{VERSION}}</b></strong><small>离线演示</small></div></header>
+<main>
+<div class="intro"><h1>在同一张画布上连续修改</h1><p>试着换图、修改标题，再切换到周末。每次操作都能看到实际发给画布的内容。</p></div>
+<div class="layout">
+<section class="card"><div class="row"><span class="version" id="version"></span><nav><button id="undo">↶ 撤销</button><button id="redo">↷ 重做</button><button id="reset">重置</button></nav></div>
+<gen-board></gen-board>
+<div class="source"><span>数据集 <b>ride</b></span><span id="values"></span></div></section>
+<aside>
+<div class="card panel"><h2>试一次追问</h2>
+<div class="actions"><button id="switch">换成柱状图</button><button id="title">只改标题</button><button id="filter">只看周末</button><button id="invalid">测试失败恢复</button></div>
+<div class="status" role="status" id="status">已加载一周数据。换图时只需要修改图表类型。</div></div>
+<div class="inspect"><div class="row"><h2 id="request">本次输入</h2><small id="meta"></small></div><pre id="packet"></pre></div>
+<details><summary>查看当前完整快照</summary><pre id="snapshot"></pre></details>
+</aside></div>
+<footer id="foot">操作使用预设指令，在浏览器本地执行。周末筛选与汇总由示例代码计算。当前标签页最多保留 30 版。</footer>
+</main><script>/*script*/</script></body></html>

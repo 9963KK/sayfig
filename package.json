@@ -1,0 +1,60 @@
+{
+  "name": "sayfig",
+  "version": "0.4.0",
+  "description": "Sayfig 说画 — Turn streaming JSON into editable charts, timelines and custom visuals.",
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./element": {
+      "types": "./dist/element.d.ts",
+      "import": "./dist/element.js"
+    }
+  },
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "files": [
+    "dist",
+    "src",
+    "tsconfig.json",
+    "docs",
+    "README.en.md",
+    "CONTRIBUTING.md",
+    "CHANGELOG.md",
+    "brand",
+    "demo"
+  ],
+  "sideEffects": [
+    "./dist/element.js"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "prepack": "npm run demo",
+    "test": "npm run demo && node --test tests/*.test.mjs",
+    "demo": "npm run build && npm run build:brand && node demo/build.mjs",
+    "build:brand": "node brand/build.mjs"
+  },
+  "devDependencies": {
+    "esbuild": "0.27.3",
+    "playwright-core": "1.56.1",
+    "typescript": "5.9.3"
+  },
+  "keywords": [
+    "sayfig",
+    "streaming",
+    "generative-ui",
+    "web-components",
+    "data-visualization",
+    "typescript"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/9963KK/sayfig.git"
+  },
+  "homepage": "https://github.com/9963KK/sayfig#readme",
+  "bugs": {
+    "url": "https://github.com/9963KK/sayfig/issues"
+  }
+}
