@@ -7,7 +7,10 @@ const paths={
   down:'M5 9l7 7 7-7',plus:'M5 12h14M12 5v14',close:'M6 6l12 12M6 18L18 6',
   shape:'M2 20L11 3l5 9M22 16a5 5 0 1 1-10 0 5 5 0 1 1 10 0M2 20h8',
   send:'M12 20V4M5 11l7-7 7 7',bottom:'M12 4v16m7-7-7 7-7-7',
-  copy:'M8 8h12v13H8zM15 5V3H3v13h2',
+  copy:'M10 8h9q2 0 2 2v9q0 2-2 2h-9q-2 0-2-2v-9q0-2 2-2ZM15 5q0-2-2-2H5q-2 0-2 2v8q0 2 2 2',
+  check:'M5 12l4.5 4.5L19 7',
+  edit:'M15 5l4 4M4 20l5-1L21 7l-4-4L5 15Z',
+  file:'M5 3h9l5 5v13H5ZM14 3v6h5M9 13h6M9 17h4',
   retry:'M4 11a8 8 0 1 1 2 7M3 5v7h7',
   trash:'M3 6h18M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7M14 10v7',
   stop:'M6 6H18V18H6Z'

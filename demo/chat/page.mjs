@@ -1,14 +1,16 @@
 import {consumeSSE,validateSpec} from '../../dist/index.js';
 import '../../dist/element.js';
-import {styleBoard} from './graphics.mjs';
+import {paintFrame,styleBoard} from './graphics.mjs';
 import {icon} from './icons.mjs';
 import {mark} from '../catalog/marks.mjs';
+import {picker,setChoice,promptTypes,chartTypes,dismissPicker} from './picker.mjs';
 
 const api='https://jcchapi.com/api/sayfig/chat';
 const $=s=>document.querySelector(s);
 const app=$('#app'), input=$('#input'), send=$('#send'), scroller=$('#stream');
 const messages=$('#messages'), choice=$('#choice'), info=$('#info');
 const small=matchMedia('(max-width: 760px)');
+const reduced=matchMedia('(prefers-reduced-motion: reduce)');
 const storageKey='sayfig.chat.v1';
 const markLogo=$('.brand svg').outerHTML;
 const prompts=[
@@ -18,7 +20,7 @@ const prompts=[
   ['diagram','讲清一个流程','用一张流程图，给第一次做面包的人讲讲面团从和面到烤好的过程。']
 ];
 
-let chats=[],current=null, pending=null, attachment=null, notification;
+let chats=[],current=null, pending=null, attachment=null, editing=null, notification;
 try {
   const stored=JSON.parse(localStorage.getItem(storageKey)??'[]');
   if(Array.isArray(stored))chats=stored.filter(c=>c?.turns?.length&&typeof c.title==='string').slice(0,25);
@@ -64,8 +66,6 @@ for(const [id,label,prompt] of prompts) {
   };
 }
 const online=location.protocol!=='file:';
-$('#model').textContent='DeepSeek V4.1 Flash';
-$('#about').textContent='由 DeepSeek V4.1 Flash 回答，Sayfig 实时绘制。每个 IP 每天最多 10 次，全站每天 100 次，按北京时间零点重置。发送后会将问题、附件文字和最近几轮上下文交给模型。';
 $('#notice').textContent='回答由 AI 生成，请核对重要信息。请勿发送敏感内容。';
 if(!online) {
   $('#notice').textContent='实时对话需要访问在线服务。';
@@ -74,60 +74,130 @@ if(!online) {
   link.style.color='#182bdd';
 }
 document.addEventListener('click',e=>{if(!info.contains(e.target))info.open=false});
+document.addEventListener('focusin',e=>{if(!info.contains(e.target))info.open=false});
+picker(choice,promptTypes,'auto','选择构图');
 
+const find=$('#find'),search=$('#search'),dialog=$('#deletion');
+function searchMode(show) {
+  search.hidden=show;
+  search.setAttribute('aria-expanded',String(show));
+  $('#searchbox').hidden=!show;
+  if(show)find.focus();
+  else find.value='';
+  historyList();
+}
 function sidebar(show) {
+  dismissPicker();
+  if(!show&&search.hidden)searchMode(false);
   app.classList.toggle('drawer',show&&small.matches);
   app.classList.toggle('collapsed',!show&&!small.matches);
   $('#main').inert=show&&small.matches;
-  if(small.matches&&show)$('#close').focus();
+  if(show&&small.matches)$('#close').focus();
 }
 $('#open').onclick=()=>sidebar(true);
-$('#close').onclick=$('#veil').onclick=()=>sidebar(false);
+$('#close').onclick=$('#veil').onclick=()=>{sidebar(false);$('#open').focus()};
 small.onchange=()=>sidebar(!small.matches);
 document.onkeydown=e=>{
-  if(e.key==='Escape'){
-    info.open=false;
-    if(small.matches)sidebar(false);
-    $('#find').value='';$('#find').hidden=true;historyList();
-  }
+  if(e.key!=='Escape'||e.isComposing||dialog.open)return;
+  if(info.open){info.open=false;info.querySelector('summary').focus()}
+  else if(search.hidden){searchMode(false);search.focus()}
+  else if(app.classList.contains('drawer'))$('#close').click();
+  else if(editing)$('#cancel').click();
 };
-$('#search').onclick=()=>{
-  const field=$('#find');
-  field.hidden=!field.hidden;
-  if(field.hidden)field.value='';else field.focus();
-  historyList();
+search.onclick=()=>searchMode(true);
+document.addEventListener('pointerdown',e=>{
+  if(search.hidden&&!find.value&&!e.target.closest('aside'))searchMode(false);
+});
+$('#clear').onclick=()=>{
+  if(find.value){find.value='';historyList();find.focus()}
+  else{searchMode(false);search.focus()}
 };
-$('#find').oninput=historyList;
+find.oninput=historyList;
+find.onkeydown=e=>{
+  if(e.isComposing)return;
+  if(e.key==='Enter')$('#saved button')?.click();
+  if(e.key==='ArrowDown'){e.preventDefault();$('#saved button')?.focus()}
+};
+
+function confirmDelete(chat) {
+  dialog.querySelector('span').textContent=chat.title;
+  dialog.returnValue='cancel';
+  dialog.onclose=()=>{
+    if(dialog.returnValue!=='delete')return;
+    chats=chats.filter(c=>c!==chat);
+    if(current===chat)openChat(null);
+    store();historyList();
+  };
+  dialog.showModal();
+}
 function historyList() {
   $('#saved').replaceChildren();
-  const word=$('#find').value.trim().toLowerCase();
+  const word=find.value.trim().toLowerCase();
+  $('#clear').title=find.value?'清空搜索':'关闭搜索';
+  $('#clear').setAttribute('aria-label',$('#clear').title);
+  $('#recent h2').textContent=word?'搜索结果':'最近对话';
   for(const chat of chats) {
-    if(word&&!JSON.stringify(chat.turns).toLowerCase().includes(word))continue;
+    if(word&&!chat.turns.some(t=>t.q.toLowerCase().includes(word)||
+      JSON.stringify(t.page).toLowerCase().includes(word)))continue;
     const row=add($('#saved'),'div',null,chat===current?'saved active':'saved');
     const select=add(row,'button',chat.title);
     select.title=chat.title;
+    if(chat===current)select.setAttribute('aria-current','true');
     select.onclick=()=>openChat(chat);
-    button(row,'trash','删除此对话',()=>{
-      if(!confirm('删除这段保存在本机的对话？'))return;
-      chats=chats.filter(c=>c!==chat);
-      if(current===chat)openChat(null);
-      store();historyList();
-    });
+    button(row,'trash','删除此对话',()=>confirmDelete(chat));
   }
   $('#empty').hidden=!!$('#saved').childElementCount;
   $('#empty').textContent=word?'没有找到相关对话。':'对话会保存在此浏览器中。';
 }
 
 function refresh() {
-  send.innerHTML=icon(pending?'stop':'send');
+  const action=pending?'stop':'send';
+  if(send.dataset.action!==action){
+    send.innerHTML=icon(action);
+    send.dataset.action=action;
+  }
   send.disabled=!pending&&!input.value.trim()&&!attachment;
-  send.title=pending?'停止生成':'发送消息';
+  send.title=pending?'停止生成':editing?'重新发送':'发送消息';
   send.setAttribute('aria-label',send.title);
+  input.placeholder=current?'继续追问，或补充数据…':'问一个问题，或粘贴一组数据…';
   input.style.height='auto';
   input.style.height=input.scrollHeight+'px';
   $('#attach').hidden=!attachment;
   $('#attach span').textContent=attachment?.name??'';
+  $('#editing').hidden=!editing;
+  app.classList.toggle('is-editing',!!editing);
+  app.classList.toggle('working',!!pending);
 }
+function setDraft({text='',file=null,style='auto'}={}) {
+  input.maxLength=Math.max(3200,text.length);
+  input.value=text;
+  attachment=file;
+  setChoice(choice,style);
+  refresh();
+}
+function draft() {
+  return {text:input.value,file:attachment,style:choice.value};
+}
+// Only keep the attachment once, inside the prompt sent to the model.
+// Older saved conversations only contain q and page.
+function unpack({q,fileName,promptLength,style='auto'}) {
+  if(!fileName)return {text:q,style};
+  const file={name:fileName,text:q.slice(promptLength+(promptLength?2:0)+('附件 '+fileName+'\n').length)};
+  return {text:q.slice(0,promptLength),file,style};
+}
+function edit(view) {
+  if(pending||editing)return;
+  editing={view,draft:draft()};
+  setDraft(unpack(view.turn));
+  input.focus();
+  input.setSelectionRange(input.value.length,input.value.length);
+}
+$('#cancel').onclick=()=>{
+  const saved=editing.draft;
+  editing=null;
+  setDraft(saved);
+  input.focus();
+};
 $('#file').onclick=()=>$('#upload').click();
 $('#remove').onclick=()=>{attachment=null;refresh()};
 $('#upload').onchange=async e=>{
@@ -143,166 +213,293 @@ $('#upload').onchange=async e=>{
     input.focus();
   }catch{notify('读取文件失败，请重新选择。')}
 };
-function latest() {
-  scroller.scrollTop=scroller.scrollHeight;
+
+// The chat follows the whole turn, including the question and action bar.
+// Stop following as soon as the reader scrolls back into the conversation.
+let follow=true,scrollFrame=0,previousTop=0;
+function latest(smooth=false) {
+  follow=true;
   $('#jump').hidden=true;
+  if(scrollFrame)return;
+  function advance() {
+    scrollFrame=0;
+    if(!follow)return;
+    const remaining=scroller.scrollHeight-scroller.clientHeight-scroller.scrollTop;
+    const animate=smooth&&!reduced.matches&&remaining>3;
+    scroller.scrollTop+=animate?Math.max(2,remaining*.27):remaining;
+    previousTop=scroller.scrollTop;
+    if(animate)scrollFrame=requestAnimationFrame(advance);
+  }
+  advance();
 }
-scroller.onscroll=()=>$('#jump').hidden=scroller.scrollHeight-scroller.scrollTop-scroller.clientHeight<100;
-$('#jump').onclick=latest;
-function boardFor(q){
-  add(messages,'div',q,'user');
-  const el=add(messages,'article',null,'assistant');
+function syncScroll() {
+  const distance=scroller.scrollHeight-scroller.scrollTop-scroller.clientHeight;
+  if(distance<4)follow=true;
+  else if(scroller.scrollTop<previousTop)follow=false;
+  previousTop=scroller.scrollTop;
+  $('#jump').hidden=follow||distance<60;
+}
+scroller.onscroll=syncScroll;
+$('#jump').onclick=()=>latest(true);
+const resize=new ResizeObserver(()=>{
+  if(follow)latest(!!pending);
+  else syncScroll();
+});
+resize.observe(messages);
+resize.observe(scroller);
+window.addEventListener('resize',refresh);
+
+function copyAction(parent,label,getText) {
+  const copy=button(parent,'copy',label,async()=>{
+    try {
+      await navigator.clipboard.writeText(getText());
+      copy.innerHTML=icon('check');
+      copy.classList.add('copied');
+      copy.setAttribute('aria-label','已复制');
+      setTimeout(()=>{
+        copy.innerHTML=icon('copy');
+        copy.classList.remove('copied');
+        copy.setAttribute('aria-label',label);
+      },1600);
+    }catch{notify('请选中文字后复制。')}
+  });
+}
+
+function question(view) {
+  const {text,file}=unpack(view.turn);
+  const user=add(view.row,'div',null,'user');
+  if(file){
+    const details=add(user,'details',null,'sent-file');
+    const summary=add(details,'summary',file.name);
+    summary.insertAdjacentHTML('afterbegin',icon('file'));
+    summary.insertAdjacentHTML('beforeend',icon('down'));
+    summary.onclick=()=>{if(!details.open)follow=false};
+    add(details,'pre',file.text);
+  }
+  if(text) {
+    const bubble=add(user,'div',null,'bubble');
+    const paragraph=add(bubble,'p',text);
+    if(paragraph.offsetHeight>parseFloat(getComputedStyle(paragraph).lineHeight)*6+.5) {
+      bubble.classList.add('folded');
+      const more=add(bubble,'button','展开全文');
+      more.setAttribute('aria-expanded','false');
+      more.onclick=()=>{
+        const folded=bubble.classList.toggle('folded');
+        if(!folded)follow=false;
+        more.textContent=folded?'展开全文':'收起';
+        more.setAttribute('aria-expanded',String(!folded));
+      };
+    }
+  }
+  const actions=add(user,'div',null,'user-actions');
+  copyAction(actions,'复制问题',()=>view.turn.q);
+  button(actions,'edit','编辑问题',()=>edit(view)).classList.add('last-only');
+}
+
+function boardFor(turn,arriving=false) {
+  const row=add(messages,'section',null,arriving?'turn arriving busy':'turn');
+  const view={row,turn};
+  question(view);
+  const el=add(row,'article',null,'assistant');
   const line=add(el,'div',null,'byline');
   line.innerHTML=markLogo+'Sayfig';
-  const status=add(line,'span','正在整理…');
+  line.querySelector('svg').setAttribute('aria-hidden','true');
+  const status=add(line,'span',arriving?'正在思考':'');
   status.setAttribute('role','status');
   const board=add(el,'gen-board');
   board.setAttribute('theme','classic');
   styleBoard(board);
-  return {el,board,status};
+  return Object.assign(view,{el,board,status});
 }
-function controls(turn,{el,board,status}) {
+function controls({turn,el,board,status,row}) {
+  row.classList.remove('busy');
   status.textContent='';
   const bar=add(el,'div',null,'message-actions');
-  button(bar,'copy','复制回答',async()=>{
-    const text=board.shadowRoot.querySelector('.gb').innerText;
-    try{await navigator.clipboard.writeText(text);notify('已复制回答。')}
-    catch{notify('请选中回答中的文字进行复制。')}
-  });
-  const types=['flowers','mosaic','trend','chart','columns','donut','segments','radar','heatmap'];
-  const index=turn.page.blocks.findIndex(block=>types.includes(block.type));
-  if(index>=0) {
-    const select=add(bar,'select');
-    select.setAttribute('aria-label','切换这幅图的构图');
-    const names=['花束','几何拼图','折线图','条形图','柱状图','环形图','占比条','雷达图','热力图'];
-    for(const [i,type] of types.entries()) {
-      const block={...turn.page.blocks[index],type};
-      if(validateSpec({blocks:[block]},{strict:true}).length)continue;
-      const option=add(select,'option',names[i]);
-      option.value=type;
-    }
-    select.value=turn.page.blocks[index].type;
-    select.onchange=()=>{
+  const charts=turn.page.blocks.map((block,index)=>({block,index})).filter(({block})=>chartTypes.includes(block.type));
+  for(const [n,{block,index}] of charts.entries()){
+    const types=chartTypes.filter(type=>!validateSpec({blocks:[{...block,type}]},{strict:true}).length);
+    if(types.length<2)continue;
+    const select=add(bar,'button');
+    const label=charts.length===1?'切换这幅图的构图':'切换第 '+(n+1)+' 幅图的构图';
+    select.title=label;
+    picker(select,types,block.type,label,id=>{
       const next=structuredClone(turn.page);
-      next.blocks[index].type=select.value;
+      next.blocks[index].type=id;
+      board.removeAttribute('restored');
       turn.page=board.update(next,{final:true}).spec;
       store();
-    };
+    });
   }
-  button(bar,'retry','重新生成',()=>{
-    if(pending)return;
-    run(turn.q);
-  });
+  copyAction(bar,'复制回答',()=>board.shadowRoot.querySelector('.gb').innerText);
+  button(bar,'retry','重新生成',()=>run({...turn,page:undefined},{row,turn})).classList.add('last-only');
 }
+
 function openChat(chat) {
-  pending?.abort();pending=null;
+  dismissPicker();
+  pending?.abort();
+  pending=null;
+  editing=null;
   current=chat;
   messages.replaceChildren();
   app.classList.toggle('fresh',!current);
   if(small.matches)sidebar(false);
-  $('#jump').hidden=true;
+  if(search.hidden)searchMode(false);
   for(const turn of current?.turns??[]) {
-    const view=boardFor(turn.q);
-    try{view.board.update(turn.page,{final:true});controls(turn,view)}
-    catch{view.status.textContent='此版本无法恢复这条回答。'}
+    const view=boardFor(turn);
+    try{
+      view.board.setAttribute('restored','');
+      view.board.update(turn.page,{final:true});
+      controls(view);
+    }catch{view.status.textContent='此版本无法恢复这条回答。'}
   }
-  input.value='';
-  attachment=null;
-  choice.value='auto';
-  refresh();historyList();
+  setDraft();
+  historyList();
   latest();
   if(!small.matches)input.focus({preventScroll:true});
 }
 $('#new').onclick=$('#start').onclick=()=>openChat(null);
 
-// Smooth bursts of deltas while keeping rendering tied to the real response.
-function receive(board,status,abort) {
+// Pace bursts without delaying a slow stream or manufacturing placeholder text.
+function receive({board,status},abort) {
   const stream=board.begin({signal:abort.signal,maxChars:40000});
-  let buffer='',last=0,frame=0,finish;
-  const motion=!matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let buffer='',last=0,frame=0,finish,fail;
   function tick(time) {
     frame=0;
     if(stream.closed)return;
-    if(buffer && time-last>=26) {
-      last=time;
-      const size=motion?Math.max(5,Math.ceil(buffer.length/18)):buffer.length;
-      stream.write(buffer.slice(0,size));buffer=buffer.slice(size);
-      stream.flush();
+    try{
+      if(buffer&&(time-last>=24||document.hidden)) {
+        last=time;
+        const size=reduced.matches||document.hidden?buffer.length:Math.max(3,Math.ceil(buffer.length/22));
+        stream.write(buffer.slice(0,size));
+        buffer=buffer.slice(size);
+        if(reduced.matches||document.hidden)stream.flush();
+        else paintFrame(board,stream);
+        const block=board.shadowRoot.querySelector('.block[data-type]:not([data-type=""]):last-child');
+        const next=block&&block.dataset.type!=='text'?'正在绘制':'正在回答';
+        if(status.textContent!==next)status.textContent=next;
+      }
+      if(buffer)frame=requestAnimationFrame(tick);
+      else finish?.();
+    }catch(error){
+      stream.cancel();
+      fail?.(error);
     }
-    if(buffer)frame=requestAnimationFrame(tick);
-    else if(finish)finish();
   }
-  stream.signal.addEventListener('abort',()=>cancelAnimationFrame(frame),{once:true});
+  function drain() {
+    if(!document.hidden)return;
+    cancelAnimationFrame(frame);
+    tick(performance.now());
+  }
+  document.addEventListener('visibilitychange',drain);
+  stream.signal.addEventListener('abort',()=>{
+    cancelAnimationFrame(frame);
+    document.removeEventListener('visibilitychange',drain);
+  },{once:true});
   return {
     get closed(){return stream.closed},signal:stream.signal,
     write(text){
-      status.textContent='正在生成…';
       buffer+=text;
-      if(!frame)frame=requestAnimationFrame(tick);
+      if(document.hidden)drain();
+      else if(!frame)frame=requestAnimationFrame(tick);
     },
-    retry(){buffer='';stream.retry()},
+    retry(){buffer='';stream.retry();status.textContent='正在重试'},
     cancel(){stream.cancel()},
     finish(output){
       if(!buffer)return stream.finish(output);
       return new Promise((resolve,reject)=>{
         abort.signal.addEventListener('abort',()=>reject(abort.signal.reason),{once:true});
-        finish=()=>{try{resolve(stream.finish(output))}catch(e){reject(e)}};
+        fail=reject;
+        finish=()=>resolve(stream.finish(output));
       });
     }
   };
 }
 
-async function run(q) {
-  if(!q||pending)return;
-  if(!online){location.href='https://9963kk.github.io/sayfig/';return}
-  const controller=new AbortController();
-  pending=controller;
-  const chat=current??{title:q.slice(0,45),turns:[]};
-  current=chat;
-  app.classList.remove('fresh');
-  const view=boardFor(q);
-  const {board,el,status}=view;
-  const style=choice.value;
-  input.value='';attachment=null;
-  refresh();latest();
+function historyFor(turns) {
   const history=[];
-  for(const turn of chat.turns.slice(-6).reverse()) {
+  for(const turn of turns.slice(-6).reverse()) {
     const entry={q:turn.q.slice(0,1500),a:JSON.stringify(turn.page).slice(0,2200)};
     history.unshift(entry);
     if(JSON.stringify(history).length>7800){history.shift();break}
   }
+  return history;
+}
+function failure(error,signal) {
+  if(signal.reason?.message==='timeout')return '等待超时，请重试。';
+  if(signal.aborted)return '已停止生成';
+  if(error.message==='429')return '今天的对话额度已用完。每个 IP 每天 10 次，全站每天 100 次，按北京时间零点重置。';
+  if(error.message==='503')return '当前使用人数较多，请稍后再试。';
+  return '这次回答没有完整生成，请检查网络或重试。';
+}
+function showFailure(view,msg) {
+  view.row.classList.remove('busy');
+  view.status.textContent='';
+  view.board.remove();
+  add(view.el,'p',msg,msg==='已停止生成'?'stopped':'error');
+  const bar=add(view.el,'div',null,'message-actions last-only');
+  const again=add(bar,'button','重新生成','again');
+  again.insertAdjacentHTML('afterbegin',icon('retry'));
+  again.onclick=()=>run(view.turn,view);
+  const revise=add(bar,'button','编辑问题','again');
+  revise.onclick=()=>edit(view);
+}
+
+async function run(turn,previous) {
+  if(pending||!turn.q)return;
+  if(!online){location.href='https://9963kk.github.io/sayfig/';return}
+  dismissPicker();
+  const controller=new AbortController();
+  pending=controller;
+  const chat=current??{turns:[]};
+  const replacing=!!previous?.turn.page;
+  const history=historyFor(replacing?chat.turns.slice(0,-1):chat.turns);
+  const composer=$('#composer');
+  const from=current?null:composer.getBoundingClientRect();
+  current=chat;
+  app.classList.remove('fresh');
+  previous?.row.remove();
+  const view=boardFor(turn,true);
+  if(editing) {
+    const saved=editing.draft;
+    editing=null;
+    setDraft(saved);
+  }else if(!previous)setDraft({style:turn.style});
+  else refresh();
+  if(from&&!reduced.matches){
+    const dy=from.top-composer.getBoundingClientRect().top;
+    composer.animate([{transform:'translateY('+dy+'px)'},{transform:'none'}],
+      {duration:360,easing:'cubic-bezier(.2,.8,.24,1)'});
+  }
+  latest(!from);
+  if(!small.matches)input.focus({preventScroll:true});
   const timer=setTimeout(()=>controller.abort(new Error('timeout')),90000);
   try{
     const r=await fetch(api,{method:'POST',headers:{'Content-Type':'application/json'},
-      credentials:'omit',signal:controller.signal,body:JSON.stringify({question:q,style,history})});
+      credentials:'omit',signal:controller.signal,body:JSON.stringify({question:turn.q,style:turn.style??'auto',history})});
     if(!r.ok)throw Error(String(r.status));
-    const result=await consumeSSE(r,receive(board,status,controller));
+    const result=await consumeSSE(r,receive(view,controller));
     if(!result)throw Error('cancelled');
     if(pending!==controller)return;
-    const turn={q,page:result.spec};
+    turn.page=result.spec;
+    controls(view);
+    if(replacing)chat.turns.pop();
     chat.turns.push(turn);
+    if(chat.turns.length===1)chat.title=(unpack(turn).text||turn.fileName||turn.q).replace(/\s+/g,' ').slice(0,45);
     chats=[chat,...chats.filter(c=>c!==chat)].slice(0,25);
     store();historyList();
-    controls(turn,view);
-    if($('#jump').hidden)latest();
   }catch(error){
     if(pending!==controller)return;
-    board.reset();
-    status.textContent='';
-    const msg=error.message==='429'?'今天的对话额度已用完。每个 IP 每天 10 次，全站每天 100 次，按北京时间零点重置。':
-      error.message==='503'?'当前使用人数较多，请稍后再试。':
-      controller.signal.reason?.message==='timeout'?'等待超时，请重试。':
-      controller.signal.aborted?'已停止生成。':'这次回答没有完整生成，请检查网络或重试。';
-    add(el,'p',msg,'error');
-    const bar=add(el,'div',null,'message-actions');
-    const retry=add(bar,'button','重新编辑');
-    retry.onclick=()=>{input.value=q;input.maxLength=Math.max(3200,q.length);refresh();input.focus()};
-    latest();
+    const msg=failure(error,controller.signal);
+    if(replacing){
+      view.row.replaceWith(previous.row);
+      notify(msg+' · 已保留原回答');
+    }else showFailure(view,msg);
   }finally{
     clearTimeout(timer);
     if(pending===controller){pending=null;refresh()}
   }
 }
+
 input.oninput=refresh;
 input.onkeydown=e=>{
   if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing&&!small.matches) {
@@ -313,8 +510,14 @@ input.onkeydown=e=>{
 $('#composer').onsubmit=e=>{
   e.preventDefault();
   if(pending){pending.abort();return}
-  const q=input.value.trim()+(attachment?'\n\n附件 '+attachment.name+'\n'+attachment.text:'');
-  if(q.length>6000)return notify('问题和附件合计最多 6,000 个字符。');
-  run(q.trim());
+  const text=input.value.trim();
+  const turn={q:text,style:choice.value};
+  if(attachment) {
+    turn.fileName=attachment.name;
+    turn.promptLength=text.length;
+    turn.q+=(text?'\n\n':'')+'附件 '+attachment.name+'\n'+attachment.text.trimEnd();
+  }
+  if(turn.q.length>6000)return notify('问题和附件合计最多 6,000 个字符。');
+  run(turn,editing?.view);
 };
 openChat(null);

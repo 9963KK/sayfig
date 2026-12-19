@@ -51,10 +51,28 @@ for(const [type,paint] of Object.entries({flowers,mosaic})){
   });
 }
 
+// New values change every flower's position. Move the existing flowers
+// from their on-screen positions as the next one opens.
+export function paintFrame(board,stream) {
+  const flowers=()=>board.shadowRoot.querySelectorAll('.flower');
+  const positions=[...flowers()].map(node=>[node,node.getBoundingClientRect()]);
+  stream.flush();
+  if(!positions.length||flowers().length===positions.length)return;
+  for(const [node,previous] of positions){
+    if(!node.isConnected)continue;
+    node.getAnimations().find(a=>a.id==='arrange')?.cancel();
+    const current=node.getBoundingClientRect();
+    const dx=previous.left-current.left+(previous.width-current.width)/2,dy=previous.top-current.top;
+    if(Math.abs(dx)<1&&Math.abs(dy)<1)continue;
+    node.animate([{translate:dx+'px '+dy+'px'},{translate:'0 0'}],
+      {id:'arrange',duration:300,easing:'cubic-bezier(.2,.8,.24,1)'});
+  }
+}
+
 export function styleBoard(board) {
   const style=document.createElement('style');
   style.textContent=`
-    .print{margin:0;background:#f8f5ea;border-radius:16px;padding:22px;color:#191a1d;overflow:hidden}
+    .print{margin:0;background:#f8f6ec;border:1px solid #f1eee2;border-radius:19px;padding:22px;color:#191a1d;overflow:hidden}
     .print strong{display:block;margin-bottom:12px}
     .print svg{display:block;width:100%;height:auto}
     .print ul{margin:16px 0 0;display:flex;flex-wrap:wrap;gap:6px 20px;list-style:none;padding:0;font-size:14px}
@@ -64,12 +82,21 @@ export function styleBoard(board) {
     .flower{flex:1;text-align:center;min-width:0;max-width:125px;display:grid;grid-template-rows:auto auto minmax(1.6em,auto)}
     .flower b{border-top:1px solid #a6aa99;padding-top:10px;font-size:clamp(12px,2.4cqi,17px)}
     .flower span{font-size:clamp(11px,2cqi,14px);line-height:1.35}
-    .flower svg{transition:height .22s}
+    .flower svg{height:clamp(105px,24cqi,185px)}
     .gb p{line-height:1.85}
-    @container(width < 480px){.print{padding:15px 12px}.bouquet:has(.flower:nth-child(5)){display:grid;grid-template-columns:repeat(4,minmax(0,1fr));row-gap:12px}.print ul{font-size:13px}}
+    .text{font-size:1em}
+    .rt-caret:after{width:.42em;height:.42em;margin-left:.25em;vertical-align:.1em;background:#25262b;border-radius:50%}
+    .gb:has(.block:not([data-type="text"]):last-child) .rt-caret:after{display:none}
+    :host([restored]) *{animation:none!important}
+    @container(width < 480px){
+      .print{padding:15px 12px}
+      .bouquet:has(.flower:nth-child(5)){display:grid;grid-template-columns:repeat(4,minmax(0,1fr));row-gap:12px}
+      .print ul{font-size:13px}
+      .flower svg{height:clamp(108px,35cqi,142px)}
+    }
     @media(prefers-reduced-motion:no-preference){
-      .flower g g{animation:open-bloom .36s ease-out}
-      @keyframes open-bloom{from{opacity:0}to{opacity:1}}
+      .flower g g{transform-origin:center;transform-box:fill-box;animation:open-bloom .4s cubic-bezier(.2,.8,.3,1) both}
+      @keyframes open-bloom{from{opacity:0;scale:.64}}
       .print rect{transition:x .3s,y .3s,width .3s,height .3s}
     }
   `;
