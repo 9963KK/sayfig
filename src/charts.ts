@@ -56,9 +56,9 @@ export const CHARTS=`
 .radar .area{stroke:var(--gb-accent);stroke-width:2;fill:color-mix(in srgb,var(--gb-accent) 24%,transparent)}
 .radar circle{stroke:var(--gb-accent);fill:var(--gb-bg);stroke-width:2}
 .heat{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px}
-.tile{padding:8px 2px;display:grid;justify-items:center;border-radius:var(--soft-radius);background:color-mix(in srgb,var(--gb-accent) var(--amount),var(--gb-bg))}
-.tile small{font-size:.78rem;color:inherit;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.tile b{font-size:1.05rem}
+.tile{padding:8px 2px;display:grid;justify-items:center;align-content:space-between;border-radius:var(--soft-radius);background:color-mix(in srgb,var(--gb-accent) var(--amount),var(--gb-bg));overflow-wrap:anywhere;text-align:center}
+.tile small{font-size:.78rem;color:inherit;max-width:100%}
+.tile b{font-size:1.05rem;max-width:100%;font-variant-numeric:tabular-nums}
 .heat-scale{display:flex;align-items:center;justify-content:end;gap:9px}
 .heat-scale i{width:100px;height:8px;background:linear-gradient(90deg,var(--gb-tile),var(--gb-accent));border-radius:6px}
 .meters{display:grid;gap:20px}
@@ -82,7 +82,7 @@ export const CHARTS=`
   :host([theme]:not([theme=classic])) .stat{padding:12px}
   :host([theme]:not([theme=classic])) .cmp :is(td,th){padding:9px 8px;font-size:.8rem}
   .ring,.radar{grid-template-columns:1fr;gap:15px}.ring-wrap,.radar svg{max-width:178px}
-  .heat{gap:3px}.tile{padding:4px 0}.tile small{font-size:.68rem}.tile b{font-size:.83rem}
+  .heat{gap:3px}.heat.wide{gap:4px;grid-template-columns:repeat(auto-fit,minmax(min(62px,100%),1fr))}.tile{padding:5px 2px}.tile small{font-size:.72rem}.tile b{font-size:.83rem}
   .col-graph{min-width:calc(var(--n)*var(--pitch));height:145px}.col-cell{font-size:.7rem}
   .meter{gap:7px;font-size:.81rem}.meter b{min-width:38px}
 }

@@ -7,7 +7,7 @@ import { bindBlock, datasetErrors, validName } from './data.js';
 import { REGISTRY } from './components.js';
 import type { BlockSpec, BoardSpec } from './types.js';
 import { normalizeSpec } from './normalize.js';
-import { seriesProblem, seriesTypes } from './relations.js';
+import { measures, relations, seriesProblem, seriesTypes } from './relations.js';
 
 /** 可以修正纯数字字符串。不得在校验前删行、取数值前缀或缩短数据标签。 */
 function fit(schema: JSONSchema | undefined, v: unknown, preserve = false): unknown {
@@ -104,6 +104,10 @@ export function makeGenTool(opts: { name?: string; title?: string } = {}): ToolD
   for (const c of comps) for (const [k, v] of Object.entries(c.schema.properties ?? {})) {
     merged[k] = k in merged && JSON.stringify(merged[k]) !== JSON.stringify(v) ? {} : v;
   }
+  merged.measure ??= {type:'string',enum:[...measures],description:
+    'What the items already contain: original value, independent rate, delta, or percentage growthRate.'};
+  merged.relation ??= {type:'string',enum:[...relations],description:
+    'The relation between observations: ordered series, categories, parts of one whole, or independent metrics.'};
   return {
     name: opts.name ?? 'canvas_show',
     title: opts.title ?? '在画布上画出来',
@@ -112,6 +116,7 @@ export function makeGenTool(opts: { name?: string; title?: string } = {}): ToolD
       'Everything on the canvas must come from tool results you already have or from the supplied data. Avoid inventing details. Keep it to 3–6 blocks with short text. It replaces what the canvas showed before; afterwards say only one or two sentences in the chat.',
       'blocks must be a JSON array of objects (not a string); each block is {id, type, ...fields}. Give each block a unique stable string id for later edits. For architecture, systems and data flow prefer diagram (boxes and arrows, laid out automatically) or layers.',
       'Choose the relation the reader needs. Ordered change needs a sequence, ranking needs comparable observations, and shares need non-overlapping parts of one whole. Never normalize independent rates or temperatures into shares, mix totals with parts, fill gaps with zero, or invent missing targets. Respect text-only requests.',
+      'For numeric blocks, measure describes the supplied data, not the desired view. Preserve the raw series and its first period when the host computes changes. Mark supplied percentages explicitly as rate or growthRate.',
       'Blocks:',
       ...comps.map((c) => `- ${c.type} ${c.usage}`),
     ].join('\n'),

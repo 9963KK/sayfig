@@ -207,4 +207,4 @@ export function mountMessage(host:HTMLElement,options:MessageOptions={}):ChatMes
   };
 }
 export { understand, type Decision, type InformationInput } from './understand.js';
-export { calculateMetric, type Metric, type Measure, type Analysis, type MetricPoint, type MetricResult } from './metrics.js';
+export { calculateMetric, type Metric, type Interval, type Focus, type Measure, type Analysis, type MetricPoint, type MetricResult } from './metrics.js';

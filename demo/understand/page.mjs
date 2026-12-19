@@ -69,7 +69,7 @@ function show(){
   const table=$('#basis');
   table.replaceChildren();
   if(result.analysis && sequence(result.analysis.input).timed)
-    metricTable(table,result.analysis,result.focus==='lowest');
+    metricTable(table,result.analysis,result.focus);
   $('#calculation').hidden=!table.childElementCount;
   $('#output').textContent=JSON.stringify(result,null,2);
   [...$('#asks').children].forEach((b,i)=>b.setAttribute('aria-pressed',samples[selected][2][i][1]===question.value));

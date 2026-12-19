@@ -33,11 +33,15 @@ export function pageText(spec: BoardSpec, max = 7000) {
 function replacement(old: BlockSpec, next: BlockSpec): BlockSpec {
   const b = { ...next };
   if (b.id === undefined && old.id !== undefined) b.id = old.id;
-  const chart = (t?: string) => !!t && ['trend','chart','columns','donut','segments','radar','heatmap'].includes(t);
-  if (chart(old.type) && chart(next.type) && !('items' in next) && !('dataRef' in next)) {
+  const chart = (t?: string) => !!t && seriesTypes.has(t);
+  if (chart(old.type) && chart(next.type) && !('items' in next) &&
+      (!('dataRef' in next) || next.dataRef === old.dataRef)) {
     if (old.dataRef !== undefined) b.dataRef = old.dataRef;
     else b.items = old.items;
-    if (old.unit !== undefined && !('unit' in next)) b.unit = old.unit;
+    // A new geometry cannot redefine the observations it reuses.
+    for (const key of ['unit', 'measure', 'relation'] as const)
+      if (old[key] !== undefined) b[key] = old[key];
+    if (old.focus !== undefined && !('focus' in next)) b.focus = old.focus;
   }
   return b;
 }

@@ -36,6 +36,7 @@ export function presenterPrompt() {
     '- 竖向柱子 → columns，横向条形图 → chart，环形占比 → donut，紧凑占比 → segments，相同刻度的多维评分 → radar，连续多天的强度 → heatmap，实际值与目标值 → progress，横向里程碑 → roadmap。仅在有明确目标时使用 progress。占比数据必须为非负且总和大于零。',
     '- 资料来自网上（web_search / web_read / weather）时，最后用一个 cards 或一段 text 列出来源（标题 + 链接，最多 3 个）。站内的文章和项目用站内路径做 link，例如 /docs/。',
     '',
+    '- 可用 measure 标注数值块的原始口径。value 为原值，rate 为独立比率，delta 为已算增量，growthRate 为已算增长率。relation 可标注 ordered 顺序、categories 类别、parts 整体组成或 metrics 独立指标。只更换图型时沿用这些约定。',
     '【可以用的块】每块是 {"type": 类型, ...字段}：',
     ...comps.map((c) => `- ${c.type} ${c.usage}`),
     '',

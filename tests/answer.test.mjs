@@ -126,3 +126,15 @@ test('every JSON prefix draws only sealed pairs, without final conclusions or a 
   const text=previewPlanner({question:'只要文字，哪个月最多？'})(raw);
   assert.deepEqual(text.blocks,[explanation]);
 });
+
+test('ordinary legacy charts remain readable and long text-only replies preserve all numeric rows',()=>{
+  assert.equal(planAnswer(raw,{question:'请画趋势。'}).decision,undefined);
+  assert.equal(planAnswer(raw,{question,blockId:'absent'}).decision.action,'clarify');
+  const long={blocks:[{type:'heatmap',unit:'个',items:Array.from({length:84},(_,i)=>({label:'第'+(i+1)+'个门店的总销量',value:i+1}))}]};
+  const {spec}=planAnswer(long,{question:'请只用文字告诉我每家门店的数据。'});
+  assert.ok(spec.blocks.every(b=>b.type==='text'));
+  assert.equal(spec.blocks.flatMap(b=>b.text.split('\n')).length,84);
+  assert.deepEqual(validateSpec(spec,{strict:true}),[]);
+  const independent={blocks:[{type:'donut',measure:'value',unit:'%',items:[{label:'甲',value:40},{label:'乙',value:60}]}]};
+  assert.equal(planAnswer(independent,{question:'转化率占比'}).spec.blocks[0].type,'columns');
+});

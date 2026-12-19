@@ -405,7 +405,7 @@ function basis(view,container) {
       };
     }
   }
-  if(analysis)metricTable(details,analysis,decision.focus==='lowest');
+  if(analysis)metricTable(details,analysis,decision.focus);
 }
 
 function controls(view) {

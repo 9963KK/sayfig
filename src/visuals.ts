@@ -1,4 +1,5 @@
 import type { Ctx, GenComponent, Props } from './types.js';
+import { emphasis } from './metrics.js';
 import type { JSONSchema } from './schema.js';
 
 const str=(maxLength:number):JSONSchema=>({type:'string',maxLength});
@@ -22,7 +23,7 @@ function numeric(type:string,description:string,min:number,max:number,render:Gen
 function columns(p:Props,c:Ctx){
   const xs=points(p,c),lo=Math.min(0,...xs.map(x=>x.value)),hi=Math.max(0,...xs.map(x=>x.value));
   const span=hi-lo||1,base=scale(-100*lo/span);
-  const highlight=(p.focus==='lowest'?Math.min:Math.max)(...xs.map(x=>x.value));
+  const highlight=emphasis(xs.map(x=>x.value),p.focus);
   const measure=p.measure==='growthRate'?'rate':p.measure==='delta'?'delta':'value';
   const width=Math.max(35,...xs.map(x=>c.fmt(x.value).length*7+10));
   return `<div class="col-scroll" data-metric="${measure}"><div class="col-graph${lo===0?' positive':''}" style="--n:${xs.length};--zero:${base}%;--pitch:${width}px">`+
@@ -30,7 +31,7 @@ function columns(p:Props,c:Ctx){
       const size=scale(Math.abs(x.value)/span*100);
       const pos=x.value<0?base-size:base;
       const edge=x.value<0?'top:calc(100% - '+pos+'% + 5px)':'bottom:calc('+scale(pos+size)+'% + 5px)';
-      return `<div class="col-cell" title="${full(x,p,c)}"><i class="stick ${!c.live&&x.value===highlight?'max':''}" style="height:${size}%;bottom:${pos}%;--i:${i}"></i><b style="${edge}">${c.fmt(x.value)}</b><span>${c.esc(x.label)}</span></div>`;
+      return `<div class="col-cell" title="${full(x,p,c)}"><i class="stick ${!c.live&&highlight(x.value)?'max':''}" style="height:${size}%;bottom:${pos}%;--i:${i}"></i><b style="${edge}">${c.fmt(x.value)}</b><span>${c.esc(x.label)}</span></div>`;
     }).join('')+'</div></div>'+unit(p,c);
 }
 function unit(p:Props,c:Ctx){return p.unit?'<span class="vis-unit">单位　'+c.esc(p.unit)+'</span>':''}
@@ -72,7 +73,8 @@ function heatmap(p:Props,c:Ctx){
     const w=hi===lo ? 0.4 : (x.value-lo)/(hi-lo);
     return `<div class="tile" title="${full(x,p,c)}" style="--amount:${Math.round(w<.67?6+61*w:79+21*w)}%;color:var(--gb-${w>=.67?'contrast':'fg'})"><small>${c.esc(x.label)}</small><b>${c.fmt(x.value)}</b></div>`;
   }).join('');
-  return `<div class="heat">${cells}</div><div class="heat-scale"><small>${c.fmt(lo)}</small><i></i><small>${c.fmt(hi)} ${c.esc(p.unit)}</small></div>`;
+  const wide=xs.some(x=>String(x.label).length>3 || c.fmt(x.value).length>4);
+  return `<div class="heat${wide?' wide':''}">${cells}</div><div class="heat-scale"><small>${c.fmt(lo)}</small><i></i><small>${c.fmt(hi)} ${c.esc(p.unit)}</small></div>`;
 }
 function progress(p:Props,c:Ctx){
   return '<div class="meters">'+points(p,c).map((x,i)=>{

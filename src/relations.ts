@@ -6,6 +6,8 @@ export const isTotal = (label:string) => /^(?:合计|总计|小计|总数|总额
 export const isRate = (text:string) => /转化率|增长率|增长幅度|留存率|点击率|完成率|成功率|支持率|收益率|同比|环比|降[水雨]概率|湿度|评分|平均值|均价|(?:conversion|growth|retention|click.through|success) rates?/i.test(text);
 export const seriesTypes = new Set(['columns','chart','trend','heatmap','stats','radar','donut','segments','flowers','mosaic']);
 export const partTypes = new Set(['donut','segments','mosaic']);
+export const measures = ['value','rate','delta','growthRate'] as const;
+export const relations = ['ordered','categories','parts','metrics'] as const;
 
 /** An explicit time axis must be continuous. Never sort or interpolate the input. */
 export function sequence(items:Pick<Observation,'label'>[]) {
@@ -27,9 +29,11 @@ export function sequence(items:Pick<Observation,'label'>[]) {
 /** Quantities with different denominators must not be normalized into one pie. */
 export function shareProblem(items:Observation[],unit?:string,context='') {
   if (items.some(x=>!Number.isFinite(x?.value))) return '记录尚不完整。';
-  if (isTemperature(unit)) return '温度不能相加算占比，比较高低更合适。';
+  if (isTemperature(unit) || /气温|温度|temperature/i.test([context,...items.map(x=>x.label)].join(' ')))
+    return '温度不能相加算占比，比较高低更合适。';
   if (items.some(x=>x.value<0)) return '数据含负数，无法用面积表示各部分占比。';
   if (items.some(x=>isTotal(x.label))) return '请单列合计，避免把它和明细重复相加。';
+  if (new Set(items.map(x=>x.label.trim())).size!==items.length) return '各部分名称有重复，请先确认整体的组成。';
   const sum = items.reduce((n,x)=>n+x.value,0);
   if (!Number.isFinite(sum) || sum<=0) return '要算占比，各项合计需要大于零且在数值范围内。';
   if (isRate([context,...items.map(x=>x.label)].join(' ')) || /百分点/.test(unit??''))
@@ -41,6 +45,8 @@ export function shareProblem(items:Observation[],unit?:string,context='') {
 /** Shared by strict checks, page commits, chart choices and artistic projections. */
 export function seriesProblem(b:BlockSpec):string | undefined {
   if (!seriesTypes.has(b.type??'') || !Array.isArray(b.items)) return;
+  if (b.measure!==undefined && !measures.includes(b.measure)) return '请确认原值、独立比率、增量或增长率的标记。';
+  if (b.relation!==undefined && !relations.includes(b.relation)) return '请确认数据是顺序、类别、整体组成还是独立指标。';
   const items:Observation[] = b.items;
   if (items.some(x=>typeof x?.label!=='string'||!x.label.trim()||!Number.isFinite(x.value)))
     return '请提供每一项的名称和有效数值。';

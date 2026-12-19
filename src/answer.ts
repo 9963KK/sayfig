@@ -1,6 +1,6 @@
 import { materializePage } from './data.js';
 import { period, readFacts, type Facts } from './facts.js';
-import { calculateMetric, requestedMetric, type Metric } from './metrics.js';
+import { calculateMetric, requestedMetric, intervalOf, type Metric, type Interval } from './metrics.js';
 import { isRate, partTypes, seriesProblem, seriesTypes, sequence } from './relations.js';
 import { prefersText, understand, type Decision } from './understand.js';
 import type { BoardSpec, BlockSpec } from './types.js';
@@ -8,6 +8,7 @@ import type { BoardSpec, BlockSpec } from './types.js';
 export type AnswerContext = {
   question:string;
   metric?:Metric;
+  interval?:Interval;
   /** Stable id, required to project one of several candidate series. */
   blockId?:string;
 };
@@ -44,7 +45,15 @@ function asText(spec:BoardSpec,blocks:BlockSpec[]):BoardSpec {
   // When a provider ignored a text-only request, keep its numeric facts readable.
   const text=blocks.flatMap(b=>seriesTypes.has(b.type!) ?
     b.items.map((x:Record<string,unknown>)=>x.label+' '+x.value+(x.unit??b.unit??'')) : []);
-  return text.length && text.join('\n').length<=800 ? {blocks:[{type:'text',text:text.join('\n')}]} : spec;
+  if (!text.length) return spec;
+  const paragraphs:BlockSpec[]=[];
+  for (const line of text) {
+    const last=paragraphs.at(-1);
+    if (line.length>800) return spec;
+    if (!last || last.text.length+line.length+1>800) paragraphs.push({type:'text',text:line});
+    else last.text+='\n'+line;
+  }
+  return paragraphs.length<=10?{blocks:paragraphs}:spec;
 }
 
 /** Interpret one *completed, validated* reply. No requests, no edits to model data.
@@ -55,13 +64,14 @@ export function planAnswer(spec:BoardSpec, context:AnswerContext, revised=false)
   if (!blocks.length) return {spec};
   if (prefersText(question)) return {spec:asText(spec,blocks),decision:understand({question})};
   if (blocks.every(b=>b.type==='text')) {
-    const decision=understand({question,metric,answer:blocks.map(b=>b.text).join('\n')});
+    const decision=understand({...context,answer:blocks.map(b=>b.text).join('\n')});
     if (decision.action!=='render') return {spec,decision};
     if (blocks.length>=10) return clarification(spec,'画布已满，请先拆分回答。');
     return {spec:{...spec,blocks:[...blocks,decision.block]},decision,index:blocks.length};
   }
   const candidates=blocks.flatMap((b,i)=>seriesTypes.has(b.type!) && (!blockId || b.id===blockId) ? [i] : []);
   const wanted=metric??requestedMetric(question);
+  if (blockId && !candidates.length) return clarification(spec,'找不到指定的数值区块，请确认区块 ID。');
   if (candidates.length!==1) return wanted && candidates.length>1 ?
     clarification(spec,'有多组数值，请先指定要比较的那一组。') : {spec};
   const index=candidates[0], b=blocks[index];
@@ -69,7 +79,7 @@ export function planAnswer(spec:BoardSpec, context:AnswerContext, revised=false)
 
   // The prompt can reveal an independent rate even if the model omitted its name.
   const rate=isRate([question,b.title].join(' ')) && /[%％]/.test(b.unit??b.items[0]?.unit??'');
-  if (rate && (!wanted || partTypes.has(b.type!)) && !b.measure) {
+  if (rate && (!wanted || partTypes.has(b.type!)) && (!b.measure || b.measure==='value')) {
     const tagged={...b,measure:'rate'};
     if (partTypes.has(b.type!) && seriesProblem(tagged)) tagged.type='columns';
     blocks[index]=tagged;
@@ -84,17 +94,18 @@ export function planAnswer(spec:BoardSpec, context:AnswerContext, revised=false)
   if (source && differs) {
     // The model may already have sent the requested series. Never difference it again.
     const kind=requestedMetric(question);
-    const check=kind && kind!=='ambiguous' && calculateMetric(source,kind);
+    const check=kind && kind!=='ambiguous' && calculateMetric(source,kind,context.interval??intervalOf(question));
     if (!check || !check.ok || !check.analysis.computed ||
         !same({items:check.analysis.points,unit:check.analysis.unit},data,kind==='growthRate'))
       return clarification(spec,'提问和图中记录不一致，已保留原图，请核对数值和单位。');
     data=source;
   }
   if (source?.measure && !data.measure) data.measure=source.measure;
-  if (!source && !revised && !data.measure && wanted!=='value' && wanted!=='ambiguous' && !metric) {
+  if (!wanted && !source && !data.measure) return {spec};
+  if (wanted && !source && !revised && !data.measure && wanted!=='value' && wanted!=='ambiguous' && !metric) {
     return clarification(spec,'无法确认图中是原始值还是已计算的变化，已保留原图。');
   }
-  const decision=understand({question,metric,data});
+  const decision=understand({...context,data});
   if (decision.action!=='render') return {spec,decision,index};
   if (differs || decision.displayedMetric && decision.displayedMetric!=='value') {
     blocks[index]={...decision.block,...(b.id?{id:b.id}:{})};
@@ -126,7 +137,7 @@ export function previewPlanner(context?:AnswerContext):(spec:BoardSpec)=>BoardSp
     const data={...observations(b),items};
     const known = source ? same({...source,items:source.items.slice(0,items.length)},data) :
       source!==null && (b.measure==='value' || b.measure==='rate' || b.measure===wanted || !!metric);
-    const plan=known && items.length>=2 && understand({question,metric,data});
+    const plan=known && items.length>=2 && understand({...context,data});
     if (plan && plan.action==='render' && plan.analysis) {
       const {note:_,...chart}=plan.block;
       blocks[i]={...chart,id:b.id};

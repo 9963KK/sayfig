@@ -100,3 +100,34 @@ test('a streaming number is pending through its last digit, and only sealed at a
     assert.equal(parsePartialJson(start+number+'}').blocks[0].items[1].value,Number(number));
   }
 });
+
+test('quoted numbers only become numbers once the final payload is complete',()=>{
+  const input='{"blocks":[{"type":"columns","items":[{"label":"A","value":"';
+  for(const prefix of ['1','12','126','126元']){
+    const preview=resolvePage(parsePartialJson(input+prefix),null,true);
+    assert.equal(typeof preview.spec.blocks[0].items[0].value,'string');
+  }
+  assert.equal(resolvePage(JSON.parse(input+'126"}]}]}')).spec.blocks[0].items[0].value,126);
+  assert.throws(()=>resolvePage(JSON.parse(input+'126元"}]}]}')));
+});
+
+test('agent tools expose semantics and changing geometry preserves them even when rates sum to 100',()=>{
+  const props=makeGenTool().inputSchema.properties.blocks.items.properties;
+  assert.deepEqual(props.measure.enum,['value','rate','delta','growthRate']);
+  assert.deepEqual(props.relation.enum,['ordered','categories','parts','metrics']);
+  const block={type:'columns',id:'c',unit:'%',measure:'rate',relation:'categories',
+    items:[{label:'自然',value:40},{label:'推荐',value:60}]};
+  assert.ok(strict({...block,measure:'unknown'}).length);
+  assert.ok(strict({...block,relation:'unknown'}).length);
+  for(const input of [page(block),named(block)]){
+    const old=resolvePage(input).spec;
+    const next=resolvePage({mode:'update',blocks:[{replace:0,type:'chart'}]},old);
+    assert.deepEqual(structuredClone(materializePage(next.spec).blocks[0]),{...block,type:'chart'});
+    for(const change of [{type:'donut'},{type:'trend'},{type:'donut',measure:'value',relation:'parts'},
+      ...(input.datasets?[{type:'donut',dataRef:'source'}]:[])]){
+      const result=resolvePage({mode:'update',blocks:[{replace:0,...change}]},next.spec);
+      assert.deepEqual(result.spec.blocks,next.spec.blocks);
+      assert.match(result.warnings[0],/kept previous/);
+    }
+  }
+});

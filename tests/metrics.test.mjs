@@ -130,3 +130,43 @@ test('fixed language matrix and near-neighbour controls',async()=>{
   assert.equal(ask('只需要文字说明哪月最高。').action,'text');
   assert.equal(ok(ask('哪月总销量最低？')).focus,'lowest');
 });
+
+test('explicit endpoints keep their direction and origin, separate from ordinary adjacent changes',()=>{
+  for(const q of ['从三月到六月增长多少？','6月比3月多卖了多少？','3月和6月的销量差额']){
+    const result=ok(ask(q));
+    assert.deepEqual(result.analysis.points,[{label:'3月 → 6月',value:88,rows:[2,5]}]);
+    assert.equal(result.block.type,'stats');
+  }
+  assert.equal(round(ok(ask('六月比三月增长了百分之几？')).analysis.points[0].value),59.46);
+  assert.equal(round(ok(ask('三月比六月的变化率')).analysis.points[0].value),-37.29);
+  assert.equal(ask('从三月到七月增长了多少？').action,'clarify');
+  assert.equal(ask('年增长率最高的月份').action,'clarify');
+  assert.equal(ok(ask('一月到六月分别卖出126、165、148、192、205、236个。增量最大的是哪月？')).analysis.points.length,5);
+  assert.equal(ok(ask('一月到六月逐月增长率最高的是哪月？')).analysis.points.length,5);
+  const typed=calculateMetric(sales,'delta',{from:'1月',to:'5月'});
+  assert.ok(typed.ok);
+  assert.deepEqual(typed.analysis.points[0],{label:'1月 → 5月',value:79,rows:[0,4]});
+  assert.ok(!calculateMetric(sales,'delta',{from:'1月',to:'一月'}).ok);
+  const custom={...facts([12,13,20],'页',['开学','期中','期末']),relation:'ordered'};
+  const result=ok(understand({question:'读书进展',metric:'delta',interval:{from:'开学',to:'期末'},data:custom}));
+  assert.equal(result.analysis.points[0].value,8);
+});
+
+test('negative changes, no declines and zero do not highlight a positive maximum as a drop',()=>{
+  const low=ok(ask('跌幅最大的是哪月？'));
+  assert.equal(low.focus,'lowest');
+  assert.match(low.reason,/3月/);
+  const down=ok(ask('哪些月的增量为负？',facts([100,80,95,70,70])));
+  assert.equal(down.focus,'negative');
+  assert.match(down.reason,/2月、4月/);
+  const none=ok(ask('哪月跌幅最大？',facts([6,7,8])));
+  assert.equal(none.focus,'none');
+  assert.match(none.reason,/没有出现下降/);
+});
+
+test('untagged percentages with no clear baseline are not silently transformed twice',()=>{
+  const percent=facts([12,16,22],'%');
+  assert.equal(ask('哪个月增长率最高？',percent).action,'clarify');
+  assert.equal(ok(ask('哪个月增长率最高？',{...percent,measure:'growthRate'})).analysis.computed,false);
+  assert.equal(ok(ask('哪个月增长率最高？',{...percent,measure:'rate'})).analysis.computed,true);
+});

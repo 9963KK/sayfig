@@ -1,9 +1,15 @@
-import type { Facts, Observation } from './facts.js';
+import { period, type Facts, type Observation } from './facts.js';
 import { isTemperature, isTotal, sequence } from './relations.js';
 
 /** Which quantity the reader wants to compare. */
 export type Metric = 'value' | 'delta' | 'growthRate';
+export type Focus = 'highest'|'lowest'|'negative'|'positive'|'none';
+export function emphasis(values:number[],focus?:Focus) {
+  const limit=(focus==='lowest'?Math.min:Math.max)(...values);
+  return (value:number)=>focus==='none'?false:focus==='negative'?value<0:focus==='positive'?value>0:value===limit;
+}
 export type Measure = Metric | 'rate';
+export type Interval = {from:string; to:string};
 export type MetricPoint = { label:string; value:number; /** Zero-based indices into input. */ rows:number[] };
 export type Analysis = {
   metric: Metric;
@@ -12,6 +18,7 @@ export type Analysis = {
   inputUnit: string;
   unit: string;
   computed: boolean;
+  interval?: Interval;
   formula: string;
   points: MetricPoint[];
   /** Indices into points, including ties. */
@@ -39,7 +46,28 @@ export function wantsRawTrend(q:string) {
   return rawTrend.test(q) && !/(?:增量|变化量|率|增速|增幅)(?:的)?(?:变化)?(?:趋势|走势|折线)/.test(q);
 }
 export function wantsMinimum(q:string) {
-  return /最[低小]|少卖.{0,8}最多|(?:下降|减少|下滑|下跌).{0,8}最多|\b(?:lowest|smallest|minimum)\b/i.test(q);
+  return /最[低小]|少卖.{0,8}最多|(?:下降|减少|下滑|下跌|降幅|跌幅|下降率).{0,8}最[多大高]|\b(?:lowest|smallest|minimum|largest drop)\b/i.test(q);
+}
+
+/** Only unambiguous endpoints, never a range introducing a series of observations. */
+export function intervalOf(q:string):Interval|undefined {
+  const pair=/(?:从\s*)?((?:\d{4}年)?(?:\d{1,2}|[一二三四五六七八九十]{1,2})\s*月|\d{4}年)\s*(到|至|比|相较于|与|和|较)\s*((?:\d{4}年)?(?:\d{1,2}|[一二三四五六七八九十]{1,2})\s*月|\d{4}年)([^。！？?;\n]{0,36})/g;
+  for (const match of q.matchAll(pair)) {
+    const [,a,word,b,tail]=match;
+    if (/分别|各月|每月|依次|逐月|环比|同期/.test(tail) ||
+        !/增|幅|变化|减少|多卖|少卖|差额|相差|比率|涨|跌|下降/.test(tail)) continue;
+    const from=a.replace(/\s/g,''),to=b.replace(/\s/g,'');
+    return /比|相较于|较/.test(word) || /相比/.test(tail) ? {from:to,to:from} : {from,to};
+  }
+}
+function locate(input:Observation[],label:string) {
+  if(typeof label!=='string')return -1;
+  const p=period(label.trim());
+  const found=input.flatMap((x,i)=>{
+    const at=period(x.label.trim());
+    return x.label.trim()===label.trim() || (p && at && p[0]===at[0] && p[1]===at[1]) ? [i] : [];
+  });
+  return found.length===1?found[0]:-1;
 }
 
 /** Align shortest decimal representations so 0.3 − 0.2 and 0.2 − 0.1 tie.
@@ -57,7 +85,7 @@ function decimals(items:Observation[]) {
 function fail(reason:string):MetricResult { return {ok:false,reason}; }
 
 /** Calculate on a complete, single series. No sorting, interpolation or implicit zero. */
-export function calculateMetric(data:Facts, metric:Metric):MetricResult {
+export function calculateMetric(data:Facts, metric:Metric, interval?:Interval):MetricResult {
   const items = data?.items;
   if (!['value','delta','growthRate'].includes(metric) ||
       (data?.measure!==undefined && !['value','rate','delta','growthRate'].includes(data.measure)))
@@ -77,6 +105,7 @@ export function calculateMetric(data:Facts, metric:Metric):MetricResult {
   let unit = inputUnit;
   let formula = metric==='value' ? '原始数值' : '使用已提供的'+(metric==='delta'?'增量':'增长率');
   let points:MetricPoint[];
+  if (interval && !computed) return fail('指定起止时期时，请提供两期原值和要计算的变化。');
   if (!computed) {
     if ((metric==='growthRate'||data.measure==='growthRate') && !/^[%％]$/.test(unit))
       return fail('已有增长率需要明确以百分数表示。');
@@ -86,25 +115,32 @@ export function calculateMetric(data:Facts, metric:Metric):MetricResult {
     const {timed,problem} = sequence(input);
     if (items.length<2 || data.relation==='categories' || data.relation==='parts' || (!timed && data.relation!=='ordered'))
       return fail('要计算相邻变化，请提供同一指标至少两个连续时期的原值。');
-    if (problem) return fail(problem);
+    if (problem && !interval) return fail(problem);
+    const pairs = interval ? [[locate(input,interval.from),locate(input,interval.to)]] :
+      input.slice(1).map((_,i)=>[i,i+1]);
+    if (pairs.some(([from,to])=>from<0 || to<0 || from===to)) return fail('请确认起止时期各有唯一的一条记录。');
     const rate = metric==='growthRate';
     if (rate && isTemperature(inputUnit)) return fail('摄氏或华氏气温适合比较温差，不能直接用读数计算增长率。');
-    if (rate && input.slice(0,-1).some(x=>x.value<=0))
+    if (rate && pairs.some(([i])=>input[i].value<=0))
       return fail('存在为零或负数的基期，不能统一比较增长率。可以改看增量。');
     if (!rate && /[%％]/.test(inputUnit)) unit='个百分点';
     if (rate) unit='%';
     formula = rate ? '（本期 − 上期）÷ 上期 × 100%' : '本期 − 上期';
+    if (interval) formula = rate ? '（终值 − 初值）÷ 初值 × 100%' : '终值 − 初值';
     const {values,scale}=decimals(input);
-    points=input.slice(1).map(({label},i)=>{
-      const diff=values[i+1]-values[i];
+    points=pairs.map(([i,j])=>{
+      const label=interval ? input[i].label+' → '+input[j].label : input[j].label;
+      const diff=values[j]-values[i];
       const change=Number(diff+'e'+scale);
-      const value = rate ? (Number(diff)/Number(values[i]))*100 : change;
-      return {label,value,rows:[i,i+1]};
+      const divisor=Number(values[i]);
+      const value = rate ? (Number.isFinite(divisor) ? Number(diff)/divisor*100 : NaN) : change;
+      return {label,value,rows:[i,j]};
     });
     if (points.some(x=>!Number.isFinite(x.value))) return fail('计算结果超出了数值范围，请调整单位。');
   }
   const all=points.map(x=>x.value);
   const indices=(v:number)=>all.flatMap((x,i)=>x===v?[i]:[]);
   return {ok:true,analysis:{metric,input,inputUnit,unit,computed,formula,points,
+    ...(interval?{interval:{...interval}}:{}),
     highest:indices(Math.max(...all)),lowest:indices(Math.min(...all))}};
 }

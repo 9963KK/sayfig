@@ -1,7 +1,7 @@
 import { period, readFacts, type Facts } from './facts.js';
 import { isTotal, isRate, sequence, shareProblem } from './relations.js';
 import { validateSpec } from './tool.js';
-import { calculateMetric, requestedMetric, wantsRawTrend, wantsMinimum, type Analysis, type Metric } from './metrics.js';
+import { calculateMetric, requestedMetric, wantsRawTrend, wantsMinimum, intervalOf, type Analysis, type Metric, type Interval, type Focus } from './metrics.js';
 import { rateFormatter } from './text.js';
 import type { BlockSpec } from './types.js';
 
@@ -15,11 +15,13 @@ export type InformationInput = {
   data?: Facts;
   /** Explicit host selection, useful for disambiguation and non-Chinese questions. */
   metric?: Metric;
+  /** Optional endpoints when the question compares two specific periods. */
+  interval?: Interval;
 };
 type Source = 'data' | 'question' | 'answer' | 'none';
 export type Decision = { intent: Intent; source: Source; reason: string;
   analysis?: Analysis; /** May differ from analysis.metric for a combined question. */
-  displayedMetric?: Metric; choices?: Metric[]; focus?: 'highest'|'lowest';
+  displayedMetric?: Metric; choices?: Metric[]; focus?: Focus;
 } & (
   { action: 'render'; block: BlockSpec } | { action: 'text' | 'clarify'; block?: never }
 );
@@ -74,7 +76,7 @@ function structure(intent:'flow'|'steps'|'timeline', source:Source, text:string)
   return draw(intent,source,intent==='steps'?'编号连续，按原顺序呈现每个动作。':'每个日期都对应一件事，保留原文的事件顺序。',{type:intent,items});
 }
 
-function numeric(data:Facts, source:Source, requested:Intent|undefined, question:string, answer='', explicit?:Metric):Decision {
+function numeric(data:Facts, source:Source, requested:Intent|undefined, question:string, answer='', explicit?:Metric, range?:Interval):Decision {
   const {items,relation} = data;
   const intent = requested ?? 'compare';
   if (!Array.isArray(items) || !items.length || items.length>84 || (data.unit!==undefined && typeof data.unit!=='string') || items.some(x=>
@@ -96,15 +98,29 @@ function numeric(data:Facts, source:Source, requested:Intent|undefined, question
     choices:['delta','growthRate']};
   if (metric && metric!=='value') {
     if (requested==='share') return clarify('share',source,'请分别指定要比较的变化和要计算份额的整体。');
+    if (metric==='growthRate' && /[%％]/.test(unit) && !data.measure && !explicit &&
+        !/相对|转化率|留存率|点击率|完成率|成功率|支持率|relative|conversion rate/i.test(question))
+      return clarify('compare',source,'这组百分数已经是增长率，还是需要根据各期比率再计算相对变化？');
     const {grain} = sequence(items);
-    if (data.measure!==metric && ((/同比/.test(question) && grain!=='year') ||
+    const interval=range??intervalOf(question);
+    if (data.measure!==metric && ((/同比|去年同期|上年同期|年增长率|年化/.test(question) && grain!=='year' && !interval) ||
         (/比上(?:个|一)?月|月环比/.test(question) && !['month','year-month'].includes(grain??''))))
       return clarify('compare',source,'记录的日期和所问基期不匹配，请提供对应的上月或上年同期数据。');
     if (/百分点/.test(question) && !/[%％]/.test(unit) && data.measure!=='delta')
       return clarify('compare',source,'要比较相差几个百分点，请提供同一指标的百分数。');
-    const result=calculateMetric(data,metric);
+    const result=calculateMetric(data,metric,interval);
     if (!result.ok) return clarify('compare',source,result.reason);
     const {analysis}=result;
+    if (interval) {
+      const point=analysis.points[0], [i,j]=point.rows;
+      const amount=metric==='growthRate'?rateFormatter([point.value])(point.value):String(point.value);
+      const title=metric==='growthRate'?'区间增长率':'区间变化';
+      const label=point.label+' · '+title;
+      const note=items[i].value+unit+' → '+items[j].value+unit;
+      const reason=point.label+'，'+note+'，'+title+(Number(amount)!==point.value?'约':'为')+amount+analysis.unit+'。';
+      return {...draw('compare',source,reason,{type:'stats',measure:metric,unit:analysis.unit,
+        items:[{label,note,value:point.value}]}),analysis,displayedMetric:metric};
+    }
     const rawTrend = !explicit && analysis.computed && wantsRawTrend(question);
     const showLine = /趋势|走势|折线|trend/i.test(question);
     const points = rawTrend ? series : analysis.points.map(({label,value})=>({label,value}));
@@ -123,14 +139,27 @@ function numeric(data:Facts, source:Source, requested:Intent|undefined, question
     const before=items[i].value;
     const example=analysis.computed ? (metric==='growthRate'?
       '（'+items[j].value+' − '+before+'）÷ '+before+' × 100%' : items[j].value+' − '+before) : '';
-    const reason = (rawTrend?'图中保留原始走势。':'')+names+'的'+title+(extreme.length>1?'并列':'')+end+'。'+(extreme.length>1?'以'+extreme[0].label+'为例，':'')+
+    let reason = (rawTrend?'图中保留原始走势。':'')+names+'的'+title+(extreme.length>1?'并列':'')+end+'。'+(extreme.length>1?'以'+extreme[0].label+'为例，':'')+
       (example ? example+(formatted!==value?' ≈ ':' = ') : '原记录为 ')+formatted+analysis.unit+'。';
-    const note = analysis.formula+' · '+highlight;
+    let note = analysis.formula+' · '+highlight;
+    let focus:Focus=minimum?'lowest':'highest';
+    if (/为负|哪些.*(?:下跌|下降|少卖)|负增长/.test(question) || /为正|正增长/.test(question)) {
+      const negative=/为负|下跌|下降|少卖|负增长/.test(question);
+      focus=negative?'negative':'positive';
+      const selected=analysis.points.filter(x=>negative?x.value<0:x.value>0);
+      const direction=negative?'下降':'增长';
+      reason=selected.length?selected.map(x=>x.label).join('、')+'出现'+direction+'。':'这组数据没有出现'+direction+'。';
+      note=analysis.formula+' · '+reason;
+    } else if (minimum && value>=0 && /跌幅|降幅|下降|减少|少卖|下滑|下跌/.test(question)) {
+      focus='none';
+      reason='这组数据没有出现下降。';
+      note=analysis.formula+' · '+reason;
+    }
     const block = rawTrend ? {...values,type} : {type,items:points,unit:analysis.unit,measure:metric,
-      ...(minimum?{focus:'lowest'}:{}),
+      focus,
       title,note:note.length<=80 ? note : analysis.formula};
     return {...draw(showLine?'trend':'compare',source,reason,block),analysis,displayedMetric:rawTrend?'value':metric,
-      focus:minimum?'lowest':'highest'};
+      focus};
   }
   if (items.some(x=>x.target!==undefined) || intent==='progress') {
     if (units.size>1 || items.some(x=>x.target===undefined || x.target<=0 || x.value<0))
@@ -177,13 +206,13 @@ function numeric(data:Facts, source:Source, requested:Intent|undefined, question
 }
 
 /** Local, deterministic decision for one completed set of facts. No DOM or model call. */
-export function understand({question,answer='',data,metric}:InformationInput):Decision {
+export function understand({question,answer='',data,metric,interval}:InformationInput):Decision {
   const requested = intentOf(question) ?? (metric || requestedMetric(question)?'compare':undefined);
   const text = (reason:string):Decision=>({action:'text',intent:'text',source:'none',reason});
   if (requested==='text') return text('这次需要直接给出文字或一个结果，保留原回答。');
   if (!data && /无法(?:核实|确认|确定|获取)|数据不(?:足|完整)|(?:仅为|以下为|假设|虚构)(?:示例|模拟|数据)|请(?:先)?(?:补充|提供)/.test(answer))
     return clarify(requested??'compare','none','回答提示信息尚未确认，请补充或核对数据。');
-  if (data) return numeric(data,'data',requested,question,'',metric);
+  if (data) return numeric(data,'data',requested,question,'',metric,interval);
   if (question.length>12000 || answer.length>12000 || /~~~|\x60\x60\x60/.test(question+answer))
     return text('内容过长或包含代码块，保留原文以免误读。');
   if (requested==='flow' || requested==='steps' || requested==='timeline') {
@@ -205,7 +234,7 @@ export function understand({question,answer='',data,metric}:InformationInput):De
   if (facts) {
     if (!requested && !visual.test(question) && !facts.items.every(i=>i.unit || period(i.label)))
       return text('这些数值的用途不明确，保留原文。');
-    return numeric(facts,q?'question':'answer',requested,question,answer,metric);
+    return numeric(facts,q?'question':'answer',requested,question,answer,metric,interval);
   }
   if (requested || visual.test(question))
     return clarify(requested??'compare','none','还缺少能直接绘制的记录，请提供名称、数值和单位。');

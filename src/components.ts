@@ -1,3 +1,4 @@
+import { emphasis } from './metrics.js';
 import { VISUALS } from './visuals.js';
 // 画布能用的组件。每个组件自己说清楚三件事：给模型的用法（usage）、最终参数的字段规则（schema）、怎么画（render）。
 // 加一个组件只需要在这里加一项：工具说明、校验、渲染都会自动跟上（样式在 styles.ts）。
@@ -95,9 +96,10 @@ export const COMPONENTS: GenComponent[] = [
     render: (p, c) => {
       const xs = c.list(p).filter((x) => c.num(x.value) !== null);
       if (xs.length < 2) return '';
+      const highlight=emphasis(xs.map(x=>x.value),p.focus);
       const { pts, line, area } = trendPaths(xs.map((x) => c.num(x.value)!));
       const u = typeof p.unit === 'string' && p.unit.length <= 2 ? c.esc(p.unit) : '';
-      return `<figure class="trend" style="--n:${xs.length};--pitch:${Math.max(32,...xs.map(x=>(c.fmt(c.num(x.value)!).length+u.length)*7+8))}px"><div class="tr-plot"><svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path class="tr-area" d="${area}"/><path class="tr-line" d="${line}" vector-effect="non-scaling-stroke"/></svg>${xs.map((x, i) => `<span class="tr-pt${!c.live&&x.value===(p.focus==='lowest'?Math.min:Math.max)(...xs.map(t=>c.num(t.value)!))?' peak':''}" style="left:${pts[i][0].toFixed(2)}%;top:${pts[i][1].toFixed(2)}%;--i:${i}"><b>${c.fmt(c.num(x.value)!)}${u}</b></span>`).join('')}</div><div class="tr-x">${xs.map((x) => `<span>${c.esc(x.label)}</span>`).join('')}</div><figcaption>${c.esc([p.note, u ? '' : p.unit].filter(Boolean).join(' · '))}</figcaption></figure>`;
+      return `<figure class="trend" style="--n:${xs.length};--pitch:${Math.max(32,...xs.map(x=>(c.fmt(c.num(x.value)!).length+u.length)*7+8))}px"><div class="tr-plot"><svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path class="tr-area" d="${area}"/><path class="tr-line" d="${line}" vector-effect="non-scaling-stroke"/></svg>${xs.map((x, i) => `<span class="tr-pt${!c.live&&highlight(x.value)?' peak':''}" style="left:${pts[i][0].toFixed(2)}%;top:${pts[i][1].toFixed(2)}%;--i:${i}"><b>${c.fmt(c.num(x.value)!)}${u}</b></span>`).join('')}</div><div class="tr-x">${xs.map((x) => `<span>${c.esc(x.label)}</span>`).join('')}</div><figcaption>${c.esc([p.note, u ? '' : p.unit].filter(Boolean).join(' · '))}</figcaption></figure>`;
     },
   },
   {

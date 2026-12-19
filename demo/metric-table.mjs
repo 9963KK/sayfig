@@ -1,6 +1,7 @@
 import {calculateMetric} from '../dist/index.js';
 import {sequence} from '../dist/relations.js';
 import {rateFormatter} from '../dist/text.js';
+import {emphasis} from '../dist/metrics.js';
 
 export const metricNames={value:'原值',delta:'增量',growthRate:'增长率'};
 function cell(row,tag,text){
@@ -16,7 +17,8 @@ function format(value,unit){
 }
 
 // Derive all columns from the same verified observations; never from the formatted DOM.
-export function metricTable(parent,analysis,minimum=false){
+export function metricTable(parent,analysis,focus){
+  if(analysis.interval)return;
   if (!analysis.computed && !sequence(analysis.input).timed)return;
   const data={items:analysis.input,unit:analysis.inputUnit,relation:'ordered'};
   const delta=calculateMetric(data,'delta'),rate=calculateMetric(data,'growthRate');
@@ -30,7 +32,8 @@ export function metricTable(parent,analysis,minimum=false){
   const headers=['记录','原值',delta.analysis.unit==='个百分点'?'百分点变化':'增量'];
   if(rate.ok)headers.push('增长率');
   for(const title of headers)cell(head,'th',title).scope='col';
-  const marked=new Set((minimum?analysis.lowest:analysis.highest).map(i=>analysis.points[i].rows.at(-1)));
+  const highlight=emphasis(analysis.points.map(p=>p.value),focus);
+  const marked=new Set(analysis.points.filter(p=>highlight(p.value)).map(p=>p.rows.at(-1)));
   data.items.forEach(({label,value},i)=>{
     const row=body.insertRow();
     cell(row,'th',label).scope='row';

@@ -41,7 +41,8 @@ export function normalizeBlock(raw: unknown, partial = false): BlockSpec | null 
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
   const b: Record<string, any> = { ...(raw as object) };
   for (const k of ['items', 'rows', 'columns', 'nodes', 'edges', 'layers']) if (typeof b[k] === 'string') b[k] = parse(b[k], partial) ?? b[k];
-  if (Array.isArray(b.items)) b.items = b.items.map(fixNums);
+  // An open JSON string may still acquire more digits or a unit in the next chunk.
+  if (!partial && Array.isArray(b.items)) b.items = b.items.map(fixNums);
   if (typeof b.type !== 'string' || !b.type) { const t = guessType(b); if (t) b.type = t; }
   return b as BlockSpec;
 }
