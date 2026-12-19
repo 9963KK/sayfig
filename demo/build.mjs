@@ -40,3 +40,10 @@ for (const [template, entry, output] of [
   }
 }
 await writeFile(file('../docs/FEATURES.zh-CN.md'), catalogMarkdown(version));
+
+if(process.argv.includes('--pages')) {
+  const target='../_site/embed/';
+  await mkdir(file(target),{recursive:true});
+  await writeFile(file(target+'sayfig-chat.global.js'),await read('../dist/sayfig-chat.global.js'));
+  await writeFile(file(target+'index.html'),(await read('../examples/embed.html')).replace('../dist/','./'));
+}

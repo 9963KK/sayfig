@@ -1,5 +1,5 @@
-import { registerComponent } from '../../dist/index.js';
-import { partition } from '../art/mosaic.mjs';
+import { registerComponent } from '../index.js';
+import { partition } from './partition.mjs';
 
 const pigments=['#e94627','#204eb6','#e9aa1f','#127965','#8461af','#d56573','#0083a1','#232327'];
 const total=items=>items.reduce((sum,x)=>sum+x.value,0);

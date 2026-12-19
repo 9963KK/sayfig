@@ -142,6 +142,8 @@ features('models','模型与工具','让模型输出结构化内容，或将画�
 ]);
 
 features('integration','应用接入与扩展','把画布放进应用，定义自己的组件和交互。',[
+  ['chat-message','接入对话消息','mountMessage','在现有对话中嵌入一条可实时更新的回答。','从 sayfig/chat 导入 mountMessage。支持完整 JSON、分片和 SSE，图表类型和艺术风格可单独切换。宿主可用 controls 关闭内置工具栏。','chat'],
+  ['png','图片下载','downloadPNG','保存当前图表或整条回答，默认输出两倍分辨率的 PNG。','downloadPNG 在浏览器下载。toPNG 返回 Blob，适合交给消息附件接口。block 可指定区块 ID 或序号，省略时按阅读顺序导出全部内容。','image'],
   ['embed','嵌入浏览器','gen-board','在原生网页或框架中使用同一个 Web Component。','客户端导入 sayfig/element 后嵌入 <gen-board>，在 React 等框架中可通过 ref 调用方法。使用 Shadow DOM 隔离样式。主入口 sayfig 可以在 Node 中加载，运行时无第三方依赖。','element'],
   ['custom','自定义组件','registerComponent','把一条记录变成自己的图形，让它随输入生长。','定义 type、usage、schema 和 render，可提供 skeleton 和 empty。前后端分别注册。ctx.live 区分预览和提交，应用负责提供可信渲染函数并用 ctx.esc 转义文本。','components'],
   ['events','交互事件','genui-ask','接收追问、站内跳转和演示翻页事件。','监听 genui-ask 的 detail.q、genui-open 的 detail.path 和 canvas-slide 的 index、count。应用决定如何回答问题或处理路由。','element'],
@@ -152,6 +154,6 @@ features('integration','应用接入与扩展','把画布放进应用，定义�
 
 export const notes = [
   '功能清单使用本地示例数据。阅读示例按七天设计，曲线最多容纳 130 个点。',
-  '此处展示的三种构图是自定义示例。在线对话另有花束和几何拼图两种绘制规则，支持自动选择和手动换图。',
+  '此处展示的三种构图是自定义示例。sayfig/chat 另提供五种艺术风格，支持自动构图、手动换图和 PNG 下载。',
   '接入 Sayfig 库时，模型调用、数据查询、业务计算和跨设备保存由应用负责。Sayfig 接收结构化内容，负责绘制、更新与校验。'
 ];

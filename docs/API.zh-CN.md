@@ -1,6 +1,6 @@
 # Sayfig API
 
-[浏览功能清单](FEATURES.zh-CN.md) · [打开项目首页](../README.md)
+[接入对话端和导出 PNG](CHAT.zh-CN.md) · [浏览功能清单](FEATURES.zh-CN.md) · [打开项目首页](../README.md)
 
 让模型按顺序输出结构化 JSON。浏览器在 JSON 尚未完整时先显示已知字段，随后局部更新 DOM。使用 Web Component 和 Shadow DOM，支持原生页面与组件框架。服务端可单独使用主入口。
 

@@ -1,8 +1,7 @@
-import {editionCSS,showEdition,streamEdition} from './editions.mjs';
-import {chartAt,chartOf,chartNames,chartOptions} from './charts.mjs';
+import {mountMessage} from '../../dist/chat.js';
+import {chartAt,chartOf,chartNames,chartOptions} from '../../dist/chat/charts.mjs';
 import {consumeSSE,materializePage} from '../../dist/index.js';
-import '../../dist/element.js';
-import {paintFrame,styleBoard} from './graphics.mjs';
+import {paintFrame} from '../../dist/chat/graphics.mjs';
 import {icon} from './icons.mjs';
 import {mark} from '../catalog/marks.mjs';
 import {picker,chartPicker,setChoice,dismissPicker} from './picker.mjs';
@@ -311,13 +310,13 @@ function boardFor(turn,arriving=false) {
   line.querySelector('svg').setAttribute('aria-hidden','true');
   const status=add(line,'span',arriving?'正在思考':'');
   status.setAttribute('role','status');
-  const board=add(el,'gen-board');
-  board.setAttribute('theme','classic');
-  styleBoard(board);
-  add(board.shadowRoot,'style',editionCSS);
-  return Object.assign(view,{el,board,status});
+  const message=mountMessage(el,{
+    chart:turn.chart,style:turn.style,controls:false,
+    views:turn.page?.blocks.map((_,i)=>({chart:turn.charts?.[i],style:turn.artwork?.[i]}))
+  });
+  return Object.assign(view,{el,board:message.board,message,status});
 }
-function controls({turn,el,board,status,row}) {
+function controls({turn,el,board,message,status,row}) {
   row.classList.remove('busy');
   status.textContent='';
   const {blocks}=materializePage(turn.page);
@@ -332,8 +331,8 @@ function controls({turn,el,board,status,row}) {
       return select;
     };
     const change=(key,id)=>{
+      message.setView(i,key==='charts'?{chart:id}:{style:id});
       turn[key]={...turn[key],[i]:id};
-      showEdition(board,turn);
       if(!reduced.matches)block.firstElementChild.animate([{opacity:.5},{opacity:1}],{duration:240,easing:'ease-out'});
       store();
     };
@@ -342,6 +341,17 @@ function controls({turn,el,board,status,row}) {
     if(blocks[i].type===turn.chart||options.includes(turn.chart))matched=true;
     if(options.length)chartPicker(menuButton(),options.includes(type)?type:'auto','切换这张图的类型',id=>change('charts',id),options);
     picker(menuButton(),block.dataset.edition,'切换这张图的风格',id=>change('artwork',id));
+    const save=button(board,'download','下载 PNG 图片',async()=>{
+      save.disabled=true;
+      try{
+        await message.downloadPNG({block:i,filename:'Sayfig-'+(i+1)});
+        save.innerHTML=icon('check');
+        setTimeout(()=>save.innerHTML=icon('download'),1600);
+      }catch{notify('图片导出失败，请重试或使用其他浏览器。')}
+      finally{save.disabled=false}
+    });
+    save.slot=slot.name;
+    save.classList.add('save-image');
   });
   const asked=chartOf(turn.chart)!=='auto';
   if(turn.incomplete)add(el,'p','部分内容格式有误，画布只显示了通过校验的部分。','canvas-note');
@@ -388,7 +398,7 @@ function openChat(chat) {
     const view=boardFor(turn);
     try{
       view.board.setAttribute('restored','');
-      showEdition(view.board,turn);
+      view.message.render(turn.page);
       controls(view);
     }catch{view.status.textContent='此版本无法恢复这条回答。'}
   }
@@ -401,8 +411,8 @@ function openChat(chat) {
 $('#new').onclick=$('#start').onclick=()=>openChat(null);
 
 // Pace bursts without delaying a slow stream or manufacturing placeholder text.
-function receive({board,status,turn},abort) {
-  const stream=streamEdition(board,turn,abort.signal);
+function receive({board,message,status,turn},abort) {
+  const stream=message.begin({signal:abort.signal,maxChars:40000});
   let buffer='',last=0,frame=0,finish,fail;
   function tick(time) {
     frame=0;
@@ -478,7 +488,7 @@ function failure(error,signal) {
 function showFailure(view,msg) {
   view.row.classList.remove('busy');
   view.status.textContent='';
-  view.board.remove();
+  view.message.destroy();
   add(view.el,'p',msg,msg==='已停止生成'?'stopped':'error');
   const bar=add(view.el,'div',null,'message-actions last-only');
   const again=add(bar,'button','重新生成','again');

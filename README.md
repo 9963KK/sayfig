@@ -5,6 +5,7 @@
 <p align="center">
   <a href="https://9963kk.github.io/sayfig/">在线试用</a> ·
   <a href="https://9963kk.github.io/sayfig/features/">功能清单</a> ·
+  <a href="docs/CHAT.zh-CN.md">接入对话端</a> ·
   <a href="#快速开始">快速开始</a> ·
   <a href="docs/API.zh-CN.md">API 手册</a> ·
   <a href="README.en.md">English</a>
@@ -40,7 +41,23 @@
 | 「把这份分析拿去开会讲。」 | 同一组内容可以排成文档、看板、杂志或逐页演示，切版式时保留数据。 |
 | 「我想把半年的阅读记录画成一束花。」 | 自定义组件可以把月份画成花朵，用花的大小表示阅读量，在花下标出准确页数。 |
 
-[查看 23 种内置组件](docs/FEATURES.zh-CN.md) · [预览版式和主题](https://9963kk.github.io/sayfig/features/) · [花束与几何拼图的绘制代码](demo/chat/graphics.mjs)
+[查看 23 种内置组件](docs/FEATURES.zh-CN.md) · [预览版式和主题](https://9963kk.github.io/sayfig/features/) · [花束与几何拼图的绘制代码](src/chat/graphics.mjs)
+
+## 把一张图放进自己的对话
+
+给每条消息留一个容器，把图表数据交给 Sayfig。读者可以换图、换风格或下载 PNG。原来的输入框、对话记录和模型连接继续由你的应用管理。
+
+```js
+import { mountMessage } from 'sayfig/chat'
+
+const message = mountMessage(document.querySelector('#answer'), { style: 'botanic' })
+message.render({ blocks: [{
+  id: 'books', type: 'columns', unit: '页',
+  items: [{label: '周一', value: 12}, {label: '周二', value: 18}]
+}] })
+```
+
+[在线试用单条消息](https://9963kk.github.io/sayfig/embed/) · [原生网页、React、Vue、工具消息和机器人接入指南](docs/CHAT.zh-CN.md) · [安装步骤](#快速开始)
 
 ## 追问时，怎样保留原图？
 
@@ -81,7 +98,7 @@ board.patch(
 <gen-board layout="dashboard"></gen-board>
 <script type="module">
   import './dist/element.js'
-  import { styleBoard } from './demo/chat/graphics.mjs'
+  import { styleBoard } from './dist/chat/graphics.mjs'
 
   const board = document.querySelector('gen-board')
   styleBoard(board)

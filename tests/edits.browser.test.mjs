@@ -394,6 +394,10 @@ test('changing one chart preserves mixed units, adjacent artwork, prose and open
     const buttons=p.locator('gen-board .picker-button[data-kind=style]');
     assert.equal(await buttons.count(),2);
     assert.equal(await p.locator('gen-board [data-kind=chart]').count(),1);
+    assert.equal(await p.locator('gen-board .save-image').count(),2);
+    const saved=p.waitForEvent('download');
+    await p.locator('gen-board .save-image').last().click();
+    assert.equal((await saved).suggestedFilename(),'Sayfig-3.png');
     const text=await p.locator('gen-board .text').elementHandle();
     const chart=await p.locator('gen-board .edition').elementHandle();
     const read=()=>text.evaluate(el=>{
@@ -590,5 +594,82 @@ test('every turn has web access without a switch, and only provider sources beco
     await p.click('.saved button:first-child');
     assert.equal(await p.locator('.sources a').count(),1);
     assert.ok(await p.evaluate(()=>document.querySelector('#composer').scrollWidth<=document.querySelector('#composer').clientWidth));
+  }finally{await p.close()}
+});
+
+test('standalone chat script streams into one message and downloads only the selected artwork',async()=>{
+  const p=await browser.newPage({viewport:{width:360,height:790},reducedMotion:'reduce',acceptDownloads:true});
+  p.on('pageerror',e=>errors.push(e.message));
+  try{
+    await p.setContent('<main><p id="other">Host message</p><article></article></main>');
+    await p.addScriptTag({content:await readFile(new URL('../dist/sayfig-chat.global.js',import.meta.url),'utf8')});
+    const result=await p.evaluate(async()=>{
+      const host=document.querySelector('article');
+      const message=window.Sayfig.mountMessage(host,{style:'botanic'});
+      window.message=message;
+      const values=[12,18,9,23,15,28,21];
+      const spec={blocks:[
+        {id:'plot',type:'columns',items:values.map((value,i)=>({label:'Day '+i,value})),unit:'p'},
+        {id:'answer',type:'text',text:'Text outside the figure'}
+      ]};
+      const input=JSON.stringify(spec);
+      const stream=message.begin();
+      const n=input.indexOf('Day 2');
+      stream.write(input.slice(0,n));stream.flush();
+      const partial=message.board.shadowRoot.querySelectorAll('.edition .corolla').length;
+      stream.write(input.slice(n));stream.finish();
+      const png=await message.toPNG({block:'plot'});
+      const before=await createImageBitmap(png);
+      const all=await createImageBitmap(await message.toPNG());
+      const canvas=document.createElement('canvas');
+      canvas.width=before.width;canvas.height=before.height;
+      const c=canvas.getContext('2d');
+      c.drawImage(before,0,0);
+      const data=c.getImageData(0,0,canvas.width,canvas.height).data;
+      let painted=0;
+      for(let i=0;i<data.length;i+=4)if(data[i+3]&&data[i]<172)painted++;
+      message.render({mode:'patch',patches:[{id:'answer',path:'/text',value:'Different paragraph'}]});
+      const updated=await message.toPNG({block:0});
+      const bytes=new Uint8Array(await png.arrayBuffer());
+      const next=new Uint8Array(await updated.arrayBuffer());
+      const same=bytes.length===next.length&&bytes.every((value,i)=>value===next[i]);
+      const retry=message.begin();
+      retry.write('{"blocks":[{"type":"text","text":"partial"}]}');retry.flush();retry.cancel();
+      const restored=message.board.shadowRoot.querySelector('.text').textContent;
+      const chartBefore=message.snapshot.blocks[0].type;
+      return {partial,restored,same,signature:[...bytes.slice(0,8)],mime:png.type,width:before.width,painted,withText:all.height>before.height,chartBefore};
+    });
+    assert.equal(result.partial,2);
+    assert.equal(result.restored,'Different paragraph');
+    assert.equal(result.chartBefore,'columns');
+    assert.ok(result.withText&&result.same&&result.painted>1000);
+    assert.equal(result.mime,'image/png');
+    assert.equal(result.width,1640);
+    await p.selectOption('[aria-label="图表类型"]','trend');
+    assert.equal(await p.locator('.tr-pt').count(),7);
+    const ready=p.waitForEvent('download');
+    await p.click('[aria-label="下载 PNG 图片"]');
+    const downloaded=await ready;
+    assert.equal(downloaded.suggestedFilename(),'sayfig-1.png');
+    assert.equal(await downloaded.failure(),null);
+    assert.deepEqual(result.signature,[137,80,78,71,13,10,26,10]);
+    const state=await p.evaluate(async()=>{
+      const m=window.message;
+      const original=m.snapshot.blocks[0].type;
+      const next={blocks:[{id:'wide',type:'columns',items:Array.from({length:16},(_,i)=>({value:i+1,label:String(i)}))}]};
+      const response=new Response('event: done\ndata: '+JSON.stringify({output:next})+'\n\n');
+      await m.consume(response);
+      m.setView('wide',{chart:'columns',style:'abstract'});
+      const wide=await createImageBitmap(await m.toPNG({block:'wide',width:320,scale:1}));
+      let failed=false;
+      try{await m.toPNG({block:'unknown'})}catch{failed=true}
+      const inFlight=m.begin();
+      m.destroy();
+      return {failed,original,wide:wide.width,closed:inFlight.closed};
+    });
+    assert.ok(state.closed&&state.failed&&state.wide>=16*55);
+    assert.equal(state.original,'columns');
+    assert.equal(await p.locator('gen-board').count(),0);
+    assert.equal(await p.innerText('#other'),'Host message');
   }finally{await p.close()}
 });

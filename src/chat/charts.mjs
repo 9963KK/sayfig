@@ -1,4 +1,4 @@
-import {validateSpec} from '../../dist/index.js';
+import {validateSpec} from '../index.js';
 
 export const chartNames={
   auto:'自动图表',trend:'折线图',columns:'柱状图',chart:'条形图',donut:'环形图',

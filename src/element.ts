@@ -13,6 +13,8 @@ import { PRESENTATION } from './presentation.js';
 import { CHARTS } from './charts.js';
 import { LAYOUT_CSS } from './layout-style.js';
 import { CSS } from './styles.js';
+import { renderPNG, downloadPNG, type ImageOptions, type DownloadOptions } from './image.js';
+export type { ImageOptions, DownloadOptions } from './image.js';
 import type { BoardSpec, BlockPatch, PageInput } from './types.js';
 
 export class GenBoard extends HTMLElement {
@@ -74,6 +76,8 @@ export class GenBoard extends HTMLElement {
     }
   }
   get snapshot() { return structuredClone(this.#committed); }
+  toPNG(options?: ImageOptions) { return renderPNG(this, options); }
+  downloadPNG(options?: DownloadOptions) { return downloadPNG(this, options); }
   #restore() {
     if (this.#committed) {
       this.#engine.update(this.#committed, false);

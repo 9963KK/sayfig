@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import '../demo/chat/graphics.mjs';
-import {chartIds,chartOptions,composeBlock} from '../demo/chat/charts.mjs';
+import '../dist/chat/graphics.mjs';
+import {chartIds,chartOptions,composeBlock} from '../dist/chat/charts.mjs';
 import {requestMessages} from '../server/messages.mjs';
 
 const series={type:'trend',unit:'个',items:[126,165,148,192,205,236].map((value,i)=>({label:(i+1)+'月',value}))};

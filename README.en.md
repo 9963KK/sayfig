@@ -40,7 +40,26 @@ Bar lengths make it easy to compare counts. To see how the mix of channels chang
 | “I need to present this analysis at a meeting.” | Turns the same content into a document, dashboard, magazine spread or slide deck without fetching the data again. |
 | “Turn six months of reading into a bouquet.” | A custom renderer draws one flower per month. Size encodes reading volume, with the exact page count underneath. |
 
-[Explore 23 built-in components](docs/FEATURES.zh-CN.md) · [Preview layouts and themes](https://9963kk.github.io/sayfig/features/) · [See how the flowers and mosaics are drawn](demo/chat/graphics.mjs)
+[Explore 23 built-in components](docs/FEATURES.zh-CN.md) · [Preview layouts and themes](https://9963kk.github.io/sayfig/features/) · [See how the flowers and mosaics are drawn](src/chat/graphics.mjs)
+
+## Embed a chart in your chat
+
+Mount one instance in each assistant message. Readers can switch chart types, choose an art style, and save the displayed chart as a PNG. Your application owns the conversation, credentials, and model connection.
+
+```js
+import { mountMessage } from 'sayfig/chat'
+
+const message = mountMessage(document.querySelector('#answer'), { style: 'botanic' })
+message.render({ blocks: [{
+  id: 'books', type: 'columns', unit: 'pages',
+  items: [{label: 'Mon', value: 12}, {label: 'Tue', value: 18}]
+}] })
+const attachment = await message.toPNG({ block: 'books' })
+```
+
+Pass a streaming response to `message.consume(response)` or feed individual JSON fragments into `message.begin()`. Call `message.destroy()` on unmount.
+
+[Live example](https://9963kk.github.io/sayfig/embed/) · [HTML](examples/embed.html) · [React](examples/SayfigMessage.jsx) · [Vue](examples/SayfigMessage.vue) · [Bot image export](examples/render-png.mjs)
 
 ## How do follow-ups work?
 
@@ -81,7 +100,7 @@ With Node.js 22, run `npm ci` and `npm run build` in the repository root. Save t
 <gen-board layout="dashboard"></gen-board>
 <script type="module">
   import './dist/element.js'
-  import { styleBoard } from './demo/chat/graphics.mjs'
+  import { styleBoard } from './dist/chat/graphics.mjs'
 
   const board = document.querySelector('gen-board')
   styleBoard(board)

@@ -8,6 +8,10 @@
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js"
     },
+    "./chat": {
+      "types": "./dist/chat.d.ts",
+      "import": "./dist/chat.js"
+    },
     "./element": {
       "types": "./dist/element.d.ts",
       "import": "./dist/element.js"
@@ -24,13 +28,17 @@
     "CONTRIBUTING.md",
     "CHANGELOG.md",
     "brand",
+    "examples",
     "demo"
   ],
   "sideEffects": [
-    "./dist/element.js"
+    "./dist/element.js",
+    "./dist/chat.js",
+    "./dist/chat/editions.mjs",
+    "./dist/chat/graphics.mjs"
   ],
   "scripts": {
-    "build": "tsc -p tsconfig.json",
+    "build": "tsc -p tsconfig.json && esbuild dist/chat.js --bundle --minify --target=es2022 --format=iife --global-name=Sayfig --outfile=dist/sayfig-chat.global.js",
     "prepack": "npm run demo",
     "test": "npm run demo && node --test tests/*.test.mjs",
     "pages": "npm run demo -- --pages",

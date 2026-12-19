@@ -1,7 +1,6 @@
 import {isSeries,isTemperature,chartAt,composeBlock} from './charts.mjs';
-import {materializePage,registerComponent} from '../../dist/index.js';
-import {startStream} from '../../dist/stream.js';
-import {partition} from '../art/mosaic.mjs';
+import {materializePage,registerComponent} from '../index.js';
+import {partition} from './partition.mjs';
 
 // The same series can be read as a specimen plate, a painted grid, a
 // landscape, a study of colour or a typographic poster. Keep the data intact.
@@ -113,7 +112,7 @@ export function thumbnail(id) {
 }
 
 const visuals=new Set(['progress','diagram','steps','timeline','roadmap','layers','compare','svg']);
-function draw(board,spec,turn,final) {
+export function draw(board,spec,turn,final) {
   // Keep the original blocks and their order. Only visuals get a style or a control.
   const page=final&&spec.datasets?materializePage(spec):spec;
   const styles=(page.blocks??[]).map((b,i)=>isSeries(b.type)||visuals.has(b.type)?editionOf(turn.artwork?.[i]??turn.style):null);
@@ -135,16 +134,6 @@ function draw(board,spec,turn,final) {
     }
   });
 }
-export function showEdition(board,turn){
-  draw(board,turn.page,turn,true);
-}
-export function streamEdition(board,turn,signal){
-  return startStream(null,{
-    preview:spec=>draw(board,spec,turn,false),
-    close:result=>{if(result)draw(board,result.spec,turn,true);else board.reset()}
-  },{signal,maxChars:40000});
-}
-
 function legend(items,unit,edition,ctx) {
   const total=items.reduce((sum,item)=>sum+item.value,0);
   const share=edition==='abstract'&&total>0;

@@ -1,7 +1,7 @@
-import {chartNames,chartOf,chartIds} from './charts.mjs';
+import {chartNames,chartOf,chartIds} from '../../dist/chat/charts.mjs';
 import {mark} from '../catalog/marks.mjs';
 import {icon} from './icons.mjs';
-import {editions,editionIds,thumbnail,editionOf} from './editions.mjs';
+import {editions,editionIds,thumbnail,editionOf} from '../../dist/chat/editions.mjs';
 
 function graphic(kind,id) {
   if(kind==='chart')return id==='auto'?icon('plot'):mark({id});
