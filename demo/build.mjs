@@ -16,6 +16,7 @@ for (const [template, entry, output] of [
   ['index.html', 'main.js', 'offline.html'],
   ['art/page.html', 'art/page.mjs', 'sayfig.html'],
   ['catalog/page.html', 'catalog/page.mjs', 'features.html'],
+  ['understand/page.html', 'understand/page.mjs', 'understand.html'],
   ['chat/page.html', 'chat/page.mjs', 'chat.html']
 ]) {
   const result = await build({
@@ -30,9 +31,9 @@ for (const [template, entry, output] of [
     .replaceAll('{{WORDMARK}}', () => wordmark)
     .replace('/*script*/', () => result.outputFiles[0].text.replace(/<\/script/gi,'<\\/script'));
   await writeFile(file(output), html);
-  if(process.argv.includes('--pages') && ['chat.html','features.html'].includes(output)) {
+  if(process.argv.includes('--pages') && ['chat.html','features.html','understand.html'].includes(output)) {
     const home=output==='chat.html';
-    const target=home?'../_site/':'../_site/features/';
+    const target=home?'../_site/':'../_site/'+output.replace('.html','/');
     await mkdir(file(target),{recursive:true});
     await writeFile(file(target+'index.html'), html
       .replaceAll('href="features.html"','href="features/"')

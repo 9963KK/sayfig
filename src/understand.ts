@@ -1,0 +1,156 @@
+import { period, readFacts, type Facts } from './facts.js';
+import { shareProblem } from './relations.js';
+import { validateSpec } from './tool.js';
+import type { BlockSpec } from './types.js';
+
+export type { Facts, Observation } from './facts.js';
+export type Intent = 'trend' | 'compare' | 'share' | 'metrics' | 'progress' | 'flow' | 'steps' | 'timeline' | 'text';
+export type InformationInput = {
+  question: string;
+  /** Completed plain text, never a partial delta. */
+  answer?: string;
+  /** An application's explicit observations take precedence over text extraction. */
+  data?: Facts;
+};
+type Source = 'data' | 'question' | 'answer' | 'none';
+export type Decision = { intent: Intent; source: Source; reason: string } & (
+  { action: 'render'; block: BlockSpec } | { action: 'text' | 'clarify'; block?: never }
+);
+
+const noChart = /只(?:要|用|需|需用|能用)?(?:纯)?(?:文字|文本)|不用(?:画|图)|(?:不要|无需|不必|别)(?:再|给我|用|生成|展示|显示)?(?:画|绘|图|作图|可视化)|纯文本|翻译|润色|改写|写(?:一)?(?:首|篇|封)|\b(?:text only|no charts?|without (?:a )?(?:chart|graph)|translate|rewrite)\b/i;
+const visual = /画(?:出|一|图|成|个)|绘制|可视化|图表|[折柱条饼环线状形程]图|花束|拼图|\b(?:plot|chart|visualize|graph)\b/i;
+
+function intentOf(q:string):Intent | undefined {
+  if (noChart.test(q)) return 'text';
+  if (/流程图|分支|依赖关系|数据流|flowchart/i.test(q)) return 'flow';
+  if (/时间线|沿革|大事记|timeline/i.test(q)) return 'timeline';
+  if (/步骤|操作顺序|怎么做|流程|分步|\bsteps\b/i.test(q)) return 'steps';
+  if (/占比|占.{0,20}(?:多少|比例|几成)|构成|份额|饼图|环形图|几何拼图|比例分布|\b(?:share|breakdown|proportions?)\b/i.test(q)) return 'share';
+  if (/进度|完成率|达成率|\bprogress\b/i.test(q)) return 'progress';
+  if (/趋势|走势|变化|增长最多|环比|折线|\btrend\b/i.test(q)) return 'trend';
+  if (/比较|对比|排名|排行|高低|最[高低多少大小]|柱状|条形|哪[项个天家]|谁更|\b(?:compare|rank|highest|lowest)\b/i.test(q)) return 'compare';
+  if (!visual.test(q) && /总共|一共|合计|总计|总数|平均(?:值|多少)|\b(?:total|average)\b/i.test(q)) return 'text';
+  if (/指标|天气|实况|metrics/i.test(q)) return 'metrics';
+}
+
+function clarify(intent:Intent, source:Source, reason:string):Decision {
+  return {action:'clarify',intent,source,reason};
+}
+function draw(intent:Intent, source:Source, reason:string, block:BlockSpec):Decision {
+  if (validateSpec({blocks:[block]},{strict:true}).length)
+    return clarify(intent,source,'这些记录超出了当前图形的容量或字段限制，请拆分后再画。');
+  return {action:'render',intent,source,reason,block};
+}
+
+function structure(intent:'flow'|'steps'|'timeline', source:Source, text:string):Decision {
+  const lines = text.split(/\r?\n/).map(s=>s.trim()).filter(Boolean);
+  if (intent==='flow') {
+    const chains = lines.filter(l=>/→|->/.test(l));
+    const labels = chains[0]?.replace(/^(?:流程图?|顺序)[:：]\s*/,'').replace(/。$/,'').split(/\s*(?:→|->)\s*/);
+    if (chains.length!==1 || !labels || labels.length>8 || new Set(labels).size!==labels.length ||
+        labels.some(l=>!l || l.length>40 || /[。；，？?<>|/、]|如果|否则/.test(l)))
+      return clarify(intent,source,'请标明每一步的去向，分支需要明确的节点和连线。');
+    const nodes = labels.map((label,i)=>({id:'n'+i,label}));
+    const edges = nodes.slice(1).map(({id},i)=>({from:nodes[i].id,to:id}));
+    return draw(intent,source,'原文用箭头明确标出了先后关系，连线沿用原方向。',{type:'diagram',nodes,edges,direction:'down'});
+  }
+  const pattern = intent==='steps' ? /^(\d{1,2})[.、)）]\s*(.+)$/ : /^(\d{4}年?(?:\d{1,2}月)?)\s*[:：]\s*(.+)$/;
+  const rows = lines.map(l=>l.match(pattern));
+  if (rows.length<2 || rows.some((m,i)=>!m || (intent==='steps' && Number(m[1])!==i+1)))
+    return clarify(intent,source,intent==='steps'?'请按顺序逐行列出完整步骤。':'请逐行提供日期和对应事件。');
+  const items = rows.map(m=>intent==='steps'?{title:m![2]}:{when:m![1],title:m![2]});
+  return draw(intent,source,intent==='steps'?'编号连续，按原顺序呈现每个动作。':'每个日期都对应一件事，保留原文的事件顺序。',{type:intent,items});
+}
+
+function numeric(data:Facts, source:Source, requested:Intent|undefined, question:string, answer=''):Decision {
+  const {items,relation} = data;
+  const intent = requested ?? 'compare';
+  if (!Array.isArray(items) || !items.length || items.length>84 || (data.unit!==undefined && typeof data.unit!=='string') || items.some(x=>
+    typeof x?.label!=='string' || !x.label.trim() || !Number.isFinite(x.value) ||
+    (x.unit!==undefined && typeof x.unit!=='string') || (x.target!==undefined && !Number.isFinite(x.target))))
+    return clarify(intent,source,'请提供完整的名称和有效数值，每组最多 84 项。');
+  if (new Set(items.map(x=>x.label.trim())).size!==items.length)
+    return clarify(intent,source,'名称有重复，请标明每一项代表的对象或时间。');
+  if (items.some(x=>/^(?:合计|总计|小计|总数|总额|总和|total|subtotal)$/i.test(x.label.trim())))
+    return clarify(intent,source,'明细和合计不能重复计算，请把合计行单独列出。');
+  const units = new Set(items.map(x=>x.unit?.trim() || data.unit?.trim() || ''));
+  if (units.size>1 && units.has('')) return clarify(intent,source,'有些项目缺少单位，请先确认各项的计量单位。');
+  const unit = [...units][0];
+  const series = items.map(({label,value})=>({label,value}));
+  const values = {items:series,...(unit?{unit}:{})};
+  if (items.some(x=>x.target!==undefined) || intent==='progress') {
+    if (units.size>1 || items.some(x=>x.target===undefined || x.target<=0 || x.value<0))
+      return clarify('progress',source,'进度需要每项的实际值和正数目标，两者的单位要一致。');
+    return draw('progress',source,'每项都有目标值，可以直接比较完成进度。',{
+      ...values,type:'progress',items:items.map(({label,value,target})=>({label,value,target}))
+    });
+  }
+  if (items.length<2) return requested || visual.test(question)
+    ? clarify(intent,source,'目前只有一项，请再提供一项可比较的数据。')
+    : {action:'text',source,intent:'text',reason:'一个数值可以直接回答，无需额外图形。'};
+  if (units.size>1 || relation==='metrics' || intent==='metrics') {
+    return draw('metrics',source,units.size>1?'各项单位不同，分别保留原值和单位。':'这些是独立指标，分别列出数值。',{
+      type:'stats',items:items.map(({label,value,unit})=>({label,value,unit:unit||data.unit||''}))
+    });
+  }
+  const periods = items.map(x=>period(x.label.trim()));
+  const timed = periods.every(p=>p && p[0]===periods[0]?.[0]);
+  const ordered = relation==='ordered' || (!relation && timed);
+  const gaps = timed && periods.some((p,i)=>i>0 && p![1]!==periods[i-1]![1]+1);
+  const share = requested==='share' || (!requested && relation==='parts');
+  const trend = requested==='trend' || (!requested && ordered);
+  if (share) {
+    if (gaps) return clarify('share',source,'时间不连续，请确认缺失的记录后再计算整体份额。');
+    const problem = shareProblem(series,unit,question+'\n'+answer);
+    if (problem) return clarify('share',source,problem);
+    if (relation!=='parts' && (/%|％/.test(unit) && !/占比|份额|构成|share/i.test(question)))
+      return clarify('share',source,'请先确认各百分比是同一个整体的不同部分。');
+    const ring = /环形图|饼图/.test(question) || (items.length<=4 && !/占比条/.test(question));
+    return draw('share',source,'问题关注各项占整体的份额，保留原值并标出比例。',{...values,type:ring?'donut':'segments'});
+  }
+  if (trend) {
+    if (!ordered) return clarify('trend',source,'趋势需要先后顺序，请提供时间或明确的排列顺序。');
+    if (gaps)
+      return clarify('trend',source,'时间不连续或顺序有误，直接连线会掩盖缺口。');
+    if (items.length>16) return draw('trend',source,'记录较多，用色块按原顺序呈现每项高低。',{...values,type:'heatmap'});
+    return draw('trend',source,'要看相邻记录如何变化，按顺序连接各个数值。',{...values,type:'trend'});
+  }
+  const type = /柱状图|柱形图/.test(question) || items.length>10 || (timed && !/条形图|横条图/.test(question)) ? 'columns' : 'chart';
+  return draw('compare',source,'要比较大小，让每项从同一条基线出发，保留原来的排列顺序。',{...values,type});
+}
+
+/** Local, deterministic decision for one completed set of facts. No DOM or model call. */
+export function understand({question,answer='',data}:InformationInput):Decision {
+  const requested = intentOf(question);
+  const text = (reason:string):Decision=>({action:'text',intent:'text',source:'none',reason});
+  if (requested==='text') return text('这次需要直接给出文字或一个结果，保留原回答。');
+  if (!data && /无法(?:核实|确认|确定|获取)|数据不(?:足|完整)|(?:仅为|以下为|假设|虚构)(?:示例|模拟|数据)|请(?:先)?(?:补充|提供)/.test(answer))
+    return clarify(requested??'compare','none','回答提示信息尚未确认，请补充或核对数据。');
+  if (data) return numeric(data,'data',requested,question);
+  if (question.length>12000 || answer.length>12000 || /~~~|\x60\x60\x60/.test(question+answer))
+    return text('内容过长或包含代码块，保留原文以免误读。');
+  if (requested==='flow' || requested==='steps' || requested==='timeline') {
+    if (answer.trim()) return structure(requested,'answer',answer);
+    return structure(requested,'question',question);
+  }
+  const q = readFacts(question);
+  const a = readFacts(answer);
+  if (q===null || a===null) {
+    if (!requested && !visual.test(question)) return text('无法确认数据的范围，保留原文。');
+    return clarify(requested??'compare',a===null?'answer':'question','没有识别到唯一、完整的一组记录，请核对缺项、单位和列数。');
+  }
+  if (q && a) {
+    const entries = (d:Facts)=>d.items.map(({label,value,unit})=>[label,value,unit??d.unit]);
+    if (JSON.stringify(entries(q))!==JSON.stringify(entries(a)))
+      return clarify(requested??'compare','none','问题和回答里有两组不同的数据，请指定要画哪一组。');
+  }
+  const facts = q ?? a;
+  if (facts) {
+    if (!requested && !visual.test(question) && !facts.items.every(i=>i.unit || period(i.label)))
+      return text('这些数值的用途不明确，保留原文。');
+    return numeric(facts,q?'question':'answer',requested,question,answer);
+  }
+  if (requested || visual.test(question))
+    return clarify(requested??'compare','none','还缺少能直接绘制的记录，请提供名称、数值和单位。');
+  return text('没有明确的比较、顺序或组成关系，直接阅读文字更清楚。');
+}

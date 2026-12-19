@@ -5,6 +5,7 @@
 <p align="center">
   <a href="https://9963kk.github.io/sayfig/">Try Sayfig</a> ·
   <a href="https://9963kk.github.io/sayfig/features/">Features (中文)</a> ·
+  <a href="https://9963kk.github.io/sayfig/understand/">Explore chart selection (中文)</a> ·
   <a href="#quick-start">Quick start</a> ·
   <a href="docs/API.zh-CN.md">API guide (中文)</a> ·
   <a href="README.md">中文</a>

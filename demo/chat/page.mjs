@@ -1,4 +1,4 @@
-import {mountMessage} from '../../dist/chat.js';
+import {mountMessage,understand} from '../../dist/chat.js';
 import {chartAt,chartOf,chartNames,chartOptions} from '../../dist/chat/charts.mjs';
 import {consumeSSE,materializePage} from '../../dist/index.js';
 import {paintFrame} from '../../dist/chat/graphics.mjs';
@@ -316,6 +316,23 @@ function boardFor(turn,arriving=false) {
   });
   return Object.assign(view,{el,board:message.board,message,status});
 }
+// Only supplement a complete text reply. Partial records and failed blocks
+// must never become a chart. Keep the provider's original answer in history.
+function supplement({turn,message}) {
+  const {blocks}=turn.page;
+  if(turn.incomplete||blocks.length>=10||!blocks.every(b=>b.type==='text'))return;
+  const {text,file}=unpack(turn);
+  const question=file?text+'\n'+file.text:text;
+  const answer=blocks.map(b=>b.text).join('\n');
+  const plan=understand({question,answer});
+  if(plan.action!=='render'){
+    if(plan.action==='clarify')turn.missing=plan.reason;
+    return;
+  }
+  const result=message.render({...turn.page,blocks:[...blocks,plan.block]});
+  turn.page=result.spec;
+  turn.derived={source:plan.source,reason:plan.reason};
+}
 function controls({turn,el,board,message,status,row}) {
   row.classList.remove('busy');
   status.textContent='';
@@ -354,9 +371,15 @@ function controls({turn,el,board,message,status,row}) {
     save.classList.add('save-image');
   });
   const asked=chartOf(turn.chart)!=='auto';
+  if(turn.derived) {
+    const details=add(el,'details',null,'sources');
+    const summary=add(details,'summary',turn.derived.source==='question'?'根据提问中的数据补图':'根据回答内容补图');
+    summary.insertAdjacentHTML('beforeend',icon('down'));
+    add(details,'p',turn.derived.reason);
+  }
   if(turn.incomplete)add(el,'p','部分内容格式有误，画布只显示了通过校验的部分。','canvas-note');
   else if(!visual&&(asked||/画出|画一|绘制|图表|柱状图|折线图|可视化/.test(unpack(turn).text))){
-    add(el,'p',turn.prose?'模型返回了普通文字，未提供可绘制的数据。':'模型只返回了文字块，未提供图表数据。','canvas-note');
+    if(turn.missing)add(el,'p',(turn.prose?'模型返回了普通文字。':'模型只返回了文字块。')+turn.missing,'canvas-note');
   }else if(asked&&visual&&!matched){
     add(el,'p','这组数据不适合用'+chartNames[turn.chart]+'展示，已按数据选择图表。','canvas-note');
   }
@@ -471,7 +494,8 @@ function receive({board,message,status,turn},abort) {
 function historyFor(turns) {
   const history=[];
   for(const turn of turns.slice(-6).reverse()) {
-    const entry={q:turn.q.slice(0,1500),a:JSON.stringify(turn.page).slice(0,2200)};
+    const page=turn.derived?{...turn.page,blocks:turn.page.blocks.slice(0,-1)}:turn.page;
+    const entry={q:turn.q.slice(0,1500),a:JSON.stringify(page).slice(0,2200)};
     history.unshift(entry);
     if(JSON.stringify(history).length>7800){history.shift();break}
   }
@@ -536,6 +560,7 @@ async function run(turn,previous) {
     if(pending!==controller)return;
     turn.page=result.spec;
     if(result.warnings.length)turn.incomplete=true;
+    supplement(view);
     controls(view);
     if(replacing)chat.turns.pop();
     chat.turns.push(turn);

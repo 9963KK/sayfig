@@ -97,6 +97,7 @@ export function makeGenTool(opts: { name?: string; title?: string } = {}): ToolD
       'Draw a visual answer on the canvas on the right, live while you write the arguments. Use it when a picture explains better than prose: experience, projects or articles, key numbers, comparisons, how something works, a quote, a small chart, follow-up buttons.',
       'Everything on the canvas must come from tool results you already have or from the supplied data. Avoid inventing details. Keep it to 3–6 blocks with short text. It replaces what the canvas showed before; afterwards say only one or two sentences in the chat.',
       'blocks must be a JSON array of objects (not a string); each block is {id, type, ...fields}. Give each block a unique stable string id for later edits. For architecture, systems and data flow prefer diagram (boxes and arrows, laid out automatically) or layers.',
+      'Choose the relation the reader needs. Ordered change needs a sequence, ranking needs comparable observations, and shares need non-overlapping parts of one whole. Never normalize independent rates or temperatures into shares, mix totals with parts, fill gaps with zero, or invent missing targets. Respect text-only requests.',
       'Blocks:',
       ...comps.map((c) => `- ${c.type} ${c.usage}`),
     ].join('\n'),

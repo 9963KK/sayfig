@@ -29,7 +29,7 @@
 
 ## 在线对话与发布
 
-`demo/chat/` 包含对话界面和自定义画法。运行 `npm run pages` 会生成 `_site/index.html` 和 `_site/features/index.html`。GitHub Actions 在 main 分支收到推送后构建并发布这两个页面。
+`demo/chat/` 包含对话界面，共用画法位于 `src/chat/`。运行 `npm run pages` 会在 `_site/` 下生成对话主页、功能清单、独立消息示例和信息理解示例。GitHub Actions 在 main 分支收到推送后构建并发布这些页面。
 
 `server/chat.mjs` 是独立部署的对话服务，使用 Node.js 22.13 或更新的 22.x 版本。服务器通过环境变量读取 `MODEL_BASE_URL`、`MODEL_NAME`、`MODEL_API_KEY`、`STATE_DIRECTORY` 和 `WEB_ORIGIN`。不要在静态文件或构建参数里放模型密钥。自建时将 `demo/chat/page.mjs` 的接口地址和展示的模型名改成自己的配置，设置对应站点的来源。
 

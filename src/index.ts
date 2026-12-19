@@ -17,3 +17,4 @@ export { BoardHistory } from './history.js';
 export type { HistoryState } from './history.js';
 export { CANVAS_THEMES, type CanvasTheme } from './themes.js';
 export { CANVAS_LAYOUTS, type CanvasLayout } from './layouts.js';
+export { understand, type Decision, type InformationInput, type Intent, type Facts, type Observation } from './understand.js';

@@ -74,7 +74,7 @@ async function renderChunks(message, chunks, signal) {
 
 ## Markdown 和工具消息
 
-Markdown 渲染器可在 `sayfig` 代码围栏闭合后执行 `message.render(JSON.parse(code))`。其他围栏继续由原来的代码组件处理。解析失败时保留原文。普通自然语言需要模型或应用先提供结构化数据，Sayfig 不从段落中猜测数值含义。
+Markdown 渲染器可在 `sayfig` 代码围栏闭合后执行 `message.render(JSON.parse(code))`。其他围栏继续由原来的代码组件处理。解析失败时保留原文。只有纯文字时，可在回答完成后调用 [understand](UNDERSTAND.zh-CN.md) 检查是否有可直接绘制的表格、数值或明确步骤。复杂内容仍需模型或应用提供结构化数据。
 
 服务端可用 `import { makeGenTool } from 'sayfig'` 获取 `canvas_show` 的名称、描述和参数 schema。收到工具调用时，先核对工具名，按调用 ID 维护各自的实例。完整输入对象交给 `message.render(args)`。若使用 Chat Completions 的原始 SSE 参数流，调用 `message.consume(response, {toolIndex: 0})` 只提取指定序号的参数。正文、其他工具参数和检索结果应分别处理。模型密钥留在服务端。
 

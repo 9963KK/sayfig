@@ -1,4 +1,6 @@
 import {validateSpec} from '../index.js';
+import {isTemperature,shareProblem} from '../relations.js';
+export {isTemperature};
 
 export const chartNames={
   auto:'自动图表',trend:'折线图',columns:'柱状图',chart:'条形图',donut:'环形图',
@@ -7,7 +9,6 @@ export const chartNames={
 export const chartIds=Object.keys(chartNames);
 export const chartOf=id=>chartIds.includes(id)?id:'auto';
 export const isSeries=type=>chartOf(type)!=='auto';
-export const isTemperature=unit=>/°[CF]|℃|℉|摄氏|华氏/i.test(unit??'');
 
 // Only one comparable series can move between charts. Keep item notes and
 // independent measurements (e.g. temperature, humidity, AQI) on their cards.
@@ -19,7 +20,8 @@ export function seriesData(block) {
 }
 function compatible(data,type) {
   if(!data||!isSeries(type))return false;
-  if(['mosaic','donut','segments','flowers'].includes(type)){
+  if(['mosaic','donut','segments'].includes(type) && shareProblem(data.items,data.unit,data.title))return false;
+  if(type==='flowers'){
     const sum=data.items.reduce((n,item)=>n+item?.value,0);
     if(!Number.isFinite(sum)||sum<=0||isTemperature(data.unit))return false;
   }

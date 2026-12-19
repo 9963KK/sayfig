@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>信息理解 · Sayfig 说画</title>
+<link rel="icon" href="{{FAVICON}}">
+<style>
+*{box-sizing:border-box}body{margin:0;background:#fffefa;color:#191b20;font:15px/1.65 system-ui,-apple-system,"PingFang SC","Noto Sans SC",sans-serif}
+a{color:inherit;text-decoration:none}button,a,input,textarea{font:inherit;color:inherit}button{background:none;cursor:pointer;border:none}
+a:hover{color:#1f44c8}button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible,summary:focus-visible{outline:2px solid #2451be;outline-offset:3px}
+header,main,footer{margin:auto;width:min(1130px,90%)}header,footer,nav,.brand,.row,summary{display:flex;align-items:center;justify-content:space-between;gap:16px}
+header{height:82px;border-bottom:1px solid #dcdcd4}.brand{font-weight:750;font-size:20px;letter-spacing:-.045em;gap:6px}.brand svg{width:39px;height:39px;margin-left:-6px}nav{gap:24px}nav,footer{font-size:14px}
+h1{font-size:clamp(28px,3.3vw,44px);line-height:1.24;letter-spacing:-.05em;margin:0}
+.intro{padding:48px 0 32px}.intro p{color:#62655e;margin:14px 0 0;font-size:16px}
+.switch{display:flex;align-items:center;gap:clamp(18px,3vw,44px);border-bottom:1px solid #dcdcd4;overflow-x:auto;scrollbar-width:none}
+.switch button{white-space:nowrap;padding:11px 0 13px;color:#5b5d59;border-bottom:3px solid transparent}
+.switch button[aria-pressed=true]{color:#141617;font-weight:650;border-bottom-color:#151617}
+.switch button:hover{color:#1443bc}
+.workspace{display:grid;grid-template-columns:minmax(308px,35%) minmax(0,1fr);gap:5%;padding:32px 0 42px}
+label,.label{font-weight:650;font-size:15px}
+input,textarea{width:100%;padding:12px 14px;background:white;border:1px solid #dcdcd4;border-radius:12px;line-height:1.65;display:block;margin:9px 0;font-size:16px}
+textarea{resize:vertical;min-height:116px;font-size:15px;font-variant-numeric:tabular-nums}
+#asks{display:flex;gap:6px;flex-wrap:wrap;margin:14px 0 32px}
+#asks button,#save{font-size:13px;padding:5px 13px;border-radius:22px;border:1px solid #dbdcd3}
+#asks button[aria-pressed=true]{background:#191b20;color:white;border-color:#191b20}
+#asks button:not([aria-pressed=true]):hover,#save:hover{background:#f0efe9}
+#reset{font-size:13px;color:#61635d;padding:0}
+#visual{min-width:0}#status{display:flex;align-items:center;gap:10px;font-size:20px;letter-spacing:-.035em;margin:0}
+#status:before{content:"";width:14px;height:14px;background:#1942cc;border-radius:50%}
+[data-state=clarify] #status:before{background:#df412a;border-radius:0;transform:rotate(45deg)}
+[data-state=text] #status:before{background:#177b5a;border-radius:50% 0}
+#status span{font-size:14px;font-weight:450;letter-spacing:0;color:#60645f}
+#reason{color:#5a5d58;margin:12px 0 17px;font-size:15px;min-height:1.6em}
+#stage{min-height:268px;background:#f9f8f2;border-radius:18px;padding:22px;display:grid;align-items:center;overflow-wrap:anywhere;grid-template-columns:minmax(0,1fr);--bg:#f9f8f2;--fg:#191b20;--line:#d3d3c8;--btn:#1844c2;--fg-2:#313431;--fg-3:#5a5c54;--tile:#efeee7}
+#stage p{font-size:18px;margin:12px 0;white-space:pre-wrap}
+details{margin-top:19px;color:#61635d;font-size:13px}summary{list-style:none;cursor:pointer;justify-content:start;gap:7px}summary:before{content:'＋'}details[open] summary:before{content:'－'}summary::-webkit-details-marker{display:none}
+pre{padding:18px;border:1px solid #e1e1d9;white-space:pre-wrap;overflow-wrap:anywhere;border-radius:12px;color:#333736;background:white;font:13px/1.55 monospace}
+footer{border-top:1px solid #dcdcd4;padding:20px 0 30px;font-size:13px;color:#626460;flex-wrap:wrap}
+@media(max-width:830px){.workspace{display:block;padding:20px 0 28px}header{height:65px}nav{gap:13px}nav a:last-child{display:none}.intro{padding:28px 0 14px}.intro p{font-size:14px}.switch{font-size:14px}#asks{margin:11px 0 17px}#asks button{padding:4px 11px}textarea{min-height:76px;height:98px;font-size:16px}#stage{padding:12px;min-height:154px}#visual{margin-top:25px}#status{font-size:18px}#reason{font-size:14px;margin:9px 0 14px}#save{padding:4px 10px}.brand{font-size:17px}.brand svg{width:32px;height:32px}.row{gap:6px}}
+</style>
+<header>
+  <a class="brand" href="https://9963kk.github.io/sayfig/">{{SYMBOL}}Sayfig 说画</a>
+  <nav><a href="https://9963kk.github.io/sayfig/">开始对话</a><a href="https://9963kk.github.io/sayfig/features/">功能清单</a><a href="https://github.com/9963KK/sayfig">GitHub ↗</a></nav>
+</header>
+<main>
+  <div class="intro"><h1>同一组数据，你想看什么？</h1><p>试着换个问法，看看 Sayfig 怎么选图。也可以粘贴自己的数据。</p></div>
+  <div class="switch" id="cases" role="group" aria-label="示例"></div>
+  <div class="workspace">
+    <section>
+      <label for="question">你的问题</label>
+      <input id="question" maxlength="1000" autocomplete="off">
+      <div id="asks" role="group" aria-label="切换问法"></div>
+      <div class="row"><label for="answer">回答原文或数据</label><button id="reset">恢复示例</button></div>
+      <textarea id="answer" maxlength="10000" rows="6" placeholder="每行一项，例如 周一 12 页"></textarea>
+    </section>
+    <section id="visual" aria-label="展示建议">
+      <div class="row"><h2 id="status" aria-live="polite"></h2><button id="save" hidden>↓ 下载 PNG</button></div>
+      <p id="reason"></p>
+      <div id="stage"></div>
+      <details><summary>查看判断结果与原始数值</summary><pre id="output"></pre></details>
+    </section>
+  </div>
+</main>
+<footer><span>本地规则演示 · 不调用模型，不上传输入内容</span><a href="https://github.com/9963KK/sayfig/blob/main/docs/UNDERSTAND.zh-CN.md">在项目中接入信息理解 ↗</a></footer>
+<script>/*script*/</script>
+</html>

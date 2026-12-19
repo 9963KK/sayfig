@@ -43,6 +43,12 @@
 
 [查看 23 种内置组件](docs/FEATURES.zh-CN.md) · [预览版式和主题](https://9963kk.github.io/sayfig/features/) · [花束与几何拼图的绘制代码](src/chat/graphics.mjs)
 
+## 同一组数据，换个问法呢？
+
+问「销量怎么变」，沿折线看起伏。问「哪个月卖得最多」，从同一条基线比较柱子。问「一共卖了几个」，直接给出结果就好。
+
+[换个问法试试](https://9963kk.github.io/sayfig/understand/) · [接入信息理解](docs/UNDERSTAND.zh-CN.md)
+
 ## 把一张图放进自己的对话
 
 给每条消息留一个容器，把图表数据交给 Sayfig。读者可以换图、换风格或下载 PNG。原来的输入框、对话记录和模型连接继续由你的应用管理。

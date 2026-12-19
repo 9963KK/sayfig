@@ -673,3 +673,71 @@ test('standalone chat script streams into one message and downloads only the sel
     assert.equal(await p.innerText('#other'),'Host message');
   }finally{await p.close()}
 });
+
+test('the understanding demo changes the question without changing the evidence',async()=>{
+  const p=await browser.newPage({viewport:{width:375,height:810},reducedMotion:'reduce'});
+  p.on('pageerror',e=>errors.push(e.message));
+  const calls=[];
+  await p.route(/^https?:/,r=>{calls.push(r.request().url());return r.abort()});
+  try{
+    await p.setContent(await readFile(new URL('../demo/understand.html',import.meta.url),'utf8'));
+    const original=await p.inputValue('#answer');
+    for(const [i,type] of ['trend','columns','segments','text'].entries()){
+      await p.locator('#asks button').nth(i).click();
+      assert.equal(await p.inputValue('#answer'),original);
+      const result=JSON.parse(await p.locator('#output').textContent());
+      assert.equal(result.block?.type??result.action,type);
+      if(type==='text')assert.equal(await p.locator('gen-board').count(),0);
+      else {
+        assert.deepEqual(result.block.items.map(x=>x.value),[126,165,148,192,205,236]);
+        assert.equal(await p.locator('gen-board .block').getAttribute('data-type'),type);
+      }
+      assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+    }
+    await p.locator('#cases button').nth(2).click();
+    assert.equal(await p.locator('#visual').getAttribute('data-state'),'clarify');
+    await p.fill('#question','画成时间线');
+    await p.fill('#answer','2021年：筹备\n2023年：启动');
+    assert.equal(await p.locator('gen-board .tl li').count(),2);
+    assert.deepEqual(calls,[]);
+  }finally{await p.close()}
+});
+
+test('chat supplements a finished text reply once, preserves sources and original history, and respects opt-out',async()=>{
+  const p=await browser.newPage({reducedMotion:'reduce'});
+  p.on('pageerror',e=>errors.push(e.message));
+  const requests=[];
+  const url='https://9963kk.github.io/sayfig/';
+  const sales='1月 126 个，2月 165 个，3月 148 个。';
+  try{
+    const html=await readFile(new URL('../demo/chat.html',import.meta.url),'utf8');
+    await p.route(url,r=>r.fulfill({body:html,contentType:'text/html'}));
+    await p.route('https://jcchapi.com/api/sayfig/chat',r=>{
+      requests.push(r.request().postDataJSON());
+      const text={type:'text',text:requests.length===1?'二月最高。':sales};
+      const output={blocks:[text],format:'prose',sources:[{title:'样例',url:'https://example.org/'}]};
+      return r.fulfill({contentType:'text/event-stream',headers:{'access-control-allow-origin':'https://9963kk.github.io'},
+        body:'event: delta\ndata: '+JSON.stringify({d:JSON.stringify({blocks:[text]})})+'\n\nevent: done\ndata: '+JSON.stringify({output})+'\n\n'});
+    });
+    await p.goto(url);
+    async function ask(q){
+      await p.fill('#input',q);
+      await p.click('#send');
+      await p.waitForSelector('.turn:last-child .message-actions');
+    }
+    await ask(sales+'哪个月最高？');
+    assert.deepEqual(await p.locator('.col-cell b').allTextContents(),['126','165','148']);
+    assert.equal(await p.locator('gen-board .text').innerText(),'二月最高。');
+    assert.equal(await p.locator('details.sources a').count(),1);
+    assert.equal(await p.locator('gen-board .save-image').count(),1);
+    await ask('只用文字回答，趋势如何？');
+    assert.equal(await p.locator('.turn:last-child .save-image').count(),0);
+    assert.deepEqual(JSON.parse(requests[1].history[0].a).blocks,[{type:'text',text:'二月最高。'}]);
+    await ask('走势怎么样？');
+    assert.equal(await p.locator('.turn:last-child .tr-pt').count(),3);
+    await p.reload();
+    await p.click('.saved button:first-child');
+    assert.equal(await p.locator('gen-board .save-image').count(),2);
+    assert.equal(requests.length,3);
+  }finally{await p.close()}
+});
