@@ -1,0 +1,128 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import {planAnswer, resolvePage, materializePage, validateSpec} from 'sayfig';
+import {requestMessages} from '../server/messages.mjs';
+import {rateFormatter} from '../dist/text.js';
+import {chartOptions} from '../dist/chat/charts.mjs';
+
+const amount=[126,165,148,192,205,236];
+const facts='一家面包店一到六月分别卖出 126、165、148、192、205、236 个可颂。';
+const ask='哪个月环比增长率最高？请画出各月增长率。';
+const question=facts+ask;
+const series={id:'sales',type:'trend',unit:'个',items:amount.map((value,i)=>({label:i+1+'月',value}))};
+const explanation={type:'text',text:'二月的增长率最高。'};
+const raw={blocks:[series,explanation]};
+const check=r=>{
+  assert.equal(r.decision.action,'render',r.decision.reason);
+  assert.deepEqual(validateSpec(r.spec,{strict:true}),[]);
+  return materializePage(r.spec).blocks[r.index];
+};
+const rates=[30.95,-10.30,29.73,6.77,15.12];
+
+test('one-shot prompt negotiation keeps older clients and unrelated provider features unchanged',()=>{
+  const request={question,style:'auto',search:true,history:[]};
+  const original=requestMessages(request);
+  assert.deepEqual(requestMessages({...request,planning:'unknown'}),original);
+  const revised=requestMessages({...request,planning:'metrics-v1'});
+  assert.deepEqual(revised.slice(1),original.slice(1));
+  assert.match(revised[0].content,/"measure":"value"/);
+  assert.match(revised[0].content,/"measure":"delta"/);
+  assert.match(revised[0].content,/"measure":"growthRate"/);
+});
+
+test('the same data give the same answer through prose, raw structured blocks, typed data and rounded provider rates',()=>{
+  const initial=structuredClone(raw);
+  const rounded={id:'sales',type:'columns',unit:'%',items:[31,-10.3,29.7,6.8,15.1].map((value,i)=>({label:i+2+'月',value}))};
+  for(const [spec,q] of [
+    [raw,question],
+    [{blocks:[{...series,measure:'value'},explanation]},ask],
+    [{blocks:[explanation]},question],
+    [{blocks:[rounded,explanation]},question],
+    [{blocks:[{...rounded,measure:'growthRate'},explanation]},question],
+    [{datasets:{a:{items:series.items,unit:'个'}},blocks:[{type:'columns',dataRef:'a',id:'sales'},explanation]},question]
+  ]){
+    const page=resolvePage(spec).spec;
+    const old=structuredClone(page);
+    const result=planAnswer(page,{question:q});
+    const b=check(result);
+    assert.equal(b.type,'columns');
+    assert.equal(b.unit,'%');
+    assert.deepEqual(b.items.map(x=>Number(x.value.toFixed(2))),rates);
+    assert.equal(result.decision.analysis.input.length,6);
+    assert.equal(result.decision.analysis.points.length,5);
+    assert.deepEqual(result.spec.blocks.find(x=>x.type==='text'),explanation);
+    if(spec.blocks.length>1)assert.equal(b.id,'sales');
+    assert.deepEqual(check(planAnswer(page,{question:q,metric:'delta'})).items.map(x=>x.value),[39,-17,44,13,31]);
+    assert.deepEqual(check(planAnswer(page,{question:q,metric:'value'})).items.map(x=>x.value),amount);
+    assert.deepEqual(structuredClone(page),old);
+  }
+  assert.deepEqual(raw,initial);
+  const formatted=rateFormatter(rates);
+  assert.equal(formatted(39/126*100),'30.95');
+  const distinguish=rateFormatter([10,10.00091]);
+  assert.notEqual(distinguish(10),distinguish(10.00091));
+});
+
+test('unknown provenance, disagreement and multiple series never silently change the requested quantity',()=>{
+  const conflict=structuredClone(raw);
+  conflict.blocks[0].items[2].value=149;
+  const wrong={blocks:[{...series,unit:'%',items:rates.map((value,i)=>({label:i+2+'月',value:i?value:38}))}]};
+  const many={blocks:[series,{...series,id:'b',unit:'元'},explanation]};
+  for(const [spec,q] of [[raw,ask],[conflict,question],[wrong,question],[many,question]]){
+    const plan=planAnswer(spec,{question:q});
+    assert.equal(plan.decision.action,'clarify');
+    assert.deepEqual(plan.spec.blocks,spec.blocks);
+  }
+  const targeted=planAnswer(many,{question,blockId:'sales'});
+  assert.equal(check(targeted).items.length,5);
+  assert.deepEqual(targeted.spec.blocks.slice(1),many.blocks.slice(1));
+  const r=planAnswer(raw,{question:'只要文字，告诉我涨幅。'});
+  assert.deepEqual(r.spec.blocks,[explanation]);
+  assert.equal(r.decision.action,'text');
+});
+
+test('a revised dataset recalculates from original rows, without compounding percentages',()=>{
+  const data={datasets:{s:{items:series.items,unit:'个'}},blocks:[{id:'plot',type:'trend',dataRef:'s'},explanation]};
+  const q={question:facts+'哪月的增量最大？'};
+  const first=planAnswer(data,q);
+  assert.deepEqual(check(first).items.map(x=>x.value),[39,-17,44,13,31]);
+  const changed=structuredClone(data.datasets);
+  changed.s.items[2].value=168;
+  const next=resolvePage({mode:'patch',datasets:changed},data);
+  const result=planAnswer(next.spec,q,true);
+  assert.deepEqual(check(result).items.map(x=>x.value),[39,3,24,13,31]);
+  assert.deepEqual(result.decision.analysis.highest,[0]);
+  assert.equal(data.datasets.s.items[2].value,148);
+  assert.equal(next.spec.blocks[0].dataRef,'s');
+  assert.equal(next.spec.datasets.s.items.length,6);
+});
+
+test('context prevents normalizing conversion rates that happen to sum to 100%',()=>{
+  const page={blocks:[{type:'donut',unit:'%',items:[{label:'自然',value:40},{label:'推广',value:60}]}]};
+  const r=planAnswer(page,{question:'比较渠道转化率'});
+  assert.equal(r.spec.blocks[0].type,'columns');
+  assert.ok(!chartOptions(r.spec.blocks[0]).includes('donut'));
+  assert.equal(page.blocks[0].type,'donut');
+});
+
+test('every JSON prefix draws only sealed pairs, without final conclusions or a temporary raw curve',async()=>{
+  const {previewPlanner}=await import('../dist/answer.js');
+  const {parsePartialJson}=await import('sayfig');
+  const body=JSON.stringify({blocks:[{type:'trend',id:'sales',measure:'value',unit:'个',items:series.items},explanation]});
+  const project=previewPlanner({question});
+  const counts=new Set();
+  for(let i=0;i<=body.length;i++){
+    const input=resolvePage(parsePartialJson(body.slice(0,i)),null,true);
+    if(!input?.spec.blocks?.length)continue;
+    const preview=project(input.spec).blocks[0];
+    if(!preview.items)continue;
+    assert.equal(preview.type,'columns');
+    assert.equal(preview.note,undefined);
+    const vs=preview.items.map(x=>+x.value.toFixed(2));
+    assert.deepEqual(vs,rates.slice(0,vs.length));
+    counts.add(vs.length);
+  }
+  assert.deepEqual([...counts],[0,1,2,3,4,5]);
+  const text=previewPlanner({question:'只要文字，哪个月最多？'})(raw);
+  assert.deepEqual(text.blocks,[explanation]);
+});

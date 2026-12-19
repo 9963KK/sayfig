@@ -1,6 +1,6 @@
 // Run after npm run build with node examples/decisions.mjs.
 // These fixtures report what the local library does, without invoking a model.
-// The metric calculations are a reference for comparison, not a new public API.
+// The reference is calculated independently from the library's metric implementation.
 import {understand, resolvePage, validateSpec} from '../dist/index.js';
 import {chartOptions, composeBlock} from '../dist/chat/charts.mjs';
 
@@ -50,7 +50,7 @@ export const checks = [
     const page = resolvePage({blocks:[block]});
     const committed = page?.spec.blocks?.[0];
     const view = committed && composeBlock(committed,'auto','auto',true);
-    return {name,question,block,decision,strict,offered,view,warnings:page?.warnings??[]};
+    return {name,question,block,decision,strict,offered,view,warnings:page?.warnings??[],adjustments:page?.adjustments??[]};
   } catch(error) {
     return {name,question,block,decision,strict,offered,warnings:[error.message]};
   }
@@ -59,11 +59,11 @@ export const checks = [
 if (typeof window === 'undefined') {
   console.table(compareSales().map(({question,decision,name,peak})=>({
     问题:question, 本地选图:decision.block?.type??decision.action,
-    本地数列:decision.block?.items?.map(x=>x.value).join(' '), 参照指标:name, 参照最大值:peak
+    本地数列:decision.block?.items?.map(x=>Number(x.value.toFixed(2))).join(' '), 参照指标:name, 参照最大值:peak
   })));
-  console.table(checks.map(({name,decision,strict,offered,view,block,warnings})=>({
+  console.table(checks.map(({name,decision,strict,offered,view,block,warnings,adjustments})=>({
     用例:name, 本地判断:decision.action, 严格校验:strict.length?'拒绝':'通过',
     菜单提供原图型:offered, 默认提交:view?.type??'无图',
-    输入条数:block.items.length, 提交条数:view?.items?.length??0, 警告:warnings.length
+    输入条数:block.items.length, 提交条数:view?.items?.length??0, 自动调整:adjustments?.length??0, 警告:warnings.length
   })));
 }

@@ -32,4 +32,13 @@ export function md(raw: unknown) {
 export const num = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? v : null);
 /** 大数加千分位；其余保留 6 位有效数字（余额 9.999596 显示 9.9996，不能四舍五入成 10；扣费 0.000404 不能显示成 0） */
 export const fmt = (v: number) => (Math.abs(v) >= 1000 ? v.toLocaleString('zh-CN', { maximumFractionDigits: 2 }) : String(Number(v.toPrecision(6))));
+/** Keep chart labels distinct when two percentages would otherwise look tied. */
+export function rateFormatter(values:number[]) {
+  const all=[...new Set(values.filter(Number.isFinite))];
+  for (let digits=2;digits<=8;digits++) {
+    const show=(v:number)=>String(Number(v.toFixed(digits)));
+    if (all.every(x=>!x || show(x)!=='0') && new Set(all.map(show)).size===all.length) return show;
+  }
+  return (v:number)=>String(v);
+}
 export const list = (p: Record<string, any>, key = 'items') => (Array.isArray(p?.[key]) ? p[key].filter((x: unknown) => x && typeof x === 'object') : []);

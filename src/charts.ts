@@ -26,7 +26,7 @@ export const CHARTS=`
 :host([theme]:not([theme=classic])) .bar .v{min-width:54px}
 .chart .legend-text{margin:0}
 .col-scroll{overflow-x:auto;padding:0 2px}
-.col-graph{position:relative;display:flex;min-width:calc(var(--n)*55px);height:clamp(144px,24cqi,175px);margin:28px 0 var(--col-tail,57px);background:linear-gradient(to bottom,transparent calc(100% - 1px),var(--gb-line) 1px) left top/100% 25%}
+.col-graph{position:relative;display:flex;min-width:calc(var(--n)*max(55px,var(--pitch)));height:clamp(144px,24cqi,175px);margin:28px 0 var(--col-tail,57px);background:linear-gradient(to bottom,transparent calc(100% - 1px),var(--gb-line) 1px) left top/100% 25%}
 .col-graph.positive{--col-tail:32px;--col-offset:8px}
 .col-graph:before{position:absolute;content:"";bottom:var(--zero);inset-inline:0;height:1px;background:var(--gb-fg3);opacity:.6}
 .col-cell{flex:1;min-width:0;position:relative;font-size:.83rem;text-align:center}
@@ -34,6 +34,10 @@ export const CHARTS=`
 .col-cell span{top:calc(100% + var(--col-offset,34px));color:var(--gb-fg2)}
 .stick{width:min(48px,58%);position:absolute;left:50%;transform:translateX(-50%);border-radius:var(--soft-radius) var(--soft-radius) 0 0;background:color-mix(in srgb,var(--gb-accent) 56%,var(--gb-tile));transition:height .26s}
 .stick.max,.col-cell:hover .stick{background:var(--gb-accent)}
+.block[data-edition=auto] .col-scroll[data-metric=rate]{--gb-accent:#087751}
+.block[data-edition=auto] .col-scroll[data-metric=rate] .stick{border-radius:22px 0 0 0}
+.block[data-edition=auto] .col-scroll[data-metric=delta]{--gb-accent:#ce391e}
+.block[data-edition=auto] .col-scroll[data-metric=delta] .stick{border-radius:0}
 .ring,.radar{display:grid;grid-template-columns:minmax(156px,40%) minmax(0,1fr);align-items:center;gap:30px}
 .ring-wrap{display:grid;place-items:center;max-width:215px;width:100%;justify-self:center}
 .ring-wrap>*{grid-area:1 / 1;min-width:0}
@@ -79,7 +83,7 @@ export const CHARTS=`
   :host([theme]:not([theme=classic])) .cmp :is(td,th){padding:9px 8px;font-size:.8rem}
   .ring,.radar{grid-template-columns:1fr;gap:15px}.ring-wrap,.radar svg{max-width:178px}
   .heat{gap:3px}.tile{padding:4px 0}.tile small{font-size:.68rem}.tile b{font-size:.83rem}
-  .col-graph{min-width:calc(var(--n)*35px);height:145px}.col-cell{font-size:.7rem}
+  .col-graph{min-width:calc(var(--n)*var(--pitch));height:145px}.col-cell{font-size:.7rem}
   .meter{gap:7px;font-size:.81rem}.meter b{min-width:38px}
 }
 @media (prefers-reduced-motion: reduce){.stick{transition:none}}

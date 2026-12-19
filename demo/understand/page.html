@@ -33,6 +33,46 @@ textarea{resize:vertical;min-height:116px;font-size:15px;font-variant-numeric:ta
 #reason{color:#5a5d58;margin:12px 0 17px;font-size:15px;min-height:1.6em}
 #stage{min-height:268px;background:#f9f8f2;border-radius:18px;padding:22px;display:grid;align-items:center;overflow-wrap:anywhere;grid-template-columns:minmax(0,1fr);--bg:#f9f8f2;--fg:#191b20;--line:#d3d3c8;--btn:#1844c2;--fg-2:#313431;--fg-3:#5a5c54;--tile:#efeee7}
 #stage p{font-size:18px;margin:12px 0;white-space:pre-wrap}
+[hidden]{display:none!important}
+#comparisons{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));padding:24px 0;border-bottom:1px solid #dcdcd4;gap:0}
+#comparisons button{display:grid;align-items:center;grid-template-columns:auto minmax(0,1fr);text-align:left;padding:12px clamp(10px,2vw,26px);gap:0 18px;position:relative}
+#comparisons button:first-child{padding-left:0}
+#comparisons button:last-child{padding-right:0}
+#comparisons button+button{border-left:1px solid #dcdcd4}
+#comparisons b{grid-column:1;font-size:clamp(21px,2.65vw,33px);letter-spacing:-.05em;font-weight:730;font-variant-numeric:tabular-nums;line-height:1.2}
+#comparisons b small{font-size:.51em;margin-left:3px;letter-spacing:0}
+#comparisons span{font-size:14px;font-weight:600}
+#comparisons em{font-size:13px;color:#666960;font-style:normal;max-width:12em}
+#comparisons svg{width:100%;height:88px;grid-column:2;grid-row:1/4;overflow:visible}
+#comparisons button:hover b,#comparisons [aria-pressed=true] b{color:var(--paint)}
+#comparisons [aria-pressed=true]:after{content:"";height:3px;position:absolute;bottom:-25px;left:7%;right:7%;background:var(--paint)}
+#comparisons button:first-child:after{left:0}
+#comparisons button:last-child:after{right:0}
+@media(prefers-reduced-motion:no-preference){#comparisons path{transition:d .2s,fill .2s}#comparisons b{transition:color .2s}}
+#whatif{margin:22px 0 8px}
+#whatif output{font-weight:600;font-variant-numeric:tabular-nums}
+#whatif input{padding:0;accent-color:#192edf;border:0;margin:9px 0;width:100%;cursor:ew-resize;background:transparent;min-height:20px}
+#whatif button,#choose button{font-size:13px;padding:4px 11px;border:1px solid #dbdcd3;border-radius:18px}
+#whatif button:hover,#choose button:hover{background:white;border-color:#aaaaa2}
+#whatif p{font-size:13px;color:#61635d;margin:5px 0}
+#choose{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}
+.basis-table{max-width:100%;overflow:auto;margin-top:12px}
+.basis-table table{font-size:14px;color:#202326;width:100%;border-collapse:collapse;white-space:nowrap;font-variant-numeric:tabular-nums;text-align:right}
+.basis-table th,.basis-table td{padding:7px 5px;border-bottom:1px solid #dfdfd6}
+.basis-table th{font-weight:500;color:#62655e}
+.basis-table th:first-child{text-align:left}
+.basis-table td[data-winner]{color:#1f44c8;font-weight:700}
+.basis-hint{display:block;margin-top:9px;font-size:12px}
+@media(max-width:930px){
+ #comparisons{padding:14px 0}
+ #comparisons button{display:flex;flex-direction:column;align-items:start;padding:2px clamp(6px,2vw,17px);gap:4px}
+ #comparisons b{font-size:clamp(18px,5vw,26px);white-space:nowrap}
+ #comparisons span,#comparisons em{font-size:12px}
+ #comparisons svg{order:-1;max-width:160px;height:clamp(49px,13vw,70px);margin-bottom:3px}
+ #comparisons [aria-pressed=true]:after{bottom:-15px}
+ #whatif{margin:15px 0 0}
+ .basis-table table{font-size:12px}
+}
 details{margin-top:19px;color:#61635d;font-size:13px}summary{list-style:none;cursor:pointer;justify-content:start;gap:7px}summary:before{content:'＋'}details[open] summary:before{content:'－'}summary::-webkit-details-marker{display:none}
 pre{padding:18px;border:1px solid #e1e1d9;white-space:pre-wrap;overflow-wrap:anywhere;border-radius:12px;color:#333736;background:white;font:13px/1.55 monospace}
 footer{border-top:1px solid #dcdcd4;padding:20px 0 30px;font-size:13px;color:#626460;flex-wrap:wrap}
@@ -43,8 +83,9 @@ footer{border-top:1px solid #dcdcd4;padding:20px 0 30px;font-size:13px;color:#62
   <nav><a href="https://9963kk.github.io/sayfig/">开始对话</a><a href="https://9963kk.github.io/sayfig/features/">功能清单</a><a href="https://github.com/9963KK/sayfig">GitHub ↗</a></nav>
 </header>
 <main>
-  <div class="intro"><h1>同一组数据，你想看什么？</h1><p>试着换个问法，看看 Sayfig 怎么选图。也可以粘贴自己的数据。</p></div>
+  <div class="intro"><h1>同一组数据，你想看什么？</h1><p id="intro">销量最高的月份，增量和增长率也最高吗？点选下方三幅图，看看差别。</p></div>
   <div class="switch" id="cases" role="group" aria-label="示例"></div>
+  <div id="comparisons" role="group" aria-label="用同一组记录比较三种指标" hidden></div>
   <div class="workspace">
     <section>
       <label for="question">你的问题</label>
@@ -52,11 +93,18 @@ footer{border-top:1px solid #dcdcd4;padding:20px 0 30px;font-size:13px;color:#62
       <div id="asks" role="group" aria-label="切换问法"></div>
       <div class="row"><label for="answer">回答原文或数据</label><button id="reset">恢复示例</button></div>
       <textarea id="answer" maxlength="10000" rows="6" placeholder="每行一项，例如 周一 12 页"></textarea>
+      <div id="whatif" hidden>
+        <div class="row"><label for="march">三月卖出 <output for="march" id="amount"></output> 个</label><button id="revise">改为 168 个</button></div>
+        <input type="range" id="march" min="80" max="260" step="1" value="148">
+        <p>拖动看看，哪些月份的增量和增长率会跟着变？</p>
+      </div>
     </section>
     <section id="visual" aria-label="展示建议">
       <div class="row"><h2 id="status" aria-live="polite"></h2><button id="save" hidden>↓ 下载 PNG</button></div>
       <p id="reason"></p>
+      <div id="choose" hidden></div>
       <div id="stage"></div>
+      <details id="calculation" hidden><summary>逐月核对计算依据</summary><div id="basis"></div></details>
       <details><summary>查看判断结果与原始数值</summary><pre id="output"></pre></details>
     </section>
   </div>

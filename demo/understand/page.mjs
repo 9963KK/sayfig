@@ -1,9 +1,13 @@
 import {mountMessage,understand} from '../../dist/chat.js';
 import {chartNames} from '../../dist/chat/charts.mjs';
+import {comparison} from './comparison.mjs';
+import {metricTable,metricNames} from '../metric-table.mjs';
+import {sequence} from '../../dist/relations.js';
 
 const samples=[
   ['面包店销量','1月 126 个，2月 165 个，3月 148 个，4月 192 个，5月 205 个，6月 236 个。',[
-    ['看趋势','上半年的销量走势如何？'],['比高低','哪个月卖得最多？'],['看占比','每个月占半年总销量的比例是多少？'],['只看文字','只用文字告诉我结果。']]],
+    ['看趋势','上半年的销量走势如何？'],['比高低','哪个月卖得最多？'],['看占比','每个月占半年总销量的比例是多少？'],['只看文字','只用文字告诉我结果。'],
+    ['增量','哪个月比上月多卖的个数最多？'],['增长率','哪个月环比增长率最高？'],['增长最快？','哪个月增长最快？']]],
   ['家庭开支','餐饮 420 元\n交通 120 元\n电影 80 元\n书籍 180 元',[
     ['看占比','各类开支的占比是多少？'],['比高低','哪项支出最高？'],['看趋势','这组支出有什么变化趋势？']]],
   ['渠道转化','搜索 12%，广告 8%，好友邀请 25%。',[
@@ -19,7 +23,19 @@ const $=s=>document.querySelector(s);
 const stage=$('#stage'),question=$('#question'),answer=$('#answer'),save=$('#save');
 const names={...chartNames,progress:'进度条',steps:'步骤',diagram:'流程图',timeline:'时间线'};
 const goals={trend:'时间变化',compare:'数值比较',metrics:'独立指标',share:'部分与整体',progress:'完成进度',flow:'流程关系',steps:'操作顺序',timeline:'事件沿革'};
-let selected=0,message;
+let selected=0,message,metric;
+const intro=$('#intro').textContent;
+function ask(q){metric=undefined;question.value=q;show()}
+const compare=comparison($('#comparisons'),ask);
+const march=$('#march');
+const initial=samples[0][1];
+const revised=n=>initial.replace('3月 148 个','3月 '+n+' 个');
+function adjust(n){
+  answer.value=revised(n);
+  show();
+}
+march.oninput=()=>adjust(march.value);
+$('#revise').onclick=()=>adjust(march.value==='168'?148:168);
 function button(parent,title,click){
   const b=document.createElement('button');
   b.textContent=title;
@@ -27,7 +43,16 @@ function button(parent,title,click){
   parent.append(b);
 }
 function show(){
-  const result=understand({question:question.value,answer:answer.value});
+  const result=understand({question:question.value,answer:answer.value,metric});
+  compare(selected===0?answer.value:null,result);
+  const current=answer.value.match(/3月 (\d+) 个/)?.[1];
+  const adjustable=selected===0 && current>=80 && current<=260 && answer.value===revised(current);
+  $('#whatif').hidden=!adjustable;
+  if(adjustable){
+    march.value=current;
+    $('#amount').value=current;
+    $('#revise').textContent=current==='168'?'改回 148 个':'改为 168 个';
+  }
   $('#visual').dataset.state=result.action;
   const title=$('#status');
   title.textContent=result.block?names[result.block.type]:(result.action==='text'?'保留文字':'需要补充信息');
@@ -37,6 +62,15 @@ function show(){
     title.append(goal);
   }
   $('#reason').textContent=result.reason;
+  const choices=$('#choose');
+  choices.replaceChildren();
+  choices.hidden=!result.choices;
+  for(const id of result.choices??[])button(choices,'看'+metricNames[id],()=>{metric=id;show()});
+  const table=$('#basis');
+  table.replaceChildren();
+  if(result.analysis && sequence(result.analysis.input).timed)
+    metricTable(table,result.analysis,result.focus==='lowest');
+  $('#calculation').hidden=!table.childElementCount;
   $('#output').textContent=JSON.stringify(result,null,2);
   [...$('#asks').children].forEach((b,i)=>b.setAttribute('aria-pressed',samples[selected][2][i][1]===question.value));
   save.hidden=!result.block;
@@ -56,17 +90,19 @@ function show(){
 }
 function load(i){
   selected=i;
+  metric=undefined;
+  $('#intro').textContent=i===0?intro:'试着换个问法，看看 Sayfig 怎么选图。也可以粘贴自己的数据。';
   [...$('#cases').children].forEach((b,k)=>b.setAttribute('aria-pressed',k===i));
   const [,data,asks]=samples[i];
   $('#asks').replaceChildren();
-  for(const [label,q] of asks)button($('#asks'),label,()=>{question.value=q;show()});
+  for(const [label,q] of asks)button($('#asks'),label,()=>ask(q));
   answer.value=data;
   question.value=asks[0][1];
   show();
 }
 samples.forEach(([label],i)=>button($('#cases'),label,()=>load(i)));
 $('#reset').onclick=()=>load(selected);
-question.oninput=answer.oninput=show;
+question.oninput=answer.oninput=()=>{metric=undefined;show()};
 save.onclick=async()=>{
   save.disabled=true;
   try{await message.downloadPNG({block:0,filename:'Sayfig'})}

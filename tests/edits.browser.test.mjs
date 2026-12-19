@@ -741,3 +741,128 @@ test('chat supplements a finished text reply once, preserves sources and origina
     assert.equal(requests.length,3);
   }finally{await p.close()}
 });
+
+test('contextual streaming projects sealed changes, preserves raw data and follows chart ids across edits',async()=>{
+  const p=await browser.newPage({viewport:{width:780,height:820},reducedMotion:'reduce'});
+  p.on('pageerror',e=>errors.push(e.message));
+  try{
+    await p.setContent('<article></article>');
+    await p.addScriptTag({content:await readFile(new URL('../dist/sayfig-chat.global.js',import.meta.url),'utf8')});
+    const result=await p.evaluate(async()=>{
+      const items=[126,165,148,192,205,236].map((value,i)=>({label:i+1+'月',value}));
+      const raw={type:'trend',id:'a',unit:'个',measure:'value',items};
+      const other={type:'columns',id:'b',unit:'页',items:items.slice(0,2)};
+      const text={id:'note',type:'text',text:'保留正文'};
+      const m=Sayfig.mountMessage(document.querySelector('article'),{context:{question:'月增量最大的是哪月？',blockId:'a'}});
+      const root=m.board.shadowRoot,labels=()=>[...root.querySelectorAll('.col-cell b')].map(e=>e.textContent);
+      const serialized=JSON.stringify({blocks:[raw,text]});
+      const first=m.begin();
+      first.write(serialized.slice(0,serialized.indexOf('148')+2));first.flush();
+      const early=labels();
+      const earlyPeak=!!root.querySelector('.stick.max');
+      first.write(serialized.slice(serialized.indexOf('148')+2));first.finish();
+      const final=labels(),liveData=m.snapshot.blocks[0].items.map(x=>x.value);
+      const note=root.querySelector('.text');
+      const prev=m.snapshot;
+      const edited=m.render({mode:'patch',patches:[{id:'a',path:'/items/2/value',value:168}]});
+      const changed=labels(),winners=m.plan.decision.analysis.highest;
+      m.setMetric('growthRate');
+      const rates=labels();
+      const png=await createImageBitmap(await m.toPNG({block:'a',scale:1}));
+      m.render({blocks:[raw,other,text]});
+      m.setView('a',{chart:'columns',style:'swiss'});
+      m.setView('b',{chart:'chart',style:'abstract'});
+      m.render({mode:'update',blocks:[{keep:1},{keep:0},{keep:2}]});
+      const beforeCancel=m.plan;
+      const attempt=m.begin();
+      attempt.write('{"blocks":[{"type":"text","text":"临时"}]}');attempt.flush();attempt.cancel();
+      const restored=JSON.stringify(m.plan)===JSON.stringify(beforeCancel);
+      const mapped=[...root.querySelectorAll('.gb>.block')].map(x=>[x.dataset.type,x.dataset.edition??'']);
+      const committed=m.snapshot.blocks[1].items.length;
+      m.destroy();
+      return {early,earlyPeak,final,liveData,changed,winners,rates,width:png.width,mapped,restored,committed,
+        original:prev.blocks[0].items[2].value,edited:edited.spec.blocks[0].items[2].value,prose:note.textContent};
+    });
+    assert.deepEqual(result.early,['39']);
+    assert.equal(result.earlyPeak,false);
+    assert.deepEqual(result.final,['39','-17','44','13','31']);
+    assert.deepEqual(result.liveData,[126,165,148,192,205,236]);
+    assert.deepEqual(result.changed,['39','3','24','13','31']);
+    assert.deepEqual(result.winners,[0]);
+    assert.deepEqual(result.rates,['30.95','1.82','14.29','6.77','15.12']);
+    assert.deepEqual(result.mapped,[['chart','abstract'],['columns','swiss'],['text','']]);
+    assert.ok(result.width>0 && result.restored);
+    assert.equal(result.original,148);
+    assert.equal(result.edited,168);
+    assert.equal(result.committed,6);
+    assert.equal(result.prose,'保留正文');
+  }finally{await p.close()}
+});
+
+test('comparison study on mobile recomputes the winning month and lets readers resolve ambiguous growth',async()=>{
+  const p=await browser.newPage({viewport:{width:320,height:740},reducedMotion:'reduce'});
+  p.on('pageerror',e=>errors.push(e.message));
+  try{
+    await p.setContent(await readFile(new URL('../demo/understand.html',import.meta.url),'utf8'));
+    const winners=()=>p.locator('#comparisons em').allTextContents();
+    assert.deepEqual(await winners(),['6月','4月','2月']);
+    await p.click('#comparisons [data-metric=delta]');
+    await p.click('#revise');
+    assert.deepEqual(await winners(),['6月','2月','2月']);
+    await p.click('#calculation summary');
+    assert.equal(await p.locator('#basis [data-winner]').innerText(),'39个');
+    await p.click('#revise');
+    await p.locator('#asks button').last().click();
+    assert.equal(await p.locator('#visual').getAttribute('data-state'),'clarify');
+    await p.locator('#choose button').last().click();
+    assert.equal(await p.locator('#stage .col-cell b').first().textContent(),'30.95');
+    assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+    await p.fill('#answer','1月 150 个，3月 120 个。');
+    assert.ok(await p.locator('#whatif').isHidden());
+    assert.ok(await p.locator('#comparisons').isHidden());
+  }finally{await p.close()}
+});
+
+test('a chat visitor can inspect all three metrics locally, save the original reply and restore the selection',async()=>{
+  const p=await browser.newPage({viewport:{width:390,height:845},reducedMotion:'reduce'});
+  p.on('pageerror',e=>errors.push(e.message));
+  const url='https://9963kk.github.io/sayfig/';
+  const requests=[];
+  try{
+    const body=await readFile(new URL('../demo/chat.html',import.meta.url),'utf8');
+    const output={blocks:[
+      {type:'columns',unit:'%',items:[31,-10.3,29.7,6.8,15.1].map((value,i)=>({label:i+2+'月',value}))},
+      {type:'text',text:'2 月增长率最高。'}
+    ],sources:[{title:'面包店账本',url:'https://example.org/data'}]};
+    await p.route(url,r=>r.fulfill({body,contentType:'text/html'}));
+    await p.route('https://jcchapi.com/api/sayfig/chat',r=>{
+      requests.push(r.request().postDataJSON());
+      return r.fulfill({contentType:'text/event-stream',body:'event: done\ndata: '+JSON.stringify({output})+'\n\n',
+        headers:{'access-control-allow-origin':'https://9963kk.github.io'}});
+    });
+    await p.goto(url);
+    await p.fill('#input','一家面包店一到六月分别卖出 126、165、148、192、205、236 个可颂。哪个月环比增长率最高？');
+    await p.click('#send');
+    await p.waitForSelector('.message-actions');
+    assert.equal(requests[0].planning,'metrics-v1');
+    assert.equal(requests[0].search,true);
+    assert.equal(await p.locator('.col-cell b').first().innerText(),'30.95');
+    await p.click('.sources:not(.basis) summary');
+    const text=await p.locator('gen-board .text').elementHandle();
+    await p.click('.basis summary');
+    await p.click('button[data-metric=delta]');
+    assert.deepEqual(await p.locator('.col-cell b').allTextContents(),['39','-17','44','13','31']);
+    assert.equal(await p.locator('.basis [data-winner]').textContent(),'44个');
+    assert.equal(await p.locator('.sources:not(.basis) a').innerText().then(x=>x.includes('面包店账本')),true);
+    assert.equal(await text.evaluate(node=>node.isConnected),true);
+    assert.equal(await p.locator('gen-board .save-image').count(),1);
+    const saved=await p.evaluate(()=>JSON.parse(localStorage.getItem('sayfig.chat.v1'))[0].turns[0]);
+    assert.deepEqual(saved.page.blocks,output.blocks);
+    assert.equal(saved.metric,'delta');
+    await p.reload();
+    await p.click('#open');
+    await p.click('.saved button:first-child');
+    assert.deepEqual(await p.locator('.col-cell b').allTextContents(),['39','-17','44','13','31']);
+    assert.equal(requests.length,1);
+  }finally{await p.close()}
+});

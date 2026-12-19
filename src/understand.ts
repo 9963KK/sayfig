@@ -1,6 +1,8 @@
 import { period, readFacts, type Facts } from './facts.js';
 import { isTotal, isRate, sequence, shareProblem } from './relations.js';
 import { validateSpec } from './tool.js';
+import { calculateMetric, requestedMetric, wantsRawTrend, wantsMinimum, type Analysis, type Metric } from './metrics.js';
+import { rateFormatter } from './text.js';
 import type { BlockSpec } from './types.js';
 
 export type { Facts, Observation } from './facts.js';
@@ -11,21 +13,31 @@ export type InformationInput = {
   answer?: string;
   /** An application's explicit observations take precedence over text extraction. */
   data?: Facts;
+  /** Explicit host selection, useful for disambiguation and non-Chinese questions. */
+  metric?: Metric;
 };
 type Source = 'data' | 'question' | 'answer' | 'none';
-export type Decision = { intent: Intent; source: Source; reason: string } & (
+export type Decision = { intent: Intent; source: Source; reason: string;
+  analysis?: Analysis; /** May differ from analysis.metric for a combined question. */
+  displayedMetric?: Metric; choices?: Metric[]; focus?: 'highest'|'lowest';
+} & (
   { action: 'render'; block: BlockSpec } | { action: 'text' | 'clarify'; block?: never }
 );
 
 const noChart = /只(?:要|用|需|需用|能用)?(?:纯)?(?:文字|文本)|不用(?:画|图)|(?:不要|无需|不必|别)(?:再|给我|用|生成|展示|显示)?(?:画|绘|图|作图|可视化)|纯文本|翻译|润色|改写|写(?:一)?(?:首|篇|封)|\b(?:text only|no charts?|without (?:a )?(?:chart|graph)|translate|rewrite)\b/i;
 const visual = /画(?:出|一|图|成|个)|绘制|可视化|图表|[折柱条饼环线状形程]图|花束|拼图|\b(?:plot|chart|visualize|graph)\b/i;
 
+export function prefersText(q:string) {
+  const request=q.replace(/(?:不要|不想|别|不能)(?:只|仅)(?:给我|用|要)?(?:纯)?(?:文字|文本)/g,'');
+  return noChart.test(request) || /(?:只需要|只想要|只输出|只保留|仅(?:用|需|给我|需要)?)(?:纯)?(?:文字|文本)|不需要(?:作图|画|图|可视化)/.test(request);
+}
+
 function intentOf(q:string):Intent | undefined {
-  if (noChart.test(q)) return 'text';
+  if (prefersText(q)) return 'text';
   if (/流程图|分支|依赖关系|数据流|flowchart/i.test(q)) return 'flow';
   if (/时间线|沿革|大事记|timeline/i.test(q)) return 'timeline';
   if (/步骤|操作顺序|怎么做|流程|分步|\bsteps\b/i.test(q)) return 'steps';
-  if (/占比|占.{0,20}(?:多少|比例|几成)|构成|份额|饼图|环形图|几何拼图|比例分布|\b(?:share|breakdown|proportions?)\b/i.test(q)) return 'share';
+  if (/占比|占.{0,20}(?:多少|比例|几成|百分之几)|构成|份额|饼图|环形图|几何拼图|比例分布|\b(?:share|breakdown|proportions?)\b/i.test(q)) return 'share';
   if (/进度|完成率|达成率|\bprogress\b/i.test(q)) return 'progress';
   if (/趋势|走势|变化|增长最多|环比|折线|\btrend\b/i.test(q)) return 'trend';
   if (/比较|对比|排名|排行|高低|最[高低多少大小]|柱状|条形|哪[项个天家]|谁更|\b(?:compare|rank|highest|lowest)\b/i.test(q)) return 'compare';
@@ -62,7 +74,7 @@ function structure(intent:'flow'|'steps'|'timeline', source:Source, text:string)
   return draw(intent,source,intent==='steps'?'编号连续，按原顺序呈现每个动作。':'每个日期都对应一件事，保留原文的事件顺序。',{type:intent,items});
 }
 
-function numeric(data:Facts, source:Source, requested:Intent|undefined, question:string, answer=''):Decision {
+function numeric(data:Facts, source:Source, requested:Intent|undefined, question:string, answer='', explicit?:Metric):Decision {
   const {items,relation} = data;
   const intent = requested ?? 'compare';
   if (!Array.isArray(items) || !items.length || items.length>84 || (data.unit!==undefined && typeof data.unit!=='string') || items.some(x=>
@@ -77,8 +89,49 @@ function numeric(data:Facts, source:Source, requested:Intent|undefined, question
   if (units.size>1 && units.has('')) return clarify(intent,source,'有些项目缺少单位，请先确认各项的计量单位。');
   const unit = [...units][0];
   const series = items.map(({label,value})=>({label,value}));
-  const values = {items:series,...(unit?{unit}:{}),...(relation?{relation}:{}),
-    ...(isRate(question+'\n'+answer) && /[%％]/.test(unit) ? {measure:'rate'}:{})};
+  const measure = data.measure ?? (isRate(question+'\n'+answer) && /[%％]/.test(unit) ? 'rate':undefined);
+  const values = {items:series,...(unit?{unit}:{}),...(relation?{relation}:{}),...(measure?{measure}:{})};
+  const metric = explicit ?? requestedMetric(question);
+  if (metric==='ambiguous') return {...clarify('compare',source,'要比较多了多少，还是相对上期增长了百分之几？'),
+    choices:['delta','growthRate']};
+  if (metric && metric!=='value') {
+    if (requested==='share') return clarify('share',source,'请分别指定要比较的变化和要计算份额的整体。');
+    const {grain} = sequence(items);
+    if (data.measure!==metric && ((/同比/.test(question) && grain!=='year') ||
+        (/比上(?:个|一)?月|月环比/.test(question) && !['month','year-month'].includes(grain??''))))
+      return clarify('compare',source,'记录的日期和所问基期不匹配，请提供对应的上月或上年同期数据。');
+    if (/百分点/.test(question) && !/[%％]/.test(unit) && data.measure!=='delta')
+      return clarify('compare',source,'要比较相差几个百分点，请提供同一指标的百分数。');
+    const result=calculateMetric(data,metric);
+    if (!result.ok) return clarify('compare',source,result.reason);
+    const {analysis}=result;
+    const rawTrend = !explicit && analysis.computed && wantsRawTrend(question);
+    const showLine = /趋势|走势|折线|trend/i.test(question);
+    const points = rawTrend ? series : analysis.points.map(({label,value})=>({label,value}));
+    const type = points.length>16?'heatmap':showLine && points.length>1?'trend':/条形图|横条图/.test(question) && points.length<=10?'chart':'columns';
+    const monthly=grain==='month' || grain==='year-month';
+    const title=metric==='growthRate'?(monthly?'月环比增长率':'相邻增长率'):
+      analysis.unit==='个百分点'?'百分点变化':monthly?'月增量':'相邻增量';
+    const minimum=wantsMinimum(question);
+    const extreme=(minimum?analysis.lowest:analysis.highest).map(i=>analysis.points[i]);
+    const names=extreme.map(x=>x.label).join('、');
+    const value=extreme[0].value;
+    const formatted = metric==='growthRate'?Number(rateFormatter(analysis.points.map(p=>p.value))(value)):value;
+    const end = minimum?'最低':'最高';
+    const highlight = names+(extreme.length>1?'并列':'')+end+'，'+(formatted!==value?'约 ':'')+formatted+analysis.unit;
+    const [i,j]=extreme[0].rows;
+    const before=items[i].value;
+    const example=analysis.computed ? (metric==='growthRate'?
+      '（'+items[j].value+' − '+before+'）÷ '+before+' × 100%' : items[j].value+' − '+before) : '';
+    const reason = (rawTrend?'图中保留原始走势。':'')+names+'的'+title+(extreme.length>1?'并列':'')+end+'。'+(extreme.length>1?'以'+extreme[0].label+'为例，':'')+
+      (example ? example+(formatted!==value?' ≈ ':' = ') : '原记录为 ')+formatted+analysis.unit+'。';
+    const note = analysis.formula+' · '+highlight;
+    const block = rawTrend ? {...values,type} : {type,items:points,unit:analysis.unit,measure:metric,
+      ...(minimum?{focus:'lowest'}:{}),
+      title,note:note.length<=80 ? note : analysis.formula};
+    return {...draw(showLine?'trend':'compare',source,reason,block),analysis,displayedMetric:rawTrend?'value':metric,
+      focus:minimum?'lowest':'highest'};
+  }
   if (items.some(x=>x.target!==undefined) || intent==='progress') {
     if (units.size>1 || items.some(x=>x.target===undefined || x.target<=0 || x.value<0))
       return clarify('progress',source,'进度需要每项的实际值和正数目标，两者的单位要一致。');
@@ -107,26 +160,30 @@ function numeric(data:Facts, source:Source, requested:Intent|undefined, question
     const ring = /环形图|饼图/.test(question) || (items.length<=4 && !/占比条/.test(question));
     return draw('share',source,'问题关注各项占整体的份额，保留原值并标出比例。',{...values,type:ring?'donut':'segments'});
   }
+  const comparison=calculateMetric(data,'value');
+  const info=comparison.ok?{analysis:comparison.analysis,displayedMetric:'value' as const,
+    focus:wantsMinimum(question)?'lowest' as const:'highest' as const}:{};
   if (trend) {
     if (!ordered) return clarify('trend',source,'趋势需要先后顺序，请提供时间或明确的排列顺序。');
     if (gaps)
       return clarify('trend',source,gaps);
-    if (items.length>16) return draw('trend',source,'记录较多，用色块按原顺序呈现每项高低。',{...values,type:'heatmap'});
-    return draw('trend',source,'要看相邻记录如何变化，按顺序连接各个数值。',{...values,type:'trend'});
+    if (items.length>16) return {...draw('trend',source,'记录较多，用色块按原顺序呈现每项高低。',{...values,type:'heatmap'}),...info};
+    return {...draw('trend',source,'要看相邻记录如何变化，按顺序连接各个数值。',{...values,type:'trend'}),...info};
   }
-  if (items.length>16) return draw('compare',source,'柱状图最多容纳 16 项，改用色块保留全部 '+items.length+' 项及其原值。',{...values,type:'heatmap'});
+  if (items.length>16) return {...draw('compare',source,'柱状图最多容纳 16 项，改用色块保留全部 '+items.length+' 项及其原值。',{...values,type:'heatmap'}),...info};
   const type = /柱状图|柱形图/.test(question) || items.length>10 || (timed && !/条形图|横条图/.test(question)) ? 'columns' : 'chart';
-  return draw('compare',source,'要比较大小，让每项从同一条基线出发，保留原来的排列顺序。',{...values,type});
+  return {...draw('compare',source,'要比较大小，让每项从同一条基线出发，保留原来的排列顺序。',{...values,type,
+    ...(wantsMinimum(question)?{focus:'lowest'}:{})}),...info};
 }
 
 /** Local, deterministic decision for one completed set of facts. No DOM or model call. */
-export function understand({question,answer='',data}:InformationInput):Decision {
-  const requested = intentOf(question);
+export function understand({question,answer='',data,metric}:InformationInput):Decision {
+  const requested = intentOf(question) ?? (metric || requestedMetric(question)?'compare':undefined);
   const text = (reason:string):Decision=>({action:'text',intent:'text',source:'none',reason});
   if (requested==='text') return text('这次需要直接给出文字或一个结果，保留原回答。');
   if (!data && /无法(?:核实|确认|确定|获取)|数据不(?:足|完整)|(?:仅为|以下为|假设|虚构)(?:示例|模拟|数据)|请(?:先)?(?:补充|提供)/.test(answer))
     return clarify(requested??'compare','none','回答提示信息尚未确认，请补充或核对数据。');
-  if (data) return numeric(data,'data',requested,question);
+  if (data) return numeric(data,'data',requested,question,'',metric);
   if (question.length>12000 || answer.length>12000 || /~~~|\x60\x60\x60/.test(question+answer))
     return text('内容过长或包含代码块，保留原文以免误读。');
   if (requested==='flow' || requested==='steps' || requested==='timeline') {
@@ -148,7 +205,7 @@ export function understand({question,answer='',data}:InformationInput):Decision 
   if (facts) {
     if (!requested && !visual.test(question) && !facts.items.every(i=>i.unit || period(i.label)))
       return text('这些数值的用途不明确，保留原文。');
-    return numeric(facts,q?'question':'answer',requested,question,answer);
+    return numeric(facts,q?'question':'answer',requested,question,answer,metric);
   }
   if (requested || visual.test(question))
     return clarify(requested??'compare','none','还缺少能直接绘制的记录，请提供名称、数值和单位。');

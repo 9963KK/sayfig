@@ -22,12 +22,15 @@ function numeric(type:string,description:string,min:number,max:number,render:Gen
 function columns(p:Props,c:Ctx){
   const xs=points(p,c),lo=Math.min(0,...xs.map(x=>x.value)),hi=Math.max(0,...xs.map(x=>x.value));
   const span=hi-lo||1,base=scale(-100*lo/span);
-  return `<div class="col-scroll"><div class="col-graph${lo===0?' positive':''}" style="--n:${xs.length};--zero:${base}%">`+
+  const highlight=(p.focus==='lowest'?Math.min:Math.max)(...xs.map(x=>x.value));
+  const measure=p.measure==='growthRate'?'rate':p.measure==='delta'?'delta':'value';
+  const width=Math.max(35,...xs.map(x=>c.fmt(x.value).length*7+10));
+  return `<div class="col-scroll" data-metric="${measure}"><div class="col-graph${lo===0?' positive':''}" style="--n:${xs.length};--zero:${base}%;--pitch:${width}px">`+
     xs.map((x,i)=>{
       const size=scale(Math.abs(x.value)/span*100);
       const pos=x.value<0?base-size:base;
       const edge=x.value<0?'top:calc(100% - '+pos+'% + 5px)':'bottom:calc('+scale(pos+size)+'% + 5px)';
-      return `<div class="col-cell" title="${full(x,p,c)}"><i class="stick ${!c.live&&x.value===hi?'max':''}" style="height:${size}%;bottom:${pos}%;--i:${i}"></i><b style="${edge}">${c.fmt(x.value)}</b><span>${c.esc(x.label)}</span></div>`;
+      return `<div class="col-cell" title="${full(x,p,c)}"><i class="stick ${!c.live&&x.value===highlight?'max':''}" style="height:${size}%;bottom:${pos}%;--i:${i}"></i><b style="${edge}">${c.fmt(x.value)}</b><span>${c.esc(x.label)}</span></div>`;
     }).join('')+'</div></div>'+unit(p,c);
 }
 function unit(p:Props,c:Ctx){return p.unit?'<span class="vis-unit">单位　'+c.esc(p.unit)+'</span>':''}

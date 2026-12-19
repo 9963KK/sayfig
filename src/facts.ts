@@ -1,3 +1,5 @@
+import type { Measure } from './metrics.js';
+
 /** Explicit evidence only. A malformed record invalidates the group, never just one row. */
 export type Observation = { label: string; value: number; unit?: string; target?: number };
 export type Facts = {
@@ -5,6 +7,8 @@ export type Facts = {
   unit?: string;
   /** Useful when the host knows the relationship but the labels are opaque. */
   relation?: 'ordered' | 'categories' | 'parts' | 'metrics';
+  /** What the numbers already represent, independent of the requested comparison. */
+  measure?: Measure;
 };
 
 const months = '一 二 三 四 五 六 七 八 九 十 十一 十二'.split(' ');
@@ -62,7 +66,10 @@ function table(lines:string[], sep:string):Facts | null {
   }
   const items = cells.map(([label,raw])=>row(label,raw,unit));
   if (items.length<2 || items.some(x=>!x)) return null;
-  return {items:items as Observation[]};
+  const measure = /增长率|增速|增长百分比|growth rate/i.test(head) ? 'growthRate' :
+    /增量|变化量|差值|delta/i.test(head) ? 'delta' :
+    /转化率|留存率|点击率|conversion rate/i.test(head) ? 'rate' : undefined;
+  return {items:items as Observation[],...(measure?{measure}:{})};
 }
 
 // Explicit month endpoints, a distribution marker and exactly one value per month.

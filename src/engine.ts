@@ -5,7 +5,7 @@ import { createComposer, type Panel } from './layouts.js';
 import { bindBlock } from './data.js';
 import { morph } from './morph.js';
 import { REGISTRY } from './components.js';
-import { esc, md, link, fmt, num, list } from './text.js';
+import { esc, md, link, fmt, num, list, rateFormatter } from './text.js';
 import { normalizeSpec } from './normalize.js';
 import { partTypes, seriesProblem } from './relations.js';
 import type { BoardSpec, Ctx } from './types.js';
@@ -63,7 +63,10 @@ export function createEngine(root: HTMLElement, opts: EngineOptions = {}) {
             html = values.length ? '<div class="pending-series ui">'+values.map(x=>
               '<span>'+esc(x.label)+' <b>'+fmt(x.value)+esc(x.unit??b.unit)+'</b></span>').join('')+
               '<small>正在核对数据…</small></div>' : comp.skeleton ?? '';
-          } else html = comp.empty?.(b, c) ? (isLive ? comp.skeleton ?? '' : '') : comp.render(b, c);
+          } else {
+            const context = b.measure==='growthRate' ? {...c,fmt:rateFormatter(list(b).map(x=>x.value))} : c;
+            html = comp.empty?.(b, context) ? (isLive ? comp.skeleton ?? '' : '') : comp.render(b, context);
+          }
         } catch (error) {
           // 自定义组件可能还缺字段，不让一个预览中断其它块。
           if (!isLive) throw error;
