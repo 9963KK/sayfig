@@ -331,19 +331,19 @@ test('chat streams a board, changes artwork locally, sends context and reopens i
     assert.equal(await p.locator('#choice').getAttribute('value'),'botanic');
     await p.fill('#input','周一读了 5 页，周二 10 页，画成花束。');
     await p.press('#input','Enter');
-    await p.waitForSelector('.message-actions .picker-button');
+    await p.waitForSelector('gen-board .picker-button');
     assert.equal(requests[0].style,'auto');
     assert.equal(requests[0].search,true);
-    assert.equal(await p.locator('gen-board .corolla').count(),2);
+    assert.equal(await p.locator('gen-board .edition .corolla').count(),2);
     for(const [style,selector] of [['shanshui','path'],['rhythm','circle'],['swiss','.press'],['abstract','rect']]){
-      await p.click('.message-actions .picker-button');
+      await p.click('gen-board .picker-button');
       assert.equal(await p.locator('#picker .swatch svg').count(),6);
       await p.click('#picker [data-value='+style+']');
-      assert.equal(await p.locator('gen-board').getAttribute('data-edition'),style);
+      assert.equal(await p.locator('gen-board .block[data-type=composition]').getAttribute('data-edition'),style);
       assert.ok(await p.locator('gen-board .edition '+selector).count());
       assert.deepEqual(await p.locator('gen-board .edition li b').allTextContents(),['5页','10页']);
     }
-    assert.equal(await p.locator('#choice').getAttribute('value'),'abstract');
+    assert.equal(await p.locator('#choice').getAttribute('value'),'botanic');
     assert.equal(requests.length,1);
     await p.fill('#input','两天相差几页？');
     await p.click('#send');
@@ -359,7 +359,7 @@ test('chat streams a board, changes artwork locally, sends context and reopens i
     assert.equal(await p.locator('#find').isVisible(),false);
     await p.click('.saved button:first-child');
     assert.equal(await p.locator('gen-board').count(),2);
-    assert.equal(await p.locator('gen-board[data-edition=abstract]').count(),2);
+    assert.deepEqual(await p.locator('gen-board .block[data-edition]').evaluateAll(nodes=>nodes.map(n=>n.dataset.edition)),['abstract','botanic']);
     await p.setViewportSize({width:320,height:700});
     await p.click('#choice');
     const menu=await p.locator('#picker').boundingBox();
@@ -370,6 +370,59 @@ test('chat streams a board, changes artwork locally, sends context and reopens i
     await p.click('#new');
     assert.equal(await p.locator('#messages .user').count(),0);
     assert.equal(await p.locator('#intro').isVisible(),true);
+  }finally{await p.close()}
+});
+
+test('changing one chart preserves mixed units, adjacent artwork, prose and open sources',async()=>{
+  const p=await browser.newPage({viewport:{width:1240,height:1024}});
+  p.on('pageerror',e=>errors.push(e.message));
+  const url='https://9963kk.github.io/sayfig/';
+  try{
+    const body=await readFile(new URL('../demo/chat.html',import.meta.url),'utf8');
+    await p.route(url,r=>r.fulfill({body,contentType:'text/html'}));
+    const turn={q:'天气示例',style:'swiss',sources:[{title:'预报',url:'https://example.org/'}],page:{blocks:[
+      {type:'stats',items:[{value:1,unit:'°C',label:'气温'},{value:-2,unit:'°C',label:'体感'},
+        {value:98,unit:'%',label:'湿度'},{value:18,unit:'AQI',label:'空气质量指数'}]},
+      {type:'text',text:'**出行建议** 请注意保暖。'},
+      {type:'trend',unit:'°C',items:[{value:1,label:'上午'},{value:4,label:'下午'}]}
+    ]}};
+    await p.goto(url);
+    await p.evaluate(turn=>localStorage.setItem('sayfig.chat.v1',JSON.stringify([{title:turn.q,turns:[turn]}])),turn);
+    await p.reload();
+    await p.click('.saved button:first-child');
+    await p.click('.sources summary');
+    const buttons=p.locator('gen-board .picker-button');
+    assert.equal(await buttons.count(),2);
+    const text=await p.locator('gen-board .text').elementHandle();
+    const chart=await p.locator('gen-board .edition').elementHandle();
+    const read=()=>text.evaluate(el=>{
+      const css=getComputedStyle(el);
+      return [el.isConnected,el.innerText,css.fontFamily,css.fontSize,css.fontWeight,css.lineHeight,css.padding,
+        css.color,el.offsetTop,el.offsetWidth,el.offsetHeight,
+        getComputedStyle(el.closest('.gb')).backgroundColor,getComputedStyle(el,'::before').content];
+    });
+    const original=await read();
+    for(const id of ['abstract','botanic','shanshui','rhythm','auto']){
+      await buttons.first().click();
+      await p.click('#picker [data-value='+id+']');
+      assert.equal(await p.locator('gen-board .block[data-type=stats]').getAttribute('data-edition'),id);
+      assert.deepEqual(await p.locator('gen-board .stat .v').allTextContents(),['1°C','-2°C','98%','18AQI']);
+      assert.deepEqual(await read(),original);
+      assert.ok(await chart.evaluate(el=>el.isConnected&&el.closest('.block').dataset.edition==='swiss'));
+      assert.equal(await p.locator('gen-board[data-edition],gen-board .block[data-type=text][data-edition]').count(),0);
+      assert.equal(await p.locator('.sources[open] a').count(),1);
+      assert.equal(await p.locator('#choice').getAttribute('value'),'swiss');
+    }
+    await buttons.last().click();
+    await p.click('#picker [data-value=auto]');
+    await p.waitForSelector('gen-board .trend');
+    await buttons.last().click();
+    await p.click('#picker [data-value=shanshui]');
+    await p.reload();
+    await p.click('.saved button:first-child');
+    assert.deepEqual(await buttons.evaluateAll(els=>els.map(el=>el.value)),['auto','shanshui']);
+    assert.equal(await p.locator('#choice').getAttribute('value'),'swiss');
+    assert.deepEqual(await p.evaluate(()=>JSON.parse(localStorage.getItem('sayfig.chat.v1'))[0].turns[0].page),turn.page);
   }finally{await p.close()}
 });
 
@@ -463,6 +516,7 @@ test('every turn has web access without a switch, and only provider sources beco
     await p.waitForSelector('.message-actions');
     assert.equal(requests[0].search,true);
     assert.equal(await p.locator('.sources').count(),0);
+    assert.equal(await p.locator('.assistant .picker-button').count(),0);
     await p.fill('#input','杭州今天天气');
     await p.click('#send');
     await p.waitForSelector('.sources summary');

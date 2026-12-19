@@ -112,10 +112,12 @@ export function thumbnail(id) {
 }
 
 const series=new Set(['flowers','mosaic','trend','chart','columns','donut','segments','heatmap','radar']);
-function compose(spec,edition) {
-  if(edition==='auto')return spec;
-  return {...spec,blocks:spec.blocks.map(b=>{
-    if(!Array.isArray(b.items))return b;
+const visuals=new Set([...series,'stats','progress','diagram','steps','timeline','roadmap','layers','compare','svg']);
+function compose(spec,styles) {
+  if(!styles.some(id=>id&&id!=='auto'))return spec;
+  return {...spec,blocks:spec.blocks.map((b,i)=>{
+    const edition=styles[i];
+    if(!edition||edition==='auto'||!Array.isArray(b.items))return b;
     let unit=b.unit;
     if(b.type==='stats'){
       unit=b.items[0]?.unit??b.unit;
@@ -124,19 +126,33 @@ function compose(spec,edition) {
     return {type:'composition',id:b.id,title:b.title,note:b.note,unit,items:b.items,edition};
   })};
 }
-function draw(board,spec,edition,final) {
-  const style=editionOf(edition);
-  board.dataset.edition=style;
-  board.update(compose(spec,style),{final});
+function draw(board,spec,turn,final) {
+  // Keep the original blocks and their order. Only visuals get a style or a control.
+  const styles=(spec.blocks??[]).map((b,i)=>visuals.has(b?.type)?editionOf(turn.artwork?.[i]??turn.style):null);
+  board.update(compose(spec,styles),{final});
   if(!final)board.flush();
+  board.shadowRoot.querySelectorAll('.gb > .block').forEach((block,i)=>{
+    const style=styles[i];
+    if(!style){
+      if(block.hasAttribute('data-edition'))delete block.dataset.edition;
+      return;
+    }
+    if(block.dataset.edition!==style)block.dataset.edition=style;
+    // A change of chart type may replace the contents of this block.
+    if(final&&block.firstElementChild&&!block.querySelector('slot')){
+      const slot=document.createElement('slot');
+      slot.name='art-'+i;
+      block.append(slot);
+    }
+  });
 }
 export function showEdition(board,turn){
-  draw(board,turn.page,turn.style,true);
+  draw(board,turn.page,turn,true);
 }
 export function streamEdition(board,turn,signal){
   return startStream(null,{
-    preview:spec=>draw(board,spec,turn.style,false),
-    close:result=>{if(result)draw(board,result.spec,turn.style,true);else board.reset()}
+    preview:spec=>draw(board,spec,turn,false),
+    close:result=>{if(result)draw(board,result.spec,turn,true);else board.reset()}
   },{signal,maxChars:40000});
 }
 
@@ -179,17 +195,18 @@ registerComponent({
 });
 
 export const editionCSS=`
-  :host([data-edition=botanic]){--ground:#f6f5e8;--print:#236343}
-  :host([data-edition=abstract]){--edge:0;--ground:#faf8f1;--print:#141b20}
-  :host([data-edition=shanshui]){--edge:4px;--ground:#f6f1df;--print:#23504b}
-  :host([data-edition=rhythm]){--ground:#fbf4de;--print:#244fa4}
-  :host([data-edition=swiss]){--edge:0;--ground:#f7f6f1;--print:#d8331e}
-  :host([data-edition]:not([data-edition=auto])) .gb{
+  .block[data-edition=botanic]{--ground:#f6f5e8;--print:#236343}
+  .block[data-edition=abstract]{--edge:0;--ground:#faf8f1;--print:#141b20}
+  .block[data-edition=shanshui]{--edge:4px;--ground:#f6f1df;--print:#23504b}
+  .block[data-edition=rhythm]{--ground:#fbf4de;--print:#244fa4}
+  .block[data-edition=swiss]{--edge:0;--ground:#f7f6f1;--print:#d8331e}
+  .block[data-edition]:where(:not([data-edition=auto])){
     --gb-accent:var(--print);--gb-ink:var(--print);--gb-tile:var(--ground);
     --serif:Georgia,"Songti SC","Noto Serif CJK SC",serif;
     padding:clamp(16px,3.4cqi,28px);border-radius:var(--edge,17px);background:var(--ground);
-    color:#18231f;overflow:hidden;gap:18px
+    color:#18231f;overflow:hidden
   }
+  .block[data-edition]:where(:not([data-edition=auto])):has(slot){padding-bottom:10px}
   .edition{margin:0;display:grid;gap:12px}
   .edition strong{font-size:1.12em;line-height:1.4}
   .edition svg{display:block;width:100%;height:auto}
@@ -206,43 +223,61 @@ export const editionCSS=`
   .press li b{font-size:clamp(20px,4.6cqi,38px);letter-spacing:-.04em;line-height:1.25;max-width:46cqi}
   .press li b small{font-size:.47em;letter-spacing:0}
   .edition .press li i{position:absolute;bottom:-1px;left:0;height:3px;background:var(--print)}
-  :host([data-edition=botanic]) .edition svg{border-bottom:1px solid #35643b44}
-  :host([data-edition=botanic]) :is(.text,.edition strong,.steps,.tl){font-family:var(--serif)}
-  :host([data-edition=botanic]) .edition li i{border-radius:70% 8%}
-  :host([data-edition=botanic]) .steps i{border-radius:70% 8%;font-family:var(--serif)}
-  :host([data-edition=botanic]) .text{padding-left:14px;border-left:2px solid #56755466}
-  :host([data-edition=abstract]) .gb{border:3px solid #191b1c;border-radius:0}
-  :host([data-edition=abstract]) .text{display:grid;grid-template-columns:12px minmax(0,1fr);gap:0 14px}
-  :host([data-edition=abstract]) .text:before{content:"";grid-area:1/1/span 1/2;background:linear-gradient(#dc432c 50%,#172321 50% 55%,#214fa9 55%)}
-  :host([data-edition=abstract]) .text>*{grid-column:2}
-  :host([data-edition=abstract]) .steps{grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));border:1px solid #14191d}
-  :host([data-edition=abstract]) .steps li{grid-template-columns:1fr;padding:13px;gap:7px;border:1px solid #14191d}
-  :host([data-edition=abstract]) .steps i{border-radius:0;background:#dc432c}
-  :host([data-edition=abstract]) .steps li:nth-child(even) i{background:#214fa9}
-  :host([data-edition=abstract]) .steps li:before,:host([data-edition=swiss]) .steps li:before{display:none}
-  :host([data-edition=shanshui]) .gb{font-family:var(--serif);border-radius:4px}
-  :host([data-edition=shanshui]) .edition svg{border-radius:3px}
-  :host([data-edition=shanshui]) .edition ol:not(.press){justify-content:space-around}
-  :host([data-edition=shanshui]) .edition ol:not(.press) li{flex-direction:column;gap:1px;align-items:center}
-  :host([data-edition=shanshui]) .edition ol:not(.press) li i{display:none}
-  :host([data-edition=shanshui]) .text{line-height:2;letter-spacing:.035em;text-indent:2em}
-  :host([data-edition=shanshui]) .text p:last-child:after{content:"";display:inline-block;background:#ad3925;width:.62em;height:.82em;margin-left:.6em}
-  :host([data-edition=shanshui]) .steps li{grid-template-columns:42px 1fr;gap:15px}
-  :host([data-edition=shanshui]) .steps i{border-radius:4px;background:none;border:1px solid #ae3b29;color:#ae3b29}
-  :host([data-edition=rhythm]) .edition ol:not(.press) li i{border-radius:50%}
-  :host([data-edition=rhythm]) .text{padding:0 0 0 36px;position:relative}
-  :host([data-edition=rhythm]) .text:before{content:"";position:absolute;left:0;top:4px;width:22px;height:22px;border-radius:50%;background:conic-gradient(#dc432c 25%,#214fa9 25% 50%,#edaf29 50% 75%,#247559 75%)}
-  :host([data-edition=rhythm]) .steps li:nth-child(even){padding-left:28px}
-  :host([data-edition=rhythm]) .steps li:nth-child(even) i{background:#d34630}
-  :host([data-edition=rhythm]) .steps li:before{display:none}
-  :host([data-edition=swiss]) .gb{border-radius:0;padding-top:20px;border-top:6px solid #1a1b19}
-  :host([data-edition=swiss]) .text{font-size:1.07em;font-weight:550;letter-spacing:-.02em}
-  :host([data-edition=swiss]) .text p:first-child:before{content:"";display:inline-block;width:.72em;height:.72em;margin-right:.5em;background:var(--print);border-radius:50%}
-  :host([data-edition=swiss]) .steps li{border-top:1px solid #292929;grid-template-columns:18% 1fr;padding-top:10px}
-  :host([data-edition=swiss]) .steps i{background:none;color:var(--print);font-size:2.1em;font-weight:bold;justify-content:start}
-  :host([data-edition=swiss]) .steps i:before{content:'0'}
-  :host([data-edition=swiss]) .dg-node rect,:host([data-edition=abstract]) .dg-node rect{rx:0;stroke-width:2}
-  :host([data-edition=botanic]) .dg-node rect,:host([data-edition=rhythm]) .dg-node rect{rx:22}
+  /* Keep mixed units separate. Shared row sizes keep the following prose in place. */
+  .block[data-edition][data-type=stats]{padding:0 0 10px;border:0}
+  .block[data-type=stats] slot{display:flex;padding-right:12px}
+  .block[data-type=stats] .stats{grid-template-columns:repeat(auto-fit,minmax(min(132px,100%),1fr));grid-auto-rows:minmax(122px,auto);gap:0}
+  .block[data-type=stats] .stat{min-width:0;min-height:0;align-content:center;padding:12px clamp(12px,3cqi,24px)}
+  .block[data-edition=auto] .stat{margin:4px}
+  .block[data-edition]:not([data-edition=auto]) .stat{border-radius:0}
+  .block[data-edition]:not([data-edition=auto]) .stat .v:not(.long){font-size:clamp(26px,5cqi,40px)}
+  .block[data-edition=botanic] .stat{color:#245638}
+  .block[data-edition=botanic] .stat .t{order:-1;display:flex;align-items:center;gap:7px}
+  .block[data-edition=botanic] .stat .t:before{content:"";flex:none;width:12px;height:16px;border-radius:85% 5%;background:#548055}
+  .block[data-edition=botanic] .stat:nth-child(even) .t:before{background:#c55237;transform:scaleX(-1)}
+  .block[data-edition=abstract] .stats{outline:3px solid #191b1c;outline-offset:-3px}
+  .block[data-edition=abstract] .stat{border:1px solid #191b1c}
+  .block[data-edition=abstract] .stat:nth-child(4n+1){background:#bf3926;color:white}
+  .block[data-edition=abstract] .stat:nth-child(4n+3){background:#f4c034}
+  .block[data-edition=abstract] .stat:nth-child(4n){background:#204894;color:white}
+  .block[data-edition=abstract] .stat :is(small,.note){color:inherit}
+  .block[data-edition=shanshui] .stat{text-align:center;color:var(--print)}
+  .block[data-edition=shanshui] .stat .t{justify-self:center;border:1px solid #af4b39;color:#973627;padding:0 6px;font-size:13px}
+  .block[data-edition=rhythm] .stat{text-align:center}
+  .block[data-edition=rhythm] .stat .v{color:var(--print)}
+  .block[data-edition=rhythm] .stat:nth-child(even) .v{color:#af3b26}
+  .block[data-edition=rhythm] .stat:before{content:"";justify-self:center;width:28px;height:14px;border-radius:28px 28px 0 0;background:radial-gradient(circle at bottom,#dc432c 36%,#edaf29 37% 62%,#214fa9 63%)}
+  .block[data-edition=rhythm] .stat:nth-child(even):before{transform:rotate(180deg)}
+  .block[data-edition=swiss] .stat{box-shadow:inset 0 5px #191b1c}
+  .block[data-edition=swiss] .stat .t{border-top:1px solid #191b1c;padding-top:5px}
+  .block[data-edition=swiss] .stat:first-child .v{color:#c53220}
+  .block[data-edition=botanic] .edition svg{border-bottom:1px solid #35643b44}
+  .block[data-edition=botanic] :is(.edition strong,.steps,.tl,.stats){font-family:var(--serif)}
+  .block[data-edition=botanic] .edition li i{border-radius:70% 8%}
+  .block[data-edition=botanic] .steps i{border-radius:70% 8%;font-family:var(--serif)}
+  .block[data-edition=abstract]{border:3px solid #191b1c;border-radius:0}
+  .block[data-edition=abstract] .steps{grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));border:1px solid #14191d}
+  .block[data-edition=abstract] .steps li{grid-template-columns:1fr;padding:13px;gap:7px;border:1px solid #14191d}
+  .block[data-edition=abstract] .steps i{border-radius:0;background:#dc432c}
+  .block[data-edition=abstract] .steps li:nth-child(even) i{background:#214fa9}
+  .block[data-edition=abstract] .steps li:before,.block[data-edition=swiss] .steps li:before{display:none}
+  .block[data-edition=shanshui]{font-family:var(--serif);border-radius:4px}
+  .block[data-edition=shanshui] .edition svg{border-radius:3px}
+  .block[data-edition=shanshui] .edition ol:not(.press){justify-content:space-around}
+  .block[data-edition=shanshui] .edition ol:not(.press) li{flex-direction:column;gap:1px;align-items:center}
+  .block[data-edition=shanshui] .edition ol:not(.press) li i{display:none}
+  .block[data-edition=shanshui] .steps li{grid-template-columns:42px 1fr;gap:15px}
+  .block[data-edition=shanshui] .steps i{border-radius:4px;background:none;border:1px solid #ae3b29;color:#ae3b29}
+  .block[data-edition=rhythm] .edition ol:not(.press) li i{border-radius:50%}
+  .block[data-edition=rhythm] .steps li:nth-child(even){padding-left:28px}
+  .block[data-edition=rhythm] .steps li:nth-child(even) i{background:#d34630}
+  .block[data-edition=rhythm] .steps li:before{display:none}
+  .block[data-edition=swiss]{border-radius:0;padding-top:20px;border-top:6px solid #1a1b19}
+  .block[data-edition=swiss] .steps li{border-top:1px solid #292929;grid-template-columns:18% 1fr;padding-top:10px}
+  .block[data-edition=swiss] .steps i{background:none;color:var(--print);font-size:2.1em;font-weight:bold;justify-content:start}
+  .block[data-edition=swiss] .steps i:before{content:'0'}
+  .block[data-edition=swiss] .dg-node rect,.block[data-edition=abstract] .dg-node rect{rx:0;stroke-width:2}
+  .block[data-edition=botanic] .dg-node rect,.block[data-edition=rhythm] .dg-node rect{rx:22}
   @media(prefers-reduced-motion:no-preference){
     .edition svg .rt-enter{animation:none!important}
     .edition .corolla{animation:open-bloom .35s var(--gb-ease)}
@@ -250,12 +285,17 @@ export const editionCSS=`
     .edition .press i{transition:width .28s}
   }
   @container(width > 580px){
-    :host([data-edition=botanic]) .edition:has(svg){grid-template-columns:minmax(0,1fr) minmax(135px,25%);align-items:center;gap:12px 24px}
-    :host([data-edition=botanic]) .edition strong{grid-column:1/-1}
-    :host([data-edition=botanic]) .edition ol:not(.press){grid-column:2;grid-row:1/span 2;display:grid;gap:7px}
-    :host([data-edition=botanic]) .edition:has(strong) ol:not(.press){grid-row:2/span 2}
-    :host([data-edition=botanic]) .edition li b{margin-left:auto}
-    :host([data-edition=botanic]) .edition figcaption{grid-column:1}
+    .block[data-edition=botanic] .edition:has(svg){grid-template-columns:minmax(0,1fr) minmax(135px,25%);align-items:center;gap:12px 24px}
+    .block[data-edition=botanic] .edition strong{grid-column:1/-1}
+    .block[data-edition=botanic] .edition ol:not(.press){grid-column:2;grid-row:1/span 2;display:grid;gap:7px}
+    .block[data-edition=botanic] .edition:has(strong) ol:not(.press){grid-row:2/span 2}
+    .block[data-edition=botanic] .edition li b{margin-left:auto}
+    .block[data-edition=botanic] .edition figcaption{grid-column:1}
+  }
+  @container(width < 600px){
+    .block[data-type=stats] .stats{grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-rows:minmax(112px,auto)}
+    .block[data-type=stats] .stat:last-child:nth-child(odd){grid-column:1/-1}
+    .block[data-type=stats] .stat .t{font-size:13px}
   }
   @container(width < 480px){
     .edition ol{gap:6px 14px}

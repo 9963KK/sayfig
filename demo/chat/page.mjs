@@ -76,7 +76,7 @@ if(!online) {
 }
 document.addEventListener('click',e=>{if(!info.contains(e.target))info.open=false});
 document.addEventListener('focusin',e=>{if(!info.contains(e.target))info.open=false});
-picker(choice,'auto','选择艺术风格');
+picker(choice,'auto','选择下一条回答的图表风格');
 
 const find=$('#find'),search=$('#search'),dialog=$('#deletion');
 function searchMode(show) {
@@ -317,19 +317,22 @@ function boardFor(turn,arriving=false) {
 function controls({turn,el,board,status,row}) {
   row.classList.remove('busy');
   status.textContent='';
+  board.shadowRoot.querySelectorAll('.gb > .block').forEach((block,i)=>{
+    const slot=block.querySelector('slot');
+    if(!slot)return;
+    const select=add(board,'button');
+    select.slot=slot.name;
+    picker(select,block.dataset.edition,'切换这张图的风格',id=>{
+      turn.artwork={...turn.artwork,[i]:id};
+      showEdition(board,turn);
+      if(!reduced.matches)block.firstElementChild.animate([{opacity:.5},{opacity:1}],{duration:240,easing:'ease-out'});
+      store();
+    });
+  });
   if(turn.sources?.length)showSources(el,turn.sources);
   const bar=add(el,'div',null,'message-actions');
-  const select=add(bar,'button');
-  picker(select,turn.style,'切换回答的艺术风格',id=>{
-    board.removeAttribute('restored');
-    if(row===messages.lastElementChild&&!editing&&choice.value===(turn.style??'auto'))setChoice(choice,id);
-    turn.style=id;
-    showEdition(board,turn);
-    if(!reduced.matches)board.animate([{opacity:.5,transform:'translateY(4px)'},{opacity:1,transform:'none'}],{duration:240,easing:'ease-out'});
-    store();
-  });
   copyAction(bar,'复制回答',()=>board.shadowRoot.querySelector('.gb').innerText);
-  button(bar,'retry','重新生成',()=>run({...turn,page:undefined,sources:undefined},{row,turn})).classList.add('last-only');
+  button(bar,'retry','重新生成',()=>run({...turn,page:undefined,sources:undefined,artwork:undefined},{row,turn})).classList.add('last-only');
 }
 
 function showSources(el,sources){
