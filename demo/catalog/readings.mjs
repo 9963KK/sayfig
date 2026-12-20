@@ -1,5 +1,11 @@
 // Examples travel through the same prompt and local planner as a user's own text.
 export const materials={
+  lists:{
+    name:'新旧版功能',
+    text:'旧版：搜索、批注、导出、分享、书签。\n新版：搜索、分享、同步、协作、书签。',
+    task:'对比两份清单，看看两版有哪些不同？',example:'把「导出」加入新版',
+    hint:'写两行，每行用冒号分开清单名和内容，用顿号分开 1 到 12 个不重复的名称。只按原名核对。'
+  },
   revisions:{
     name:'开幕日改期',
     text:'旧公告写着周五开幕。\n周三发布的更正公告把开幕日改为周六。',
@@ -39,6 +45,7 @@ export const checks={
   schedule:{name:'一分钟的冲突',text:'早读 08:00–09:00 在大厅，雨天移到小厅。\n签售 08:59–10:00 在小厅，雨天照常。\n观影 19:00–21:00 在小厅，雨天取消。',example:'原计划中哪些活动共用场地？'}
 };
 export const samplesBySubject={
+  lists:{name:'两天值班表',text:'周六：林青、阿杰、小夏、池羽。\n周日：小夏、乔安、林青、方元。',example:'谁只在周六的名单里？'},
   revisions:{name:'两次改期',text:'原公告：讲座定于6月9日。\n更正公告：讲座从6月9日改到6月11日。\n调整通知：讲座时间由6月11日改为6月19日。',example:'逐条核对更正记录。'},
   directions:{name:'校园方向',text:'食堂在操场东北侧。\n书屋在食堂西南侧。\n图书馆在书屋北边。\n操场的西侧是花园。',example:'以食堂为中心，看方位。'},
   options:{name:'展台报名',text:'东厅：有电源和展架。\n南厅：有电源，没有展架。\n西厅：有展架，供电情况未知。\n北厅：有电源，展架有限。',requirements:['电源','展架'],example:'把条件改为展架'},
@@ -47,13 +54,15 @@ export const samplesBySubject={
   voices:{name:'公园提议',text:'居民：希望保留林下小路。\n园丁：如果不破坏树根，可以试铺木屑。\n志愿者：我们愿意维护小路。\n居民：担心施工会影响出行。',example:'把第三条改为「只要工具齐全，我们就参加。」'}
 };
 const readingTasks={
+  difference:'两份清单有哪些不同？',intersection:'两份清单的交集是什么？',
+  firstOnly:'哪些只在第一份清单里？',secondOnly:'哪些只在第二份清单里？',
   current:'更正后按哪天安排？',history:'请逐条核对更正记录。',bearings:'按方位展示每一对地点。',around:'换个参照点看方位。',eligible:'哪些选项满足全部条件？',gaps:'哪些条件还需要确认？',
   originalVenue:'原计划中哪些活动共用场地？',overlap:'哪些活动的时间重叠？',rain:'如果下雨，哪些活动要改？',venue:'哪些活动同时共用场地？',
   rhythm:'这段话的节奏有什么变化？',voices:'各方分别说了什么？',conditions:'谁附带了条件？'
 };
 export const materialPrompt=(subject)=>materials[subject].text+'\n'+materials[subject].task;
 
-const subjectLabels={revisions:'这组公告',directions:'这组方位',options:'这些选项',schedule:'这份日程',passage:'这段短文',voices:'这组发言'};
+const subjectLabels={lists:'这两份清单',revisions:'这组公告',directions:'这组方位',options:'这些选项',schedule:'这份日程',passage:'这段短文',voices:'这组发言'};
 
 // Make the proposed message readable before it is sent. Only the user's copy
 // of the draft contains edited content. Public links describe preset views.

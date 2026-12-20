@@ -249,7 +249,10 @@ export function planReadingFollowUp(block:ReadingBlock,q:string,current:ReadingV
     const plain=(s:string)=>s.trim().replace(/^[「“『"]|[」”』"]$/gu,'');
     const name=plain(insert?insert[2]:remove![1]),value=plain(insert?insert[1]:remove![2]);
     const index=previous.comparison.lists.findIndex(l=>l.name===name);
-    if(index<0)return clarify('请用第一行或第二行冒号前的完整清单名。');
+    if(index<0){
+      if(!previous.comparison.items.some(item=>item.name===value))return pass;
+      return clarify('请用第一行或第二行冒号前的完整清单名。');
+    }
     const list=previous.comparison.lists[index],has=list.entries.includes(value);
     if(insert&&has)return clarify('「'+name+'」已经列出了「'+value+'」。');
     if(remove&&!has)return clarify('「'+name+'」里没有这个名称，请核对原文。');
@@ -279,7 +282,7 @@ export function planReadingFollowUp(block:ReadingBlock,q:string,current:ReadingV
   }else if(subject==='lists'&&previous.comparison){
     const form=requestedForm(ask);
     const lens=/^(?:请)?(?:核对|查看|看看|看)?(?:这两份清单)?原文$/u.test(ask)?'source':
-      listFocus(ask,previous.comparison);
+      listFocus(ask,previous.comparison,true);
     if(!lens&&(!form||!['arches','leaves'].includes(form)||!/^(?:换成|请用|改成|用|切换到|换|看)?(?:套色拱窗|对生叶谱)$/u.test(ask)))return pass;
     if(lens)next.lens=lens;
     else if(previous.lens==='source')next.lens='difference';

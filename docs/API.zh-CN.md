@@ -6,18 +6,20 @@
 
 ## 本地读图与审美比较
 
-从 `sayfig` 或 `sayfig/chat` 引入 `startEvaluation` 和 `evaluate`。题库由接入端提供，按任务记录两种构图和原文的阅读结果，单独征询审美偏好。试读不需要模型。查看[试读方法与接入示例](EVALUATION.zh-CN.md)或[体验六类任务](https://9963kk.github.io/sayfig/features/#evaluation/options)。
+从 `sayfig` 或 `sayfig/chat` 引入 `startEvaluation` 和 `evaluate`。题库由接入端提供，按任务记录两种构图和原文的阅读结果，单独征询审美偏好。试读不需要模型。查看[试读方法与接入示例](EVALUATION.zh-CN.md)或[体验七类任务](https://9963kk.github.io/sayfig/features/#evaluation/options)。
 
 - `startEvaluation(set, random?)` 返回顺序已确定的 `EvaluationSession`。用 `evaluate(set, session).next` 获取下一次呈现的题号和画法。
 - 宿主只需追加 `{ choice, ms, reasons? }` 到 `session.responses`。再次运行 `evaluate` 会从题库重算判定，并返回 `rows`、`votes`、`measures` 和单独的 `check`。复核通过后 `recommendation` 才有值，是否采用由宿主决定。
 
 ## 从原文到画面
 
-`reading` 读入逐条原文，适合日程、短文、发言、按条件筛选、相对方位和公告更正。查看[读图指南与接入示例](READING.zh-CN.md)或在[功能清单](https://9963kk.github.io/sayfig/features/#read-options/check-gaps-doors-forms)里试用。
+`reading` 读入逐条原文，适合两份清单对照、日程、短文、发言、按条件筛选、相对方位和公告更正。查看[读图指南与接入示例](READING.zh-CN.md)或在[功能清单](https://9963kk.github.io/sayfig/features/#read-options/check-gaps-doors-forms)里试用。
 
 - `readingFromQuestion(question, answer?)` 识别受支持的中文提问。已知材料种类时可直接用 `materialBlock({subject,text})`。两者在无法核对时都会返回 `undefined`。
+- `readList(text)` 解析一行具名清单，返回 `{name,entries}`。每份 1–12 个名称，按字面区分大小写，同一份内不重复。
+- `compareLists([a,b])` 读取两个不同标题的原句，返回 `{lists,items}`。每项含 `name`、`group`（`first`、`both`、`second`）与 `positions`。两个位置分别是该名称在第一份和第二份中的下标，从 0 开始。未列出记作 `null`。输入不完整时两种接口均可返回 `undefined`。见[清单示例](READING.zh-CN.md#一项对应两个位置)。
 - `planReading(block, view?, live?)` 给出可用重点、构图、选中行与依据。`readingView(plan)` 提取可恢复的选择。`explainReading(plan)` 给出原文概况、阅读问题、图例和推荐理由。`readingEvidence(plan, row)` 返回一条原文和与当前问题直接相关的行号。行号从 0 开始。
-- `planReadingFollowUp(block, question, view?)` 处理切换读法、指定条目替换、修改同名活动的时段等追问。宿主负责决定是否保存为新一轮。
+- `planReadingFollowUp(block, question, view?)` 处理切换读法、给一份清单增删一项、指定条目替换、修改同名活动的时段等追问。宿主负责决定是否保存为新一轮。
 - 上述函数由 `sayfig` 和 `sayfig/chat` 同时导出。浏览器中可使用 `message.readings` 取每个区块的读法，调用 `message.setView(index, {reading:{lens, form}})` 切换一个区块。
 
 ## 流程、层级和关系

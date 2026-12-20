@@ -31,6 +31,7 @@ export function illustration() {
     rect(427,61,34,50,red),'0 0 466 118');
 }
 const marks={
+  'read-lists':()=>path('M2 35V19a15 15 0 0 1 30 0v16Z',red)+path('M16 35V19a15 15 0 0 1 30 0v16Z',blue)+path('M16 35V19a15 15 0 0 1 8-13.27A15 15 0 0 1 32 19V35Z',black),
   'read-revisions':()=>rect(5,7,38,31,black)+rect(7,15,34,21,'#faf8f1')+rect(5,5,38,10,red)+rect(11,2,4,9,black)+rect(33,2,4,9,black)+path('M14 25L21 31L33 19',green,3),
   'read-directions':()=>dot(24,20,18,yellow)+path('M10 34L20 15L38 6L29 24Z',blue)+path('M10 34L20 15L29 24Z',red)+dot(24,20,3,black),
   'read-options':()=>path('M3 34V18A10 10 0 0 1 23 18V34Z',green)+path('M27 34V18A9 9 0 0 1 45 18V34Z',red)+rect(24,21,23,5,black)+dot(13,17,5,yellow),

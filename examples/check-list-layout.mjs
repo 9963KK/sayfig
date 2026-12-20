@@ -77,5 +77,7 @@ try{
     return {...result,issues};
   },{widths,cases});
   console.log(JSON.stringify({widths,cases:cases.length,...report,errors},null,2));
-  if(errors.length||report.issues.length)process.exitCode=1;
+  // Compare an older build without imposing today's visual thresholds on it.
+  const regression=!process.argv[2]&&(report.emptyAsTallAsOne||report.shortLastLine);
+  if(errors.length||report.issues.length||regression)process.exitCode=1;
 }finally{await browser.close()}

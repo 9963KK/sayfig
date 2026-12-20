@@ -24,9 +24,17 @@ The doors tell you which venue is ready. The matrix lets you scan the whiteboard
 
 [Compare the two drawings](https://9963kk.github.io/sayfig/features/#read-options/check-gaps-doors-forms) · [Spot a one-minute overlap](https://9963kk.github.io/sayfig/features/#read-schedule/check-venue-overprint-forms) · [Drawing from source material (中文)](docs/READING.zh-CN.md)
 
+## Which features appear only in the new list?
+
+[![Sync and collaboration sit under the blue arch on the right. In the other drawing, they each have one leaf on the right.](docs/list-guide.png)](https://9963kk.github.io/sayfig/features/#read-lists/difference-arches-forms)
+
+Try the [two drawings side by side](https://9963kk.github.io/sayfig/features/#read-lists/difference-arches-forms). Choose **在图上试** to add Export (导出) to the new list. It moves into the overlap between the two arches and gains a second leaf. Each mark traces back to a name in the source. A missing name alone tells us nothing about whether a feature was discontinued.
+
+[Design questions and test results (中文)](docs/EXPERIMENTS.zh-CN.md) · [Try the reading study (中文)](https://9963kk.github.io/sayfig/features/#evaluation/lists)
+
 ### Does a drawing help?
 
-[Try six kinds of reading tasks (中文)](https://9963kk.github.io/sayfig/features/#evaluation/options). Make decisions from the original text and two alternative drawings. Then choose which composition you prefer on fresh material. You can check each decision against the source and see separate records of reading time and visual preference. [How the comparison works (中文)](docs/EVALUATION.zh-CN.md)
+[Try seven kinds of reading tasks (中文)](https://9963kk.github.io/sayfig/features/#evaluation/options). Make decisions from the original text and two alternative drawings. Then choose which composition you prefer on fresh material. You can check each decision against the source and see separate records of reading time and visual preference. [How the comparison works (中文)](docs/EVALUATION.zh-CN.md)
 
 ## One magazine, three ways to read it
 

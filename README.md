@@ -5,6 +5,7 @@
 <p align="center">
   <a href="https://9963kk.github.io/sayfig/">在线试用</a> ·
   <a href="https://9963kk.github.io/sayfig/features/">功能清单</a> ·
+  <a href="docs/EXPERIMENTS.zh-CN.md">探索总览</a> ·
   <a href="docs/CHAT.zh-CN.md">接入对话端</a> ·
   <a href="#快速开始">快速开始</a> ·
   <a href="docs/API.zh-CN.md">API 手册</a> ·
@@ -24,6 +25,14 @@
 先看门廊，只有乙馆能直接用。再沿着矩阵的白板一列往下看，需要再打个电话的是甲馆。**哪一家能用**和**哪一项要问**，值得用不同的构图回答。
 
 [对照两种画法](https://9963kk.github.io/sayfig/features/#read-options/check-gaps-doors-forms) · [看看两场活动重叠一分钟时怎么画](https://9963kk.github.io/sayfig/features/#read-schedule/check-venue-overprint-forms) · [原文、构图与依据](docs/READING.zh-CN.md)
+
+## 哪两项只在新版清单里？
+
+[![套色拱窗把同步和协作放在右侧，对生叶谱在这两项右边各画一片叶。](docs/list-guide.png)](https://9963kk.github.io/sayfig/features/#read-lists/difference-arches-forms)
+
+看蓝色拱窗，或者沿着叶茎往下找。答案都是「同步」和「协作」。在[双图里](https://9963kk.github.io/sayfig/features/#read-lists/difference-arches-forms)点「在图上试」，把「导出」也加到新版。左图里的「导出」会移进两扇窗重叠的地方，右图会为它添一片叶。
+
+[试自己的清单](https://9963kk.github.io/sayfig/features/#read-lists) · [看看你更喜欢哪幅](https://9963kk.github.io/sayfig/features/#evaluation/lists) · [为什么这样画，怎样验证](docs/EXPERIMENTS.zh-CN.md)
 
 ### 画出来，真的更好读吗？
 

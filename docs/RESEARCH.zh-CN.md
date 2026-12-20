@@ -1,6 +1,6 @@
 # 先问清楚读者在比较什么
 
-[动手改一条记录](https://9963kk.github.io/sayfig/features/#understand) · [技术决策基线](DECISIONS.zh-CN.md) · [接入方法](CHAT.zh-CN.md) · [固定案例](../examples/evaluate.mjs)
+[探索总览与清单实验](EXPERIMENTS.zh-CN.md) · [动手改一条记录](https://9963kk.github.io/sayfig/features/#understand) · [技术决策基线](DECISIONS.zh-CN.md) · [接入方法](CHAT.zh-CN.md) · [固定案例](../examples/evaluate.mjs)
 
 同一个面包店，六个月的销量是 126、165、148、192、205、236 个。六月卖得最多。四月多卖了 44 个，二月只多卖了 39 个。但二月的上期销量更低，增幅约为 30.95%，超过四月的 29.73%。画错了比较对象，哪怕每个点都画得准确，也会把读者引向六月。
 
@@ -8,7 +8,7 @@
 
 ## 和直接读原文相比，画面帮了什么忙
 
-[试读记录与判定方法](EVALUATION.zh-CN.md)把读者的第一判断、用时与画面偏好分开。六类任务各有原文参照和两种构图。例如[设备核对](https://9963kk.github.io/sayfig/features/#read-options/check-gaps-doors-forms)中，两个场馆虽然都缺设备，但只有一处的白板还未核实。门廊需要同时画出整体结果和各项证据。可见性检查已经能复现修正前后的差别，读者效果仍需实际作答。
+[试读记录与判定方法](EVALUATION.zh-CN.md)把读者的第一判断、用时与画面偏好分开。七类任务各有原文参照和两种构图。例如[设备核对](https://9963kk.github.io/sayfig/features/#read-options/check-gaps-doors-forms)中，两个场馆虽然都缺设备，但只有一处的白板还未核实。门廊需要同时画出整体结果和各项证据。可见性检查已经能复现修正前后的差别，读者效果仍需实际作答。
 
 ## 一条线能不能回答问题
 

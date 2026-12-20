@@ -63,7 +63,7 @@ export function mountReadingTrial(parent,subject,{current,scene,onScene}={}){
   const toggle=button(sources,'对照看');
   const details=add(root,'details');
   add(details,'summary','查看或替换原文');
-  add(details,'small',sample.hint+' 可输入 2–12 条，每条不超过 160 字。');
+  add(details,'small',sample.hint+(subject==='lists'?' 每行不超过 160 字。':' 可输入 2–12 条，每条不超过 160 字。'));
   const area=add(details,'textarea');
   area.rows=4;area.maxLength=3000;area.ariaLabel='原文内容';
   let criteria;
@@ -157,7 +157,7 @@ export function mountReadingTrial(parent,subject,{current,scene,onScene}={}){
       const view=readingRoute(route,planReading(base));
       if(view&&planReading(base,view))next={...base,...view};
     }
-    input.value=p.example??(p.original?{revisions:'逐条核对更正记录',directions:'按方位查看',options:'查看待确认项',schedule:'哪些活动时间重叠？',passage:'看看句子节奏',voices:'查看各方原话'}[subject]:sample.example);
+    input.value=p.example??(p.original?{lists:'两份清单都列出了什么？',revisions:'逐条核对更正记录',directions:'按方位查看',options:'查看待确认项',schedule:'哪些活动时间重叠？',passage:'看看句子节奏',voices:'查看各方原话'}[subject]:sample.example);
     show(next,'本机试读，可逐行播放或切换重点。');
   }
   function renderText(){
@@ -166,7 +166,7 @@ export function mountReadingTrial(parent,subject,{current,scene,onScene}={}){
     const requirements=criteria?.value.split(/[、，,]/).map(v=>v.trim());
     const next=materialBlock({subject,text,motif:word,requirements,origin:block.origin});
     if(!next){
-      info('有内容无法逐条核对，请检查原文格式和条数。',true);
+      info(subject==='lists'?'请写两行，每行一个清单名和冒号，用顿号分开 1 到 12 项。同一份内不能重名，别用「等」省略项目。':'有内容无法逐条核对，请检查原文格式和条数。',true);
       area.focus();return false;
     }
     const view={...readingView(selected()),motif:word};
@@ -233,8 +233,16 @@ export function mountReadingTrial(parent,subject,{current,scene,onScene}={}){
     if(!current||dirty||stream)return;
     const p=selected();
     const error=original()?current.apply(readingView(p)):
-      current.save({spec:{blocks:[block]},action:'apply'},'使用功能清单里改好的'+({revisions:'公告',directions:'方位',options:'筛选条件',schedule:'日程',passage:'短文',voices:'发言'})[subject]+'。');
+      current.save({spec:{blocks:[block]},action:'apply'},'使用功能清单里改好的'+({lists:'清单',revisions:'公告',directions:'方位',options:'筛选条件',schedule:'日程',passage:'短文',voices:'发言'})[subject]+'。');
     if(error)info(error,true);
+  }
+  function preview(view){
+    if(dirty||stream){info('请先按原文重画或停止播放，再从试读结果过来。',true);return}
+    const plan=planReading(block,view);
+    if(!plan||plan.form!==view.form){
+      info('这份材料不支持试读时的画法，已保留原来的画面。',true);return;
+    }
+    show({...block,...readingView(plan)},'正在用试读建议核对这份材料。只在这里预览，原对话未改动。');
   }
   function draft(){
     if(stream||dirty)return;
@@ -254,5 +262,5 @@ export function mountReadingTrial(parent,subject,{current,scene,onScene}={}){
   }
   const chosen=scene?scene.startsWith('check-')&&check?check:scene.startsWith('alt-')?other:sample:presets[0];
   pick(chosen,scene);
-  return {draft,pause,destroy(){pause();pair.destroy();message?.destroy()},get personal(){return !!source.original}};
+  return {draft,pause,preview,destroy(){pause();pair.destroy();message?.destroy()},get personal(){return !!source.original}};
 }

@@ -14,6 +14,27 @@ function graph(structure,names,edges){
     edges:edges.map(([from,to,label])=>({from:'n'+from,to:'n'+to,...(label?{label}:{})}))};
 }
 
+// Each trial asks for a name present on just one specified side. Rotate
+// the side, position in the source, and answer slot. One distractor is
+// shared, the other is exclusive to the opposite side.
+const lists=[
+  ['旧版 新版','批注 朗读 书签 搜索','搜索 书签 导出 同步','新版','批注 搜索 导出','导出'],
+  ['东馆 西馆','油画 雕塑 陶器 摄影','陶器 油画 版画 书法','东馆','摄影 版画 陶器','摄影'],
+  ['早班 晚班','小夏 林清 田野 顾明','许晴 顾明 方雨 小夏','晚班','顾明 许晴 田野','许晴'],
+  ['纸本 电子版','序言 索引 后记 附录','后记 插图 序言 注释','纸本','插图 序言 索引','索引'],
+  ['春季 秋季','版画 素描 速写 木刻','泥塑 木刻 水彩 版画','秋季','水彩 素描 木刻','水彩'],
+  ['一组 二组','小舟 阿成 宋琳 林远','宋琳 江夏 林远 周文','一组','林远 小舟 江夏','小舟'],
+  ['北店 南店','茶具 杯垫 茶叶 茶点','茶叶 书签 茶点 书包','北店','杯垫 茶点 书包','杯垫'],
+  ['甲班 乙班','口琴 单簧管 钢琴 吉他','吉他 钢琴 手风琴 小提琴','乙班','钢琴 口琴 手风琴','手风琴'],
+  ['甲馆 乙馆','手册 地图 海报 画册','画册 明信片 地图 月历','乙馆','手册 月历 画册','月历'],
+  ['旧版 新版','搜索 批注 导出 分享 书签','搜索 分享 同步 协作 书签','新版','批注 书签 同步','同步']
+].map(([titles,a,b,side,options,answer])=>{
+  const names=words(titles);
+  const lines=[a,b].map((entry,i)=>names[i]+'：'+words(entry).join('、')+'。');
+  return {question:'选项中，哪一项只在「'+side+'」列出？',choices:words(options),answer,side,lines,
+    proof:'「'+side+'」列出了'+answer+'，另一份没有列出。',block:reading('lists','difference',lines)};
+});
+
 const rooms=[
   ['北厅 南厅 西厅','打印机 扫描仪','-? +- ++','扫描仪','北厅'],
   ['金阁 银阁 玉阁','电源 网线','++ -+ ?-','电源','玉阁'],
@@ -143,8 +164,9 @@ export const evaluations={
   flow:set('flow','走流程','遇到分岔，下一步该往哪走？',['swiss','shanshui'],flows),
   tree:set('tree','找归属','沿着层级，能找到同一组的成员吗？',['botanic','abstract'],groups),
   network:set('network','看依赖','谁调用谁，方向看得清吗？',['rhythm','weave'],networks),
+  lists:set('lists','对清单','两份清单，能一眼找出独有项吗？',['arches','leaves'],lists),
   change:set('change','比增减','最大的降幅和最大的增幅，能一眼分清吗？',['swiss','weave'],changes)
 };
 
-export const evaluationLinks={'read-schedule':'schedule','read-options':'options','map-flow':'flow',
+export const evaluationLinks={'read-lists':'lists','read-schedule':'schedule','read-options':'options','map-flow':'flow',
   'map-tree':'tree','map-network':'network',composition:'change','period-comparison':'change'};

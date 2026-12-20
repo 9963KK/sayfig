@@ -37,8 +37,23 @@ try{
       if(host.scrollWidth>host.clientWidth+1)warn('horizontal overflow');
       if(!root.querySelector('svg,.rd-matrix,.rd-flat,.rd-upright'))warn('missing drawing');
       if(!view.board.inert||[...root.querySelectorAll('figcaption strong')].some(visible))warn('answer exposed');
-      const texts=[...root.querySelectorAll('.sf-structure svg text,.edition svg text,.rd-axis time,.rd-label b')].filter(visible);
+      const texts=[...root.querySelectorAll('.sf-structure svg text,.edition svg text,.rd-axis time,.rd-label b,.rd-arches [data-record] b,.rd-leaves [data-record] b')].filter(visible);
       const labels=texts.map(t=>t.textContent);
+      if(set.task==='lists'){
+        const lists=item.lines.map(line=>line.split('：')[1].replace(/。$/u,'').split('、'));
+        const expected=new Set(lists.flat());
+        if(labels.length!==expected.size||[...expected].some(s=>!labels.includes(s)))warn('missing or duplicated list item',labels);
+        for(const label of texts){
+          const name=label.textContent,record=label.closest('[data-record]');
+          const sides=lists.map(row=>row.includes(name));
+          const group=sides.every(Boolean)?'both':sides[0]?'first':'second';
+          if(form==='arches'&&record.closest('[data-zone]')?.dataset.zone!==group)warn('wrong arch',[name]);
+          if(form==='leaves'){
+            const leaves=[...record.querySelectorAll('[data-leaf]')].filter(visible);
+            if(leaves.length!==sides.filter(Boolean).length||leaves.some(e=>!sides[Number(e.dataset.leaf==='second')]))warn('wrong leaf',[name]);
+          }
+        }
+      }
       if(set.task==='change'&&(view.compositions[0].selected.length||labels.some(t=>/[0-9]/.test(t))))warn('numeric cue');
       if(item.block.type==='diagram'){
         for(const {label} of item.block.nodes)if(!labels.includes(label))warn('missing node',[label]);

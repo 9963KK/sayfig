@@ -22,7 +22,7 @@ const line=(to,cls='')=>card(to,'div',null,'line '+cls);
 const seconds=ms=>ms==null?'—':(ms/1000).toFixed(1)+' 秒';
 const pairLabel=i=>['甲','乙'][i];
 
-export function mountEvaluation(parent,{scene,onScene}={}){
+export function mountEvaluation(parent,{scene,onScene,previewReading}={}){
   const root=parent.attachShadow({mode:'open'});
   card(root,'style',styles);
   const nav=card(root,'nav',null,'line');
@@ -208,6 +208,12 @@ export function mountEvaluation(parent,{scene,onScene}={}){
     if(text.correct===2&&candidate!=='text')why+='直接读原文也答对了两题。';
     card(status,'div',why);
     card(status,'small','每种呈现最多两次判断，只用于本次「'+set.name+'」试读。不会更改聊天或其他人的默认设置。');
+    if(personal&&previewReading&&set.example.block.type==='reading'){
+      const {subject,lens}=set.example.block;
+      const view=recommendation==='text'?{lens:'source',form:'transcript'}:{lens,form:recommendation};
+      const target={lists:'对照清单',options:'核对条件',schedule:'查看排期'}[subject];
+      button(line(status),'用'+labels[recommendation]+target,()=>previewReading(subject,view));
+    }
     const table=card(frame,'table');
     table.setAttribute('aria-label','按呈现方式统计初次判断');
     const top=card(card(table,'thead'),'tr');

@@ -21,10 +21,11 @@
 
 输入「把条件改为白板」。这时甲馆从明确缺项变为待确认，乙馆仍然符合要求，丙馆依然缺少白板。修改和撤销会同步更新两幅图。点「下载双图」保存结果，或点「设为主图」把对照图的读法带入对话。
 
-## 六类材料怎么读
+## 七类材料怎么读
 
 | 原文与提问 | 从画面中读什么 | 能够核对的范围 |
 | --- | --- | --- |
+| [新旧版清单](https://9963kk.github.io/sayfig/features/#read-lists/difference-arches-forms) · 哪些名称只在一边出现 | 套色拱窗的两侧放独有项，中间放同名项。对生叶谱的每行对应一个名称，叶片在哪边就表示哪一份列出了它 | 逐字核对。清单没提到的功能可能仍然存在，同名也不能证明身份相同 |
 | [书展日程](https://9963kk.github.io/sayfig/features/#read-schedule/overlap-overprint) · 哪些活动碰在一起 | 同一刻度上看斜纹重叠的区间。换成[雨天安排](https://9963kk.github.io/sayfig/features/#read-schedule/rain-arcade)，同一排拱门表示共同去向 | 分清同时举行、同用一地、雨天改址。前一场结束时下一场开始，重叠为零。场地能否容纳仍需人数与容量 |
 | [入场通知校对](https://9963kk.github.io/sayfig/features/#read-passage) · 「登记」在哪几句出现 | 先核对原文，明确查找词语时才标出位置。按需比较句子字数 | 按字面匹配。字数和出现次数都不代表重要性 |
 | [阅览室夜读](https://9963kk.github.io/sayfig/features/#read-voices/conditions-notation) · 谁的话附带条件 | 同一个人沿用同一剪影，折角和批注标出条件所在的原话 | 发言中的担心、建议和条件原样保留。不能由此推出投票结果 |
@@ -32,7 +33,7 @@
 | [广场与书店](https://9963kk.github.io/sayfig/features/#read-directions/around-rose-p1) · 站在书店看周围 | 指针表示方向，等长半径避免误读为距离。换成路牌可逐对核对 | 只显示与参照点直接相连的关系，允许反向读出相对方位。未知的距离、路线和通行情况保持空白 |
 | [开幕日改期](https://9963kk.github.io/sayfig/features/#read-revisions/current-calendar) · 应该按哪天去 | 日历单列发布日期，红笔校勘把每次[明确的更正](https://9963kk.github.io/sayfig/features/#read-revisions/alt-history-redline)连起来 | 只沿同一件事的明确改期记录更新，互不相干的公告不能拼成更正链 |
 
-这六类材料与已有的图表、流程、层级和关系图共用对话入口。普通闲聊、证据不足的因果判断或要求纯文字的提问，可以直接留给文字回答。自动识别使用有限的中文句式。接入端已经掌握原始记录时，优先直接传入原句。
+这七类材料与已有的图表、流程、层级和关系图共用对话入口。普通闲聊、证据不足的因果判断或要求纯文字的提问，可以直接留给文字回答。自动识别使用有限的中文句式。接入端已经掌握原始记录时，优先直接传入原句。
 
 ### 一次改动，几处变化
 
@@ -70,6 +71,29 @@ if (block) {
 ```
 
 `materialBlock` 接收分行记录或短文。无法形成有效材料时返回 `undefined`。整条消息包含提问和材料时，可以用 `readingFromQuestion(question, answer?)` 取得 `{ block, source }`，其中 `source` 为 `question` 或 `answer`。接入端需要保留来源，不能把模型补写的内容归到用户原文里。
+
+### 一项对应两个位置
+
+```js
+import { compareLists, planReading, planReadingFollowUp } from 'sayfig'
+
+const rows = ['旧版：搜索、批注、导出。', '新版：搜索、同步。']
+const comparison = compareLists(rows)
+console.log(comparison.items[2])
+// { name: '导出', group: 'first', positions: [2, null] }
+
+const source = {
+  type: 'reading', subject: 'lists', lens: 'difference', form: 'arches',
+  items: rows.map(text => ({ text }))
+}
+const change = planReadingFollowUp(source, '把「导出」加入新版')
+if (change.action === 'apply') {
+  const next = planReading(change.spec.blocks[0])
+  console.log(next.comparison.items[2].positions) // [2, 2]
+}
+```
+
+两张清单的顺序可以互换。接口中的 `firstOnly` 和 `secondOnly` 按原文顺序解释，界面会显示实际标题。「只看新版独有的功能」始终按标题查找新版。在[双图中试一次](https://9963kk.github.io/sayfig/features/#read-lists/difference-arches-forms)，用键盘选中名称并按 Enter，就能在两图下方核对来源。点「试读同类题」可把这两种画法和原文放在一起比较。
 
 ### 让同一条消息换一个问题
 
@@ -137,6 +161,7 @@ stream.finish()
 
 | `subject` | 可用重点 `lens` | 该重点支持的构图 `form` |
 | --- | --- | --- |
+| `lists` | `difference`、`intersection`、`firstOnly`、`secondOnly` | `arches`、`leaves` |
 | `schedule` | `overlap`、`originalVenue`、`venue` | `overprint`、`timetable` |
 | `schedule` | `rain` | `arcade`、`proof` |
 | `passage` | `rhythm` | `stamps`、`fans` |
@@ -149,6 +174,7 @@ stream.finish()
 
 - 基本形状为 `{ type: 'reading', subject, items: [{ text }, …] }`。最终需要 2–12 条，每条至多 160 个 UTF-16 代码单元。流式预览从第一条完整记录开始。保留分行记录时，直接传 `items` 可避免自动分句造成歧义。
 - `lenses` 和 `forms` 列出这份材料实际可用的选项。完整材料超出条件或指定不适用的构图时，`planReading` 返回 `undefined`。`message.setView` 会拒绝不兼容的组合。
+- 清单须有两个不同的标题，每行一个标题，冒号后用顿号或逗号分隔 1–12 项。标题最长 16 个字符，每项最长 24 个字符且至少含一个字母或汉字。同一份内名称不可重复。保留大小写，去除首尾空格，不合并近似名称。省略、待定或数量不明的清单请先补全。第一行到达时先展示该行，只有提交完整的两行后才判断归属。
 - 日程使用同一天的起止时间，活动名唯一。`originalVenue` 采用原地点。有雨天安排时 `venue` 采用已确认的雨天地点，未写明去向的记录另列。`sharedTimes` 在共同参与者变化时分段。
 - 词语复现需指定 `motif`，按字面从左到右匹配，重叠部分不重复计入。句长按 Unicode 字母和数字计数，汉字计入，标点与空格略去。`emphasis` 可选 `longest` 或 `shortest`，保留所有并列句子。折扇要求每句至多 32 个计数字符，长卷至多 8 句。
 - 选项筛选使用 `requirements` 填 1–4 项明确条件。方位通过 `anchor` 指定原文出现过的参照点。条件的别名、隐喻、跨段指代和复杂的否定关系需要人工确认。
@@ -160,6 +186,7 @@ stream.finish()
 
 | 想验证的设计 | 给读者的任务 | 值得留意的误读 |
 | --- | --- | --- |
+| 区分归属与数量 | [同一组清单](https://9963kk.github.io/sayfig/features/#evaluation/lists)中，哪个名称只在新版出现 | 把拱窗的面积误解为项目数，把单侧叶片误解成该项不重要 |
 | 保留短时交叠 | [一分钟的冲突](https://9963kk.github.io/sayfig/features/#read-schedule/check-venue-overprint-forms)里，下雨后哪两场共用小厅 | 把紧挨着的色带当成没有同时占用，或把菱形大小当成时长 |
 | 读清连接的方向 | [服务依赖](https://9963kk.github.io/sayfig/features/#map-network/services)里，订单服务直接依赖谁 | 把多步依赖看成直接连接 |
 | 把未知留在画面上 | [放映会选址](https://9963kk.github.io/sayfig/features/#read-options/eligible-doors-pair)中，哪一家已确认有投影，哪一家应当先询问设备 | 把待确认当成没有投影 |

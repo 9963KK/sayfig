@@ -101,3 +101,16 @@ test('turns keep the source and explicit drawing, and re-evaluate both sides aft
   assert.equal(shared.spec.blocks[0].lens,'intersection');
   assert.equal(planReadingFollowUp(shared.spec.blocks[0],'换成套色拱窗').spec.blocks[0].form,'arches');
 });
+
+test('list comparison fixtures exercise header reversals, edits and unrelated follow-ups',async()=>{
+  const {execFileSync}=await import('node:child_process');
+  const {fileURLToPath}=await import('node:url');
+  const out=execFileSync(process.execPath,[fileURLToPath(new URL('../examples/check-lists.mjs',import.meta.url))]);
+  const r=JSON.parse(out);
+  assert.deepEqual(r.variants,{total:384,recognized:384,edited:384});
+  assert.deepEqual(r.followUps,{refocused:[8,8],passedThrough:[10,10]});
+  assert.deepEqual(r.scope,{difference:[7,7],intersection:[11,11],secondOnly:[3,3],pass:[16,16]});
+  assert.deepEqual(r.recognized,[12,12]);
+  assert.deepEqual(r.avoided,[12,12]);
+  assert.deepEqual(r.failed,[]);
+});

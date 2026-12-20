@@ -29,8 +29,8 @@ function arches(c:ListComparison,lens:ListLens){
   function zone(group:ListItem['group'],color:string){
     const rows=c.items.map(({name,group:g},i)=>g===group?
       `<div ${record(c,i,lens)}><b>${esc(name)}</b></div>`:'').join('');
-    return `<section style="--print:${color}" data-zone="${group}"${matchesListFocus(group,lens)?' data-target=""':''}>
-      <h4>${esc(labels[group])}</h4>${rows||'<p>无</p>'}</section>`;
+    return `<section${rows?'':' data-empty=""'} style="--print:${color}" data-zone="${group}"${matchesListFocus(group,lens)?' data-target=""':''}>
+      <h4>${esc(labels[group])}</h4>${rows||'<p>没有</p>'}</section>`;
   }
   return `<div class="rd-arches">${vault}${zone('first',coral)}${zone('both',dark)}${zone('second',blue)}</div>`;
 }
@@ -40,10 +40,10 @@ function arches(c:ListComparison,lens:ListLens){
 function leaf(second:boolean){
   return `<svg viewBox="0 0 140 40" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" data-leaf="${second?'second':'first'}">
     <g${second?' transform="translate(140 0) scale(-1 1)"':''}>
-      <path fill="${second?'#0b655d':coral}" d="M1 2C41 0 92 0 119 31C82 40 28 43 1 2Z"/>
-      <path fill="${second?'#094046':'#912619'}" d="M1 2Q36 19 119 31C82 40 28 43 1 2Z"/>
-      <path d="M13 7Q51 23 136 33M37 15L44 25M57 20L47 8M77 25L64 12M95 28L83 17M62 21L69 32" fill="none" stroke="#f8e3a1" stroke-width="1.1"/>
-      <path d="M119 31L139 34" stroke="#435247" stroke-width="1.6"/>
+      <path fill="${second?'#0b655d':coral}" d="M0 1C40 0 91 1 119 20C90 44 33 40 0 1Z"/>
+      <path fill="${second?'#094046':'#912619'}" d="M0 1Q40 18 119 20C90 44 33 40 0 1Z"/>
+      <path d="M11 5Q51 19 119 20M35 12L46 24M59 16L46 6M78 18L65 9M97 19L83 12M63 17L78 30M88 19L96 25" fill="none" stroke="#f8e3a1" stroke-width="1.1"/>
+      <path d="M119 20H140" stroke="#435247" stroke-width="1.1"/>
     </g></svg>`;
 }
 
@@ -78,15 +78,26 @@ export const listCSS=`
 .rd-arches h4:after{content:"";height:1px;position:absolute;inset:auto 10% 0;background:#fff7de66}
 :host(:not([data-first-look])) .rd-arches [data-target] h4:after{height:3px;background:#ffda73}
 .rd-arches [data-record]{font-size:clamp(14px,4cqi,17px)}
+.rd-arches [data-empty]{padding-bottom:0}
+.sf-reading .rd-arches [data-empty] p{min-height:0;padding:5px 3px;color:var(--print);font-size:13px;line-height:1.45;background:var(--rd-paper)}
+.rd-arches b,.rd-arches h4,.rd-leaves b{text-wrap:balance;white-space:pre-wrap;overflow-wrap:anywhere}
 .sf-reading .rd-arches [data-record]:is(:focus-visible,[aria-pressed=true]){outline:2px solid #fff6cd;outline-offset:-4px;background:#0002}
 .sf-reading .rd-arches [data-record]:hover{background:#0002}
-.rd-leaves{isolation:isolate;position:relative;background:linear-gradient(#465c52,#465c52) center / 1px 100% no-repeat;padding-bottom:8px}
-.rd-leaves .rd-sides,.rd-leaves [data-record]{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,36%) minmax(0,1fr);align-items:center;text-align:center;min-height:42px;gap:3px}
+.rd-leaves{max-width:500px;margin:0 auto;isolation:isolate;position:relative;background:linear-gradient(#465c52,#465c52) center / 1px 100% no-repeat;padding-bottom:8px}
+.rd-leaves .rd-sides,.rd-leaves [data-record]{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,41%) minmax(0,1fr);align-items:center;text-align:center;min-height:42px}
 .rd-leaves b{line-height:1.42;font-size:clamp(14px,4.4cqi,17px)}
-.rd-leaves [data-record] b{grid-column:2;grid-row:1;background:var(--rd-paper);padding:4px 3px;max-width:100%;justify-self:center}
+.rd-leaves [data-record] b{grid-column:2;grid-row:1;z-index:1;background:var(--rd-paper);padding:4px 7px;max-width:100%;justify-self:center}
 .rd-leaves [data-leaf]{grid-row:1;width:100%;max-width:147px;justify-self:end}
 .rd-leaves [data-leaf=second]{grid-column:3;justify-self:start}
 .rd-leaves [data-leaf=first]{grid-column:1}
+.rd-leaves [data-record]:has([data-leaf=first])::before,.rd-leaves [data-record]:has([data-leaf=second])::after{
+  content:"";grid-row:1;grid-column:2;width:51%;height:1px;background:#596a5b;justify-self:start}
+.rd-leaves [data-record]:has([data-leaf=second])::after{justify-self:end}
+@container (max-width:350px){
+  .rd-leaves .rd-sides,.rd-leaves [data-record]{grid-template-columns:minmax(0,1fr) minmax(0,51%) minmax(0,1fr)}
+  .rd-leaves [data-record] b{padding-inline:5px}
+  .rd-leaves [data-leaf]{transform:scaleY(1.45)}
+}
 .rd-leaves .rd-sides{margin-bottom:8px}
 .rd-leaves .rd-sides b{color:var(--brick)}
 .rd-leaves .rd-sides b:last-child{color:var(--jade)}

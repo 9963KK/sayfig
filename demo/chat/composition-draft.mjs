@@ -19,7 +19,7 @@ export function draftPicker(button,local,chart,art){
     const match=question&&!action&&!prefersText(question)?readingFromQuestion(question):undefined;
     const draft=question&&!action&&!prefersText(question)?readingDraft(question):undefined;
     const subject=draft??match?.block.subject??action.split('-')[1];
-    const reading=['schedule','voices','passage','options','directions','revisions'].includes(subject);
+    const reading=['schedule','voices','passage','options','directions','revisions','lists'].includes(subject);
     local.hidden=!action&&!reading;
     if(reading){
       const label=draft?(draft==='passage'?'逐句创作并绘制':'逐场拟定日程'):match?'按原文绘制 · '+(readingLenses[match.block.lens]??'时间重叠'):

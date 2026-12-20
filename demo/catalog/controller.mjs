@@ -181,7 +181,7 @@ export function mountCatalog(root, {useDraft}={}){
       stop=()=>trial?.pause?.();
     }
     if(row.id==='evaluation'){
-      entry.trial=mountEvaluation(add(parent,'div',null,'try-here'),{scene:entry.scene,onScene});
+      entry.trial=mountEvaluation(add(parent,'div',null,'try-here'),{scene:entry.scene,onScene,previewReading});
       stop=entry.trial.pause;
     }
     if(fromWords){
@@ -301,6 +301,11 @@ export function mountCatalog(root, {useDraft}={}){
     const link=add(meta,'a',row.source?'查看实现 ↗':'查看 API 手册 ↗');
     link.href=repo+(row.source ?? 'docs/API.zh-CN.md#'+apiAnchors[row.kind]);
     link.target='_blank';link.rel='noopener';
+    if(row.id==='evaluation'||row.id==='read-lists'){
+      const log=add(meta,'a','探索总览与实验记录 ↗');
+      log.href=repo+'docs/EXPERIMENTS.zh-CN.md';
+      log.target='_blank';log.rel='noopener';
+    }
     const anchor=entry.anchor=add(meta,'a',embedded?'复制功能链接':'定位到这一项 #');
     anchor.href=(embedded?site:'')+share(row,entry.scene);
     if(embedded)anchor.onclick=async event=>{
@@ -409,6 +414,17 @@ export function mountCatalog(root, {useDraft}={}){
     for(const {el} of entries) if(!el.hidden) el.open=open;
     updateToggle();
   };
+  function previewReading(subject,view){
+    // Keep this reader's edits and source. Only the chosen view crosses
+    // from the evaluation, never its example, answers or session.
+    const entry=entries.find(e=>e.row.id==='read-'+subject);
+    if(!entry)return;
+    const target=share(entry.row,entry.scene);
+    if(!embedded)history.replaceState(history.state,'',target);
+    locate(target);
+    entry.el.querySelector('summary').focus({preventScroll:true});
+    entry.trial.preview(view);
+  }
   function locate(hash=location.hash,personal=false) {
     const [name,raw]=hash.split('/');
     const scene=raw&&/^[a-z0-9-]{1,52}$/.test(raw)?raw:'';
