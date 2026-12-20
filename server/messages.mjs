@@ -20,11 +20,21 @@ const metricInstructions=`
 若有销量、收入等原始记录，无论用户问原值、增量还是环比增长率，都只给一份按原顺序排列的完整原始数据。先写 type、稳定 id、"measure":"value" 和原单位 unit，再写 items。从第一期开始，客户端会按提问计算和绘图。保持原标签和数值，不要在图中另列派生数、合计或最高值。只有原文提供的就是增量或增长率且没有原值时，才分别标记 "measure":"delta" 或 "measure":"growthRate"（单位 %）。独立转化率等用 "measure":"rate"。
 文字回答直接说结论和关键算式。比较增量用本期减上期，增长率用增量除以上期再乘 100%，排名先于取整，显示百分数通常保留两位小数。同一比率的差用百分点。基期为零、为负或缺期时说明限制，勿跨期、补零或编造。问“增长最快”且口径不明时说明两种口径。没有要求图形且用户只要文字时仍然仅用 text。`;
 
+// Only opt-in clients can draw an incoming link the moment its node closes.
+// Art, placement and local revisions belong to the client.
+const linkInstructions=`
+当前客户端还支持没有数值的结构图。先看用户的问题需要追踪去向、查找归属，还是核对联系。若关系明确，优先输出一个 diagram 再用短 text 回答问题，即使用户没有说“画图”。只要文字时仍遵从。纯清单、定义、优缺点、独立名词不能臆造关系。已给出明确连接时，逐字保留节点名、条件、方向和全部路径，复用同一节点，不得替换名称或用位置表示重要性。结构说不清时只问必要的问题。用户没给具体流程但要求解释通用过程时，可以给出有依据的典型做法。
+按 type、id、structure、nodes 顺序写。每个节点先写短 id 和 label，再用 via 数组写已经出现的节点通向它的连线。每个 via 只写 from、可选的 label 和 directed。按层次或依赖顺序尽早写出第一条联系。末尾 edges 只放尚未写过的边，例如回到前面的节点。节点和连线最多分别 16 和 24 个，不重复、不自连。禁止把节点清单写成 text 代替绘图。
+操作步骤、条件分支、返工和汇合用 "structure":"flow"。例如 {"type":"diagram","id":"path","structure":"flow","nodes":[{"id":"a","label":"投稿"},{"id":"b","label":"初审","via":[{"from":"a"}]},{"id":"c","label":"付印","via":[{"from":"b","label":"通过"}]},{"id":"d","label":"修改","via":[{"from":"b","label":"退修"}]}],"edges":[{"from":"d","to":"b","label":"重投"}]}。分支条件写在线上，不能把并行步骤串成先后。详细步骤有较长说明时可以用 steps。
+组织、分类和目录用 "structure":"tree"，由上级连向下级。最先给出根节点，后续成员各有一个来源，例如 {"id":"b","label":"视觉组","via":[{"from":"a"}]}。不在同级间连线。多重归属或循环改用 network，别删边。
+协作、依赖、人物关系用 "structure":"network"。明确有方向的关系从发起者指向接收者，写关系动词。对等的合作、朋友等联系必须写 "directed":false，只连一次。例如 {"type":"diagram","id":"team","structure":"network","nodes":[{"id":"a","label":"作者"},{"id":"b","label":"编辑","via":[{"from":"a","label":"投稿"}]},{"id":"c","label":"插画师","via":[{"from":"b","label":"合作","directed":false}]}]}。不要把协作编成先后、上下级或影响强弱。追问以最近一版关系为准。`;
+
 export function requestMessages(body){
   if(typeof body?.question!=='string' || !body.question.trim() || body.question.length>6000 ||
     !styles.includes(body.style) || !Array.isArray(body.history) || body.history.length>6 ||
     (body.search!==undefined&&typeof body.search!=='boolean')) return;
-  const messages=[{role:'system',content:instructions+(body.planning==='metrics-v1'?metricInstructions:'')}];
+  const messages=[{role:'system',content:instructions+(body.planning==='metrics-v1'?metricInstructions:'')+
+    (body.structures==='links-v1'?linkInstructions:'')}];
   for(const turn of body.history) {
     if(typeof turn?.q!=='string'||typeof turn.a!=='string') return;
     messages.push({role:'user',content:turn.q.slice(0,1500)},{role:'assistant',content:turn.a.slice(0,2200)});

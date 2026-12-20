@@ -196,6 +196,14 @@ if (corrected.action === 'apply') {
 
 启用 `previewQuestion` 后，`message.board.dataset.preview` 可能为 `question`、`periods` 或 `response`。预览图里的提问数据不加进模型的进度。对于一组可识别的数值记录，`dataset.received` 统计已经读到的连续有效数值。若提问中的时间范围或显式传入的 `periods` 与返回标签逐项对齐，`dataset.expected` 同时提供预期总期数。这两个属性都是字符串，重试、结束或取消会清除。无法确定总量时只显示已收条数。
 
+含一张结构图时，`message.board.dataset.nodes` 和 `dataset.edges` 分别给出已确认的节点数与连线数。两端已出现的 `via` 会和节点一起计入进度。普通 `edges` 也可继续追加。重试、结束和取消都会清除计数。
+
+## 让读者沿图追问
+
+在 `mountMessage` 的配置中加入 `composition: { auto: true }`，让画布按流程、层级和协作关系选择构图。传入 `diagram` 时，建议写明 `structure`。节点可用鼠标或键盘选中。也可以把 `planStructureQuery` 返回的 `trace` 传给 `message.setView(id, { trace })`，突出当前图中的路径、同组成员或直接和间接依赖。修改连接后要重新查找。宿主若要支持改图，可用 `planStructureEdit` 生成下一轮内容，保留上一条消息。
+
+[接入代码和边界](STRUCTURE.zh-CN.md) · [试改本轮流程](https://9963kk.github.io/sayfig/features/#map-flow) · [沿服务依赖查找](https://9963kk.github.io/sayfig/features/#map-network/services)
+
 ## 图表、风格与图片
 
 ```js

@@ -61,6 +61,11 @@ function capture(board:GenBoard, options:ImageOptions) {
     for(const node of nodes)content.append(node.cloneNode(true));
   }
   content.querySelectorAll('slot,button,nav,.acts,.block[data-type="actions"],script,iframe,object,embed,link,img,video,audio').forEach(el=>el.remove());
+  content.querySelectorAll('.sf-structure [data-dim],.sf-structure [aria-pressed=true]').forEach(el=>{
+    el.removeAttribute('data-dim');
+    el.removeAttribute('aria-pressed');
+  });
+  content.querySelectorAll('.sf-tip,.sf-structure output').forEach(el=>el.remove());
   content.querySelectorAll('.rt-enter,.rt-caret').forEach(el=>el.classList.remove('rt-enter','rt-caret'));
   if(!content.querySelector('.block:not(:empty)'))throw Error('No image content');
   print.append(content);

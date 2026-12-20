@@ -26,3 +26,8 @@ export { comparePeriods, compareBases, periodSummary, type ComparisonOptions, ty
   type PeriodColumn, type PeriodComparison } from './compare.js';
 export { periodFigure, type PeriodFigureOptions } from './period-figure.js';
 export { planFollowUp, type PeriodEdit, type FollowUpPlan } from './followup.js';
+export { readStructure, structureLines, type Structure, type StructureKind, type StructureEdge,
+  type StructureNode, type Link, type Diagram } from './structure.js';
+export { structureNames, planStructure } from './structure-plan.js';
+export { planStructureEdit, type StructureEdit, type StructureEditPlan } from './structure-edit.js';
+export { planStructureQuery, type StructureTrace, type StructureQueryPlan } from './structure-query.js';

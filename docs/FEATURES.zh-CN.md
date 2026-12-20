@@ -3,15 +3,15 @@
 
 v0.4.0 · [在线体验](https://9963kk.github.io/sayfig/) · [交互清单](https://9963kk.github.io/sayfig/features/) · [项目首页](../README.md) · [API 手册](API.zh-CN.md) · [下载交互版与源码](https://github.com/9963KK/sayfig/archive/refs/heads/main.zip)
 
-在[对话](https://9963kk.github.io/sayfig/)中点「功能清单」，可以用当前图表试读、改数和追问。也可以解压源码，离线打开 `demo/features.html`，搜索用途和接口、预览内置组件或复制画布 JSON。
+在[对话](https://9963kk.github.io/sayfig/)中点「功能清单」，可以对照数值图，也可以沿稿件流程、编辑部层级和成员关系试读、改图和追问。也可以解压源码，离线打开 `demo/features.html`，搜索用途和接口、预览内置组件或复制画布 JSON。
 
-[对话里的画布 4](#对话里的画布) · [艺术构图示例 3](#艺术构图示例) · [数据图表 8](#数据图表) · [图文与交互 9](#图文与交互)
+[数值与时间 4](#数值与时间) · [流程、层级与关系 3](#流程层级与关系) · [艺术构图示例 3](#艺术构图示例) · [数据图表 8](#数据图表)
 
-[结构与流程 6](#结构与流程) · [页面版式 4](#页面版式) · [外观主题 5](#外观主题) · [实时渲染 7](#实时渲染)
+[图文与交互 9](#图文与交互) · [结构与流程 6](#结构与流程) · [页面版式 4](#页面版式) · [外观主题 5](#外观主题)
 
-[数据与编辑 8](#数据与编辑) · [快照与历史 3](#快照与历史) · [模型与工具 7](#模型与工具) · [应用接入与扩展 8](#应用接入与扩展) · [使用范围](#使用范围)
+[实时渲染 7](#实时渲染) · [数据与编辑 8](#数据与编辑) · [快照与历史 3](#快照与历史) · [模型与工具 7](#模型与工具) · [应用接入与扩展 8](#应用接入与扩展) · [使用范围](#使用范围)
 
-## 对话里的画布
+## 数值与时间
 
 改动一笔销量，沿着四项看它怎样影响图和结论。
 
@@ -26,6 +26,19 @@ v0.4.0 · [在线体验](https://9963kk.github.io/sayfig/) · [交互清单](htt
 
 - **[一图三问](../src/period-view.ts)**　`mountComparison`　改一个数，看原值、增量和增长率怎么变，再用新数据追问。　[在清单里试用](https://9963kk.github.io/sayfig/features/#period-comparison)<br>
   多轮交互与编辑支持点击日期核对计算，拉齐起点比较增长率。在聊天里可以把试算保留为新一轮，接着问「那增长率呢？」。
+
+## 流程、层级与关系
+
+跟着一篇稿件看流转，从一张目录找归属，再顺着连线看谁和谁协作。打开一项，换种画法，试着追问或改动一处。
+
+- **[分岔与回路](../src/structure-flow.ts)**　`diagram · flow`　一篇稿件退修后，要回到哪一步？　[在清单里试用](https://9963kk.github.io/sayfig/features/#map-flow) · [工单分流](https://9963kk.github.io/sayfig/features/#map-flow/tickets)<br>
+  线路上的箭头指向下一步，虚线标出返工。水路长卷保留分流和汇合。在排版与付印之间加一道校对，或看不同工单如何汇合到回访。
+
+- **[层级与归属](../src/structure-tree.ts)**　`diagram · tree`　插画由哪个组负责？它和谁同属一组？　[在清单里试用](https://9963kk.github.io/sayfig/features/#map-tree) · [图书分类](https://9963kk.github.io/sayfig/features/#map-tree/books)<br>
+  顺着枝干找上级，或沿嵌套色框看成员。「移动成员」会带走它的下级。选「增加归属」可保留原组，图中会同时连出两条线。
+
+- **[协作与依赖](../src/structure-network.ts)**　`diagram · network`　编辑收到谁的稿件，又和谁合作？　[在清单里试用](https://9963kk.github.io/sayfig/features/#map-network) · [服务依赖](https://9963kk.github.io/sayfig/features/#map-network/services)<br>
+  有箭头的线表示方向，无箭头表示对等联系。星座连线适合沿线找人，关系织谱把多条联系逐行展开。可以沿服务依赖追问，分别查看直接依赖和经过多步的间接依赖。
 
 ## 艺术构图示例
 
@@ -138,7 +151,7 @@ v0.4.0 · [在线体验](https://9963kk.github.io/sayfig/) · [交互清单](htt
 
 - **流程图与关系图**　`diagram`　给出节点和连线，自动排列系统或数据流。<br>
   节点用 id 连接。可选向右或向下排布、连线文字、分组和主节点。<br>
-  必填 nodes。可选 direction、edges。nodes 2–16 项，每项需 id、label。edges 0–24 项，每项需 from、to。
+  必填 nodes。可选 title、structure、direction、edges。nodes 2–16 项，每项需 id、label。edges 0–24 项，每项需 from、to。
 
 - **分层架构**　`layers`　从上到下说明每一层的职责。<br>
   每层写名称和 1–8 个条目，还能添加备注。适合说明系统由哪些部分组成。<br>

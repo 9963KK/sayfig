@@ -1792,3 +1792,447 @@ test('mobile chat compares three maxima and carries a non-bakery series into all
   assert.ok(await panel.locator('.series-switch').isHidden());
   assert.equal(await fields.nth(3).inputValue(),'192');
 });
+
+import {structures,alternatives} from '../demo/catalog/structures.mjs';
+import {understand,structureLines,readStructure} from '../dist/index.js';
+
+test('structural stream uses complete nodes, preserves DOM, receipts and the last committed graph on retry or cancel',async t=>{
+  const p=await browser.newPage({viewport:{width:882,height:770},locale:'zh-CN'});
+  t.after(()=>p.close());
+  p.on('pageerror',error=>errors.push(error.message));
+  await p.setContent('<article></article>');
+  await p.addScriptTag({path:fileURLToPath(new URL('../dist/sayfig-chat.global.js',import.meta.url))});
+  const states=await p.evaluate(()=>{
+    const msg=Sayfig.mountMessage(document.querySelector('article'),{context:{question:'画清楚稿件的流转过程'},composition:{auto:true}});
+    const root=msg.board.shadowRoot;
+    const first=msg.begin();
+    const reports=[];
+    const feed=text=>{
+      first.write(text);first.flush();
+      const shape=root.querySelector('.sf-structure');
+      reports.push([shape?.dataset.drawing??'',root.querySelectorAll('[data-node]').length,
+        root.querySelectorAll('[data-edge]').length,msg.board.dataset.nodes,msg.board.dataset.edges]);
+    };
+    feed('{"blocks":[{"type":"diagram","id":"story","structure":"flow","nodes":[{"id":"a","label":"选');
+    feed('题"}');
+    const original=root.querySelector('[data-id=a]');
+    feed(',{"id":"b","label":"初审","via":[{"from":"a"}]}');
+    feed(',{"id":"c","label":"排版","via":[{"from":"b","label":"通过"}]},{"id":"d","label":"退修","via":[{"from":"b","label":"未通过"}]}]');
+    feed(',"edges":[{"from":"d","to":"b","label":"改完再送初审"}]},{"type":"text","text":"退修再审。"}]}');
+    const id=root.querySelector('[data-id=a]')===original;
+    first.finish();
+    const commit=root.querySelector('[data-id=a]')===original;
+    const menu=msg.board.querySelector('span').shadowRoot.querySelector('select');
+    const after=msg.begin();
+    after.write('{"blocks":[{"type":"diagram","structure":"network","nodes":[{"id":"x","label":"作者"}');
+    after.flush();
+    const preview=root.querySelectorAll('[data-node]').length;
+    after.retry();
+    const recovered=root.querySelectorAll('[data-node]').length;
+    after.write('{"blocks":[{"type":"steps","items":[{"title":"开始"}');
+    after.flush();after.cancel();
+    const result={id,commit,preview,recovered,reports,clean:msg.board.dataset.nodes===undefined&&
+      msg.board.dataset.edges===undefined&&msg.board.dataset.preview===undefined,
+      steps:root.querySelectorAll('[data-edge]').length,
+      menu:Array.from(menu.options).map(o=>o.textContent)};
+    msg.destroy();
+    return result;
+  });
+  assert.ok(states.id&&states.commit&&states.clean,JSON.stringify(states));
+  assert.equal(states.preview,1);
+  assert.equal(states.recovered,4);
+  assert.equal(states.steps,4);
+  assert.deepEqual(states.reports.slice(1),[
+    ['swiss',1,0,'1','0'],['swiss',2,1,'2','1'],['swiss',4,3,'4','3'],['swiss',4,4,'4','4']
+  ]);
+  assert.ok(states.menu.includes('换乘线路')&&states.menu.includes('水路长卷'));
+});
+
+test('non-numeric chat keeps prose fixed, focuses incident edges, exports PNG and edits each structure locally',async t=>{
+  const types=['flow','tree','network'];
+  const responses=types.map(kind=>({blocks:[
+    {...understand({question:structures[kind].prompt}).block,id:'story'},
+    {type:'text',text:'本期杂志的安排。'}
+  ]}));
+  const {p,questions,submit,turns}=await joinedChat(t,responses);
+  await p.goto(chatUrl);
+  for(const [i,kind] of types.entries()){
+    const story=structures[kind];
+    if(i)await p.click('#new');
+    await submit(story.prompt);
+    const first=p.locator('#messages .turn').first();
+    const original=(await turns())[0].page;
+    const prose=await first.locator('gen-board .text').elementHandle();
+    const fig=first.locator('.sf-structure');
+    const node=fig.locator('[data-node="1"]');
+    await node.click();
+    assert.ok((await fig.locator('output').textContent()).length);
+    await node.press('Escape');
+    assert.equal(await fig.locator('[data-dim]').count(),0);
+    await node.press('Enter');
+    assert.equal(await node.getAttribute('aria-pressed'),'true');
+    await first.locator('[data-kind=style]').click();
+    const next=['shanshui','abstract','weave'][i];
+    assert.equal(await p.locator('#picker [data-value='+next+'] [data-current=true] svg').count(),1);
+    await p.click('#picker [data-value='+next+']');
+    assert.equal(await fig.getAttribute('data-drawing'),next);
+    assert.equal(await prose.evaluate(el=>el.isConnected),true);
+    assert.deepEqual((await turns())[0].page,original);
+    const download=p.waitForEvent('download');
+    await first.locator('.save-image').click();
+    const file=await download;
+    assert.equal(await file.failure(),null);
+    const bytes=await readFile(await file.path());
+    assert.equal(bytes.subarray(1,4).toString(),'PNG');
+    assert.ok(bytes.length>4500&&bytes.readUInt32BE(16)>=1200);
+    assert.equal(questions[i].structures,'links-v1');
+    await submit(story.edit);
+    let record=await turns();
+    assert.equal(record.length,2);
+    assert.equal(questions.length,i+1);
+    assert.equal(record[1].structure,kind);
+    assert.deepEqual(record[0].page,original);
+    const graph=readStructure(record[1].page.blocks[0]);
+    assert.ok(structureLines(graph).includes(['校对 → 付印','内容组 › 插画','作者 · 合作 — 插画师'][i]));
+    await p.click('.turn:last-child .undo-local');
+    record=await turns();
+    assert.equal(record.length,1);
+    assert.deepEqual(record[0].page,original);
+  }
+});
+
+test('catalog and chart editor use the real hierarchy, preview safely, block cycles and return a reversible local turn',async t=>{
+  const tree=understand({question:structures.tree.prompt}).block;
+  const {p,questions,submit,turns}=await joinedChat(t,[{blocks:[tree]}]);
+  await p.goto(chatUrl);
+  await submit(structures.tree.prompt);
+  await p.fill('#input','我的草稿');
+  await p.click('header [data-catalog]');
+  const catalog=p.locator('#feature-dialog'),section=catalog.locator('#map-tree');
+  await section.locator('summary').first().click();
+  assert.equal(await section.locator('.source [aria-pressed=true]').textContent(),'本轮图形');
+  await section.locator('.play').click();
+  await p.waitForFunction(()=>document.querySelector('#feature-dialog .dialog-content').shadowRoot
+    .querySelector('#map-tree .try-here').shadowRoot.querySelector('gen-board').dataset.nodes==='2');
+  await section.locator('.play').click();
+  assert.equal(await section.locator('.drawing [data-node]').count(),7);
+  await section.locator('[data-style=abstract]').click();
+  await section.locator('.use-structure').click();
+  assert.equal(await p.locator('#messages .sf-structure').getAttribute('data-drawing'),'abstract');
+  await p.click('#messages .open-structure');
+  const dialog=p.locator('#structure-dialog');
+  await dialog.locator('[name=id]').selectOption({label:'内容组'});
+  await dialog.locator('[name=parent]').selectOption({label:'访谈'});
+  assert.ok(await dialog.locator('.save-structure').isDisabled());
+  assert.match(await dialog.locator('.result').textContent(),/循环/);
+  await dialog.locator('[name=id]').selectOption({label:'插画'});
+  await dialog.locator('[name=parent]').selectOption({label:'内容组'});
+  assert.ok(await dialog.locator('.save-structure').isEnabled());
+  await dialog.locator('.save-structure').click();
+  const latest=p.locator('#messages .turn').last();
+  assert.equal(await latest.locator('.sf-structure').getAttribute('data-drawing'),'abstract');
+  assert.equal(await p.inputValue('#input'),'我的草稿');
+  await p.fill('#input','把内容组移到插画下面');
+  await p.click('#send');
+  await p.waitForSelector('#local-notice:visible');
+  assert.match(await p.locator('#local-notice').textContent(),/循环/);
+  assert.equal((await turns()).length,2);
+  assert.equal(questions.length,1);
+  await p.reload();
+  await p.locator('#saved button').first().click();
+  assert.equal(await latest.locator('.sf-structure').getAttribute('data-drawing'),'abstract');
+  assert.equal(await p.locator('.turn .sf-structure').count(),2);
+  await p.click('.turn:last-child .undo-local');
+  assert.equal((await turns()).length,1);
+});
+
+test('structural catalog works on 320px, handoff is explicit, prose-only drawing remains editable without a second request',async t=>{
+  const {p,questions,turns}=await joinedChat(t,[{blocks:[{type:'text',text:'作者和插画师也能直接沟通。'}]}]);
+  await p.setViewportSize({width:320,height:810});
+  await p.goto(chatUrl+'features/#map-network');
+  const section=p.locator('#map-network');
+  await section.locator('.try-change').click();
+  assert.equal(await section.locator('[data-edge]').count(),5);
+  await section.locator('.handoff button').first().click();
+  await p.waitForSelector('#example-draft:visible');
+  assert.equal(questions.length,0);
+  assert.match(await p.inputValue('#input'),/作者 ↔ 插画师/);
+  await p.click('#send');
+  await p.waitForSelector('.message-actions');
+  const figure=p.locator('#messages .sf-structure');
+  assert.equal(await figure.locator('[data-edge]').count(),5);
+  assert.equal((await turns())[0].page.blocks.length,1);
+  for(const width of [320,390,895]){
+    await p.setViewportSize({width,height:854});
+    const overflow=await figure.evaluate(el=>el.scrollWidth-el.clientWidth);
+    assert.ok(overflow<=1,'width '+width+' overflowed by '+overflow);
+  }
+  assert.equal(questions.length,1);
+});
+
+test('chat traces a route in place, remembers the local question and allows a subsequent edit without a completion',async t=>{
+  const flow=understand({question:structures.flow.prompt}).block;
+  const {p,questions,turns,submit}=await joinedChat(t,[{blocks:[flow]}]);
+  await p.goto(chatUrl);
+  await submit(structures.flow.prompt);
+  const list=p.locator('#messages .turn'),first=list.first(),last=list.last();
+  const question=first.locator('.trace-question');
+  assert.match(await question.textContent(),/选题.+付印/);
+  await question.click();
+  const fig=last.locator('.sf-structure'),matching=fig.locator('[data-edge]:not([data-other])');
+  await fig.locator('.sf-trace').waitFor({state:'visible'});
+  assert.equal(await first.locator('[data-tracing]').count(),0);
+  assert.equal(await matching.count(),4);
+  assert.equal(await fig.locator('[data-node][data-other]').count(),1);
+  assert.match(await last.locator('.text').innerText(),/初审 · 通过 → 排版/);
+  assert.equal((await turns()).at(-1).local,true);
+  await last.locator('[data-kind=style]').click();
+  await p.click('#picker [data-value=shanshui]');
+  assert.equal(await matching.count(),4);
+  await p.reload();
+  await p.locator('#saved button').first().click();
+  assert.equal(await fig.getAttribute('data-drawing'),'shanshui');
+  assert.equal(await matching.count(),4);
+  await fig.locator('.sf-trace').click();
+  assert.equal(await last.locator('[data-tracing]').count(),0);
+  await fig.locator('.sf-trace').click();
+  assert.equal(await last.locator('[data-tracing]').count(),1);
+  await submit('初审的下一步是什么？');
+  assert.equal(await matching.count(),2);
+  await submit(structures.flow.edit);
+  assert.equal(await last.locator('[data-tracing]').count(),0);
+  assert.equal(await fig.locator('[data-node]').count(),7);
+  assert.equal((await turns()).length,4);
+  assert.equal(questions.length,1);
+});
+
+test('the composer previews recognized connections, labels illustrative drafts and keeps chart preferences separate',async t=>{
+  const tree=understand({question:structures.tree.prompt}).block;
+  const {p,questions,turns}=await joinedChat(t,[{blocks:[tree]}]);
+  await p.goto(chatUrl);
+  for(const [id,v] of [['chart','columns'],['choice','swiss']]){
+    await p.click('#'+id);
+    await p.click('#picker [data-value='+v+']');
+  }
+  await p.locator('#prompts button').filter({hasText:'看稿件怎么走'}).click();
+  assert.equal(await p.isVisible('#chart'),false);
+  await p.click('#graph-style');
+  assert.equal(await p.locator('#picker [data-current]').count(),0);
+  assert.match(await p.locator('#picker .why').textContent(),/示例/);
+  await p.press('#picker [data-value=auto]','Escape');
+  await p.fill('#input',structures.tree.prompt);
+  await p.click('#graph-style');
+  assert.equal(await p.locator('#picker [data-value=abstract] [data-current] svg [data-node]').count(),7);
+  assert.deepEqual(await p.locator('#picker [data-value]').evaluateAll(rows=>rows.map(r=>r.dataset.value)),['auto','botanic','abstract','original']);
+  await p.click('#picker [data-value=abstract]');
+  await p.setViewportSize({width:360,height:804});
+  assert.equal(await p.locator('#graph-style').getAttribute('value'),'abstract');
+  assert.equal(questions.length,0);
+  await p.click('#send');
+  await p.waitForSelector('.message-actions');
+  assert.equal(questions[0].style,'auto');
+  assert.equal(await p.locator('.sf-structure').getAttribute('data-drawing'),'abstract');
+  await p.fill('#input','插画属于哪个组？');
+  assert.match(await p.locator('#local-mode:visible').textContent(),/沿图查找/);
+  await p.click('#send');
+  await p.waitForSelector('.turn:last-child [data-tracing]');
+  assert.match((await turns()).at(-1).page.blocks[1].text,/视觉组/);
+  await p.fill('#input','把插画移到内容组下面');
+  assert.match(await p.locator('#local-mode:visible').textContent(),/本机改图/);
+  await p.fill('#input','请比较这周每天读书的页数');
+  assert.equal(await p.locator('#choice:visible').getAttribute('value'),'swiss');
+  assert.equal(await p.locator('#chart:visible').getAttribute('value'),'columns');
+  assert.equal(questions.length,1);
+});
+
+test('alternate feature links replay, trace and apply only verified relations on small screens',async t=>{
+  const {p,questions}=await joinedChat(t);
+  await p.setViewportSize({width:360,height:790});
+  for(const [kind,slug,expected,adjusted] of [['flow','tickets',2,2],['tree','books',1,1],['network','services',3,1]]){
+    const section=p.locator('#map-'+kind);
+    await p.goto(chatUrl+'features/#map-'+kind+'/'+slug);
+    await section.locator('.trace-question').click();
+    const edges=section.locator('[data-tracing] [data-edge]:not([data-other])');
+    assert.equal(await edges.count(),expected);
+    await section.locator('.try-change').click();
+    await section.locator('.trace-question').click();
+    assert.equal(await edges.count(),adjusted);
+    const widths=await section.evaluate(el=>[el.clientWidth,el.scrollWidth,...[el.querySelector('.body'),el.querySelector('.try-here')].map(x=>x.scrollWidth)]);
+    assert.ok(widths[1]<=widths[0]+1,kind+' widths '+widths.join(', '));
+    await section.locator('.source button').first().click();
+    assert.equal(new URL(p.url()).hash,'#map-'+kind);
+    await section.locator('.source button').last().click();
+    assert.equal(new URL(p.url()).hash,'#map-'+kind+'/'+slug);
+    assert.equal(await section.locator('[data-tracing]').count(),0);
+  }
+  assert.equal(questions.length,0);
+});
+
+test('a local diagram can grow from the catalog entry for the current answer without losing its draft',async t=>{
+  const network=understand({question:structures.network.prompt}).block;
+  const {p,questions,turns,submit}=await joinedChat(t,[{blocks:[network]}]);
+  await p.goto(chatUrl);
+  await submit(structures.network.prompt);
+  await p.setViewportSize({width:320,height:805});
+  await p.fill('#input','稍后再问');
+  await p.click('header [data-catalog]');
+  const dialog=p.locator('#feature-dialog');
+  assert.match(await dialog.locator('.jump-diagram').innerText(),/本轮关系图/);
+  await dialog.locator('.jump-diagram').click();
+  const section=dialog.locator('#map-network[open]');
+  await section.locator('.editor select').first().selectOption('attach');
+  await section.locator('[name=anchor]').selectOption({label:'编辑'});
+  await section.locator('[name=direction]').selectOption('in');
+  await section.locator('[name=relation]').fill('交稿');
+  await section.locator('[name=label]').fill('译者');
+  assert.equal(await section.locator('[data-node]').count(),5);
+  assert.ok(await section.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+  await section.locator('.save-structure').click();
+  assert.equal(await p.inputValue('#input'),'稍后再问');
+  const saved=await turns();
+  assert.equal(saved.length,2);
+  assert.ok(structureLines(readStructure(saved[1].page.blocks[0])).includes('译者 · 交稿 → 编辑'));
+  await submit('谁向编辑交稿？');
+  assert.equal(await p.locator('.turn:last-child [data-tracing] [data-edge]:not([data-other])').count(),1);
+  assert.match((await turns())[2].page.blocks[1].text,/译者/);
+  assert.equal(questions.length,1);
+});
+
+test('branch and merge captions, hierarchy labels and named contacts stay distinct in desktop and phone layouts',async t=>{
+  const p=await browser.newPage({locale:'zh-CN',reducedMotion:'reduce'});
+  t.after(()=>p.close());
+  p.on('pageerror',e=>errors.push(e.message));
+  await p.setContent('<style>body{margin:0;font-family:system-ui}</style><main></main>');
+  await p.addScriptTag({path:fileURLToPath(new URL('../dist/sayfig-chat.global.js',import.meta.url))});
+  const prompts=[...Object.values(structures),...Object.values(alternatives)].map(x=>x.prompt);
+  prompts.push('流程图：分诊 → 设计：图案有误。分诊 → 仓库：缺货。设计 → 完成：确认修改。仓库 → 完成：补货完成。');
+  const result=await p.evaluate(async prompts=>{
+    await document.fonts.ready;
+    const problems=[];let count=0;
+    const host=document.querySelector('main');
+    for(const question of prompts){
+      const {block}=Sayfig.understand({question});
+      const graph=Sayfig.readStructure(block);
+      for(const {style,eligible} of Sayfig.planStructure(block).candidates){
+        if(!eligible)continue;
+        for(const w of [286,680]){
+          host.style.width=w+'px';
+          const v=Sayfig.mountMessage(host,{controls:false,style,composition:{auto:true}});
+          v.render({blocks:[block]});
+          const svg=v.board.shadowRoot.querySelector('.sf-structure svg');
+          const box=svg.getBoundingClientRect();
+          const id=style+' '+w+' '+question.slice(0,9);
+          if(svg.querySelectorAll('[data-node]').length!==graph.nodes.length||
+              svg.querySelectorAll('[data-edge]').length!==graph.edges.length)problems.push(id+' missing element');
+          const labels=[...svg.querySelectorAll('text')].map(el=>({text:el.textContent,box:el.getBoundingClientRect()}));
+          for(const [i,{text,box:a}] of labels.entries()){
+            if(Math.max(box.x-a.x,box.y-a.y,a.right-box.right,a.bottom-box.bottom)>2)
+              problems.push(id+' clipped '+text);
+            for(const {text:s,box:b} of labels.slice(i+1)){
+              const x=Math.min(a.right,b.right)-Math.max(a.x,b.x),y=Math.min(a.bottom,b.bottom)-Math.max(a.y,b.y);
+              if(x>2&&y>Math.max(3,.18*Math.min(a.height,b.height)))problems.push(id+' overlap '+text+'/'+s);
+            }
+          }
+          count++;v.destroy();
+        }
+      }
+    }
+    return {problems,count};
+  },prompts);
+  assert.ok(result.count>=30);
+  assert.deepEqual(result.problems,[]);
+});
+
+test('sharing a department member changes the local visual grammar and switches back after a single removal',async t=>{
+  const tree=understand({question:structures.tree.prompt}).block;
+  const {p,questions,turns,submit}=await joinedChat(t,[{blocks:[tree]}]);
+  await p.goto(chatUrl);
+  await submit(structures.tree.prompt);
+  const last=p.locator('#messages .turn').last();
+  await last.locator('[data-kind=style]').click();
+  await p.click('#picker [data-value=botanic]');
+  await last.locator('.open-structure').click();
+  const dialog=p.locator('#structure-dialog');
+  await dialog.locator('.editor select').first().selectOption('share');
+  await dialog.locator('[name=id]').selectOption({label:'插画'});
+  await dialog.locator('[name=parent]').selectOption({label:'内容组'});
+  assert.match(await dialog.locator('.overview').textContent(),/多重归属/);
+  assert.equal(await dialog.locator('[data-drawing=rhythm] [data-edge]').count(),7);
+  await dialog.locator('.save-structure').click();
+  assert.equal(await last.locator('.sf-structure').getAttribute('data-structure'),'network');
+  await submit('插画属于哪些组？');
+  assert.match((await turns()).at(-1).page.blocks[1].text,/视觉组、内容组/);
+  assert.equal(await last.locator('[data-edge]:not([data-other])').count(),2);
+  await submit('取消插画在内容组的归属');
+  assert.equal(await last.locator('.sf-structure').getAttribute('data-drawing'),'botanic');
+  assert.equal(await last.locator('[data-edge]').count(),6);
+  assert.deepEqual((await turns())[0].page.blocks[0].edges,tree.edges);
+  assert.equal(questions.length,1);
+});
+
+test('editing a graph in a host never reuses stale edge indices in a trace',async t=>{
+  const p=await browser.newPage({reducedMotion:'reduce'});
+  t.after(()=>p.close());
+  await p.setContent('<article></article>');
+  await p.addScriptTag({path:fileURLToPath(new URL('../dist/sayfig-chat.global.js',import.meta.url))});
+  const check=await p.evaluate(question=>{
+    const graph=Sayfig.understand({question}).block;
+    graph.id='links';
+    const view=Sayfig.mountMessage(document.querySelector('article'),{composition:{auto:true}});
+    view.render({blocks:[graph]});
+    const read=()=>Boolean(view.board.shadowRoot.querySelector('[data-tracing]'));
+    const trace=Sayfig.planStructureQuery(graph,'初审通过后去哪一步').trace;
+    view.setView('links',{trace});
+    const out=[read()];
+    view.setView('links',{trace:{nodes:trace.nodes,edges:[0]}});
+    out.push(read());
+    view.setView('links',{trace});
+    view.render({blocks:[graph,{type:'text',text:'继续。'}]});
+    out.push(read());
+    graph.edges.reverse();
+    view.render({blocks:[graph]});
+    out.push(read());
+    view.destroy();
+    return out;
+  },structures.flow.prompt);
+  assert.deepEqual(check,[true,false,true,false]);
+});
+
+test('a dependency branch is readable in chat, the current drawing and the service example without losing the active question',async t=>{
+  const s=alternatives.network,block=understand({question:s.prompt}).block;
+  const {p,questions,turns,submit}=await joinedChat(t,[{blocks:[block]}]);
+  await p.goto(chatUrl);
+  await submit(s.prompt);
+  const row=p.locator('#messages .turn').last();
+  const highlighted=within=>within.locator('[data-tracing] [data-edge]:not([data-other])');
+  assert.match(await p.getAttribute('#input','placeholder'),/联系/);
+  assert.match(await row.locator('.trace-question').innerText(),/间接依赖/);
+  await row.locator('.open-structure').click();
+  const modal=p.locator('#structure-dialog');
+  await modal.locator('.trace-question').click();
+  assert.equal(await highlighted(modal).count(),5);
+  await modal.locator('.format [data-style=weave]').click();
+  assert.equal(await highlighted(modal).count(),5);
+  assert.match(await modal.locator('.inspect p').textContent(),/账户服务/);
+  await modal.locator('.close-periods').click();
+  assert.equal(await highlighted(row).count(),0);
+  await submit('哪些服务直接或间接依赖账户服务？');
+  assert.equal(await highlighted(row).count(),3);
+  assert.match((await turns()).at(-1).page.blocks[1].text,/支付服务/);
+  await p.setViewportSize({width:320,height:780});
+  await p.goto(chatUrl+'features/#map-network/services');
+  const section=p.locator('#map-network');
+  await section.locator('.trace-question').click();
+  assert.equal(await highlighted(section).count(),3);
+  await section.locator('.trace-more').click();
+  assert.equal(await highlighted(section).count(),5);
+  await section.locator('.format [data-style=weave]').click();
+  assert.equal(await highlighted(section).count(),5);
+  assert.equal(await section.locator('.trace-more').getAttribute('aria-pressed'),'true');
+  await section.locator('.try-change').click();
+  assert.equal(await highlighted(section).count(),0);
+  await section.locator('.trace-more').click();
+  assert.equal(await highlighted(section).count(),6);
+  assert.ok(await section.evaluate(e=>e.scrollWidth<=e.clientWidth+1));
+  assert.equal(questions.length,1);
+});

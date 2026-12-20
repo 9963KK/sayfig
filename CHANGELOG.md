@@ -2,6 +2,10 @@
 
 ## 待发布
 
+- [流程、层级与关系](docs/STRUCTURE.zh-CN.md)接入聊天和功能清单。根据问题和连接安排站点、水路、枝叶、嵌套色框、星座或织谱。保留不适合换画法的原图。
+- `diagram` 支持 `structure`、节点入边 `via` 和对等联系 `directed: false`。流式画布按完整的节点和连接刷新，并提供 `data-nodes` 和 `data-edges`。
+- 新增 `planStructureQuery`、`planStructureEdit` 等接口。支持高亮最短路径、展开整棵子树、追查间接依赖、插入步骤、调整多重归属和增删关系。可以下载单图、保留新一轮、回到上一轮。
+
 - 聊天和[功能清单](https://9963kk.github.io/sayfig/features/)共用四项体验。用同一组记录换问法、比较构图、预览分段到达、改数和追问。旧示例链接会定位到清单内对应的内容。
 - 新增 `planFollowUp` 和 `periodSummary`。在单组连续原值上本地改数、切换比较口径。聊天保留原回答，支持撤销最新的本地试算。
 - 已知日期时，可以把连续的时间标签作为 `periods` 传给 `message.begin` 或 `message.consume`。日期只预留位置。返回的记录和预期不同时按实收数据重排。

@@ -1,7 +1,8 @@
 // 容错：模型给画布的参数常见几种小错，在这里纠正，而不是让整张画失败——
 //   blocks 写成了 JSON 字符串；单个块没包成数组；块里忘了写 type；items 写成了字符串；数值写成了 "426"。
 // 流式过程中（partial=true）用容错 JSON 解析，参数没写完也能画；最终校验前也先过一遍这里。
-import { parsePartialJson } from './partial-json.js';
+import { structureTypes } from './structure.js';
+import { parsePartialJson, unfinished } from './partial-json.js';
 import type { BlockSpec, BoardSpec } from './types.js';
 
 const parse = (s: string, partial: boolean) => {
@@ -44,6 +45,14 @@ export function normalizeBlock(raw: unknown, partial = false): BlockSpec | null 
   // An open JSON string may still acquire more digits or a unit in the next chunk.
   if (!partial && Array.isArray(b.items)) b.items = b.items.map(fixNums);
   if (typeof b.type !== 'string' || !b.type) { const t = guessType(b); if (t) b.type = t; }
+  if (partial && structureTypes.has(b.type)) {
+    // A half-written endpoint can already match a shorter id. Wait until
+    // each structural row (including its direction, label and via) is closed.
+    for (const key of ['nodes','edges','layers','items']) {
+      const rows=b[key];
+      if (Array.isArray(rows) && unfinished(rows.at(-1))) b[key]=rows.slice(0,-1);
+    }
+  }
   return b as BlockSpec;
 }
 

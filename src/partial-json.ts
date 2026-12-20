@@ -1,3 +1,8 @@
+// Preserve the distinction between a complete row and an object closed only
+// to parse a preview. Keep this metadata out of the public JSON and snapshots.
+const openObjects = new WeakSet<object>();
+export const unfinished = (value:object) => openObjects.has(value);
+
 /** 仅用于预览。记录最后一个已有值的位置，未完成的键、转义和数值留给下一帧。 */
 export function parsePartialJson(raw: string): unknown {
   const text = raw.trim();
@@ -47,6 +52,14 @@ export function parsePartialJson(raw: string): unknown {
     }
     last = ch;
   }
-  try { return JSON.parse(text.slice(0, end) + suffix + stack.reverse().join('')); }
+  try {
+    const result=JSON.parse(text.slice(0, end) + suffix + stack.reverse().join(''));
+    let tail=result;
+    for(let i=0;i<stack.length && tail && typeof tail==='object';i++) {
+      openObjects.add(tail);
+      tail=Array.isArray(tail)?tail.at(-1):Object.values(tail).at(-1);
+    }
+    return result;
+  }
   catch { return {}; }
 }

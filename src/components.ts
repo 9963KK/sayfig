@@ -7,6 +7,7 @@ import { VISUALS } from './visuals.js';
 import type { GenComponent, Props } from './types.js';
 import type { JSONSchema } from './schema.js';
 import { renderDiagram } from './diagram.js';
+import { diagramEdges, structureKinds, type Diagram } from './structure.js';
 import { sanitizeSvg } from './svg.js';
 
 const S = (max: number): JSONSchema => ({ type: 'string', maxLength: max });
@@ -123,20 +124,27 @@ export const COMPONENTS: GenComponent[] = [
   },
   {
     type: 'diagram',
-    usage: '{nodes:[{id, label, note?, group?, kind?: "main"}], edges:[{from, to, label?}], direction?: "right"|"down"} an architecture or flow diagram, laid out automatically as boxes and arrows; group puts nodes in a dashed frame; use it whenever explaining how a system is built or how data flows',
+    usage: '{structure:"flow"|"tree"|"network", nodes:[{id,label,note?,group?,kind?:"main",via?:[{from,label?,directed?}]}], edges?:[{from,to,label?,directed?}], direction?:"right"|"down"} steps with branches, parent to child, or relationships. With each node give its links from previous nodes in via. Use edges for additional links only. Set directed:false for symmetric ties.',
     schema: obj({
+      title:S(60),
+      structure:{type:'string',enum:[...structureKinds]},
       direction: { type: 'string', enum: ['right', 'down'] },
-      nodes: arr(obj({ id: S(40), label: S(40), note: S(40), group: S(30), kind: { type: 'string', enum: ['main', ''] } }, ['id', 'label']), 16, 2),
-      edges: arr(obj({ from: S(40), to: S(40), label: S(30) }, ['from', 'to']), 24, 0),
+      nodes: arr(obj({ id: S(40), label: S(40), note: S(40), group: S(30), kind: { type: 'string', enum: ['main', ''] },
+        via:arr(obj({from:S(40), label:S(30), directed:{type:'boolean'}},['from']),24,0) }, ['id', 'label']), 16, 2),
+      edges: arr(obj({ from: S(40), to: S(40), label: S(30), directed:{type:'boolean'} }, ['from', 'to']), 24, 0),
     }, ['nodes']),
     empty: (p, c) => c.list(p, 'nodes').length < 1,
     skeleton: `<div class="dg-sk sk"></div>`,
-    render: (p, c) => renderDiagram(c.list(p, 'nodes').slice(0,16), c.list(p, 'edges').slice(0,24), p.direction),
+    render: (p, c) => {
+      const nodes=c.list(p,'nodes').slice(0,16) as Diagram['nodes'];
+      return (p.title?'<strong>'+c.esc(p.title)+'</strong>':'')+
+        renderDiagram(nodes,diagramEdges(nodes,p.edges).slice(0,24),p.direction,p.title);
+    },
   },
   {
     type: 'layers',
     usage: '{layers:[{name, items:[...]}]} a layered architecture (e.g. interface / services / models), top layer first',
-    schema: obj({ layers: arr(obj({ name: S(30), note: S(60), items: arr(S(40), 8) }, ['name', 'items']), 6) }, ['layers']),
+    schema: obj({ layers: arr(obj({ name: S(30), note: S(60), items: arr(S(40), 8, 0) }, ['name', 'items']), 6) }, ['layers']),
     empty: (p, c) => !c.list(p, 'layers').length,
     skeleton: `<div class="layers">${sk(3, 'layer-sk')}</div>`,
     render: (p, c) => `<div class="layers">${c.list(p, 'layers').map((l) => `<div class="layer"><div class="layer-h"><b class="t">${c.esc(l.name)}</b><span class="note">${c.esc(l.note)}</span></div><div class="layer-items">${(Array.isArray(l.items) ? l.items : []).map((x: unknown) => `<span class="chip">${c.esc(x)}</span>`).join('')}</div></div>`).join('')}</div>`,

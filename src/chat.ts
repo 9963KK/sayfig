@@ -14,6 +14,10 @@ import { sequence, seriesTypes } from './relations.js';
 import { period } from './facts.js';
 import { prefersText } from './understand.js';
 import type { Metric } from './metrics.js';
+import type { StructureTrace } from './structure-query.js';
+import { bindStructure } from './structure-figure.js';
+import { readStructure } from './structure.js';
+import { structureNames } from './structure-plan.js';
 import type { CompositionOptions, CompositionPlan } from './composition.js';
 
 export { planAnswer, type AnswerContext, type AnswerPlan };
@@ -21,7 +25,7 @@ export { planAnswer, type AnswerContext, type AnswerPlan };
 export type { ImageOptions, DownloadOptions, BoardSpec, PageInput, PageResult, BoardStream };
 export type ChartType = keyof typeof chartNames;
 export type ArtStyle = keyof typeof editions;
-export interface ChartView { chart?: ChartType; style?: ArtStyle }
+export interface ChartView { chart?: ChartType; style?: ArtStyle; trace?: StructureTrace }
 export interface MessageOptions extends ChartView {
   /** Opt in to choosing a composition automatically. Manual styles always use the same checks. */
   composition?: Pick<CompositionOptions,'task'|'whole'> & {
@@ -73,7 +77,7 @@ export interface ChatMessage {
 
 function describeStyles(select:HTMLSelectElement,plan:CompositionPlan|null) {
   if(!plan)return;
-  const labels:Record<string,string>=editions;
+  const labels:Record<string,string>=plan.structure?{...editions,...structureNames}:editions;
   select.title=plan.reason;
   for(const option of select.options) {
     const match=plan.candidates.find(c=>c.style===option.value);
@@ -107,7 +111,8 @@ function toolbar(board:GenBoard, index:number, types:string[], view:ChartView, p
     return select;
   }
   if(types.length)menu('图表类型',types,chartNames,view.chart??'auto',id=>change({chart:id as ChartType}));
-  describeStyles(menu('艺术风格',editionIds,editions,view.style??'auto',id=>change({style:id as ArtStyle})),plan);
+  const ids=plan?.structure?['auto',...plan.candidates.map(c=>c.style),'original']:editionIds;
+  describeStyles(menu('艺术风格',ids,editions,view.style??'auto',id=>change({style:id as ArtStyle})),plan);
   const save=document.createElement('button');
   save.type='button';
   save.textContent='↓ PNG';
@@ -134,6 +139,7 @@ export function mountMessage(host:HTMLElement,options:MessageOptions={}):ChatMes
   skin.textContent=':host{--board-padding:0;--board-gap:17px}'+editionCSS;
   board.shadowRoot!.append(skin);
   host.append(board);
+  const unbind=bindStructure(board.shadowRoot!);
   let page:BoardSpec|null=null, active:BoardStream|undefined, disposed=false;
   let views=structuredClone(options.views??[]);
   let plan:AnswerPlan|null=null;
@@ -143,8 +149,8 @@ export function mountMessage(host:HTMLElement,options:MessageOptions={}):ChatMes
   const defaults={chart:options.chart??'auto',style:options.style??'auto'};
   const ensure=()=>{if(disposed)throw Error('This message was destroyed')};
   function paint(spec:BoardSpec,final:boolean,dates?:string[]){
-    const result=draw(board,spec,{...defaults,charts:views.map(v=>v?.chart),artwork:views.map(v=>v?.style),
-      composition:options.composition,dates,question:context?.question,decision:final?plan?.decision:undefined,
+    const result=draw(board,spec,{...defaults,charts:views.map(v=>v?.chart),artwork:views.map(v=>v?.style),traces:views.map(v=>v?.trace),
+      composition:{...options.composition,compact:board.clientWidth>0&&board.clientWidth<530},dates,question:context?.question,decision:final?plan?.decision:undefined,
       target:final?plan?.index:undefined},final);
     if(final)compositions=result;
   }
@@ -196,7 +202,14 @@ export function mountMessage(host:HTMLElement,options:MessageOptions={}):ChatMes
         // Match named blocks before falling back to positions for legacy messages.
         if(previous)views=(plan.spec.blocks??[]).map((block,i)=>{
           const at=block.id ? previous.findIndex(b=>b.id===block.id) : !previous[i]?.id?i:-1;
-          return at<0?{}:old.views[at]??{};
+          const saved=at<0?{}:old.views[at]??{};
+          // A trace is positional within one exact set of links. A patch
+          // can preserve all node ids while changing what edge 0 means.
+          if(saved.trace&&JSON.stringify(previous[at])!==JSON.stringify(block)){
+            const {trace,...preferences}=saved;
+            return preferences;
+          }
+          return saved;
         });
       }
       if(plan)paint(plan.spec,true);
@@ -228,6 +241,13 @@ export function mountMessage(host:HTMLElement,options:MessageOptions={}):ChatMes
     function progress(spec?:BoardSpec){
       delete board.dataset.received;
       delete board.dataset.expected;
+      delete board.dataset.nodes;
+      delete board.dataset.edges;
+      const graphs=spec?.blocks?.flatMap(b=>readStructure(b,{question:context?.question,live:true})??[]);
+      if(graphs?.length===1){
+        board.dataset.nodes=String(graphs[0].nodes.length);
+        board.dataset.edges=String(graphs[0].edges.length);
+      }
       const groups=spec?.blocks?.filter(b=>seriesTypes.has(b.type!));
       if(groups?.length!==1||!Array.isArray(groups[0].items))return;
       const rows=groups[0].items;
@@ -262,7 +282,7 @@ export function mountMessage(host:HTMLElement,options:MessageOptions={}):ChatMes
     const stream=startStream(page,{
       preview:spec=>{
         const next=preview(spec);
-        if(next.blocks?.some(b=>seriesTypes.has(b.type!)))progress(spec);
+        if(next.blocks?.some(b=>b.type!=='text'))progress(spec);
         else progress();
         const kept=provisional&&keepQuestionPreview(provisional,next);
         if(kept){paint(kept,false);return}
@@ -292,6 +312,14 @@ export function mountMessage(host:HTMLElement,options:MessageOptions={}):ChatMes
     }
     return stream;
   }
+  let compact=board.clientWidth>0&&board.clientWidth<530;
+  const resize=new ResizeObserver(()=>{
+    const now=board.clientWidth>0&&board.clientWidth<530;
+    if(now===compact)return;
+    compact=now;
+    if(!disposed&&!active&&plan&&compositions.some(c=>c?.structure))paint(plan.spec,true);
+  });
+  resize.observe(board);
   return {
     board,
     get snapshot(){return structuredClone(page)},
@@ -313,6 +341,8 @@ export function mountMessage(host:HTMLElement,options:MessageOptions={}):ChatMes
     destroy(){
       if(disposed)return;
       disposed=true;
+      resize.disconnect();
+      unbind();
       active?.cancel();
       board.reset();
       board.replaceChildren();
@@ -331,3 +361,8 @@ export { comparePeriods, compareBases, periodSummary, type ComparisonOptions, ty
   type PeriodColumn, type PeriodComparison } from './compare.js';
 export { mountComparison, type PeriodViewOptions } from './period-view.js';
 export { planFollowUp, type PeriodEdit, type FollowUpPlan } from './followup.js';
+export { readStructure, structureLines, type Structure, type StructureKind, type StructureEdge,
+  type StructureNode, type Link, type Diagram } from './structure.js';
+export { structureNames, planStructure } from './structure-plan.js';
+export { planStructureEdit, type StructureEdit, type StructureEditPlan } from './structure-edit.js';
+export { planStructureQuery, type StructureTrace, type StructureQueryPlan } from './structure-query.js';

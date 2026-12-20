@@ -4,6 +4,18 @@
 
 让模型按顺序输出结构化 JSON。浏览器在 JSON 尚未完整时先显示已知字段，随后局部更新 DOM。使用 Web Component 和 Shadow DOM，支持原生页面与组件框架。服务端可单独使用主入口。
 
+## 流程、层级和关系
+
+`sayfig` 和 `sayfig/chat` 都导出以下函数。完整用法见[构图选择和接入示例](STRUCTURE.zh-CN.md)。
+
+| 调用 | 结果 |
+| --- | --- |
+| `readStructure(block, {question, live})` | 读取 `diagram`、无日期的 `steps` 或 `roadmap`、`layers`。合并 `via` 和 `edges`，返回节点、连接和可选的 `caution`。 |
+| `structureLines(graph)` | 将连接写成可复制的文字，保留方向、条件和关系。 |
+| `planStructure(block, options)` | 给出可用的构图、排除理由和推荐项。不适用时返回 `undefined`。`planComposition` 会调用它。 |
+| `planStructureQuery(block, text, {question})` | 在当前图上查直接关系、整条分支或最短路径。成功时返回 `inspect`、`trace`、`summary` 和包含原图与说明的 `spec`。 |
+| `planStructureEdit(block, request, {question})` | 接收中文指令或 `StructureEdit` 操作。成功时返回 `apply` 和新 `spec`。查询和编辑均可返回 `clarify` 或 `pass`。 |
+
 ## 对话中的本地试算
 
 `sayfig` 与 `sayfig/chat` 都导出下列函数。接入代码见[在同一段对话里改数](CHAT.zh-CN.md#在同一段对话里改数)。
@@ -237,7 +249,7 @@ try {
 | compare | columns、rows，每行有 label 和 values |
 | timeline、steps | items，每项有 title、detail，时间线还要 when |
 | cards | items，每项有 title，可带 subtitle、body、tag、link |
-| diagram | nodes 与 edges，由组件计算布局，可选 direction 与分组 |
+| diagram | nodes 与可选的 edges、direction 和分组。structure 取 flow、tree 或 network。节点的 via 可声明入边，directed 为 false 表示对等联系 |
 | layers | layers，每层有 name、items |
 | svg | svg 和可选 caption，浏览器按基础图形和属性白名单过滤 |
 | quote | text、source、link |

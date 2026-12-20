@@ -1,5 +1,7 @@
 import { period, readFacts, type Facts } from './facts.js';
 import { isTotal, isRate, sequence, shareProblem } from './relations.js';
+import { structureIntent } from './structure.js';
+import { readStructureFacts, sameStructure } from './structure-facts.js';
 import { validateSpec } from './tool.js';
 import { calculateMetric, requestedMetric, wantsRawTrend, wantsMinimum, intervalOf, changeFocus, emphasis, asksForDrop, type Analysis, type Metric, type Interval, type Focus } from './metrics.js';
 import { comparePeriods, periodSummary, type PeriodComparison } from './compare.js';
@@ -7,7 +9,7 @@ import { rateFormatter } from './text.js';
 import type { BlockSpec } from './types.js';
 
 export type { Facts, Observation } from './facts.js';
-export type Intent = 'trend' | 'compare' | 'share' | 'metrics' | 'progress' | 'flow' | 'steps' | 'timeline' | 'text';
+export type Intent = 'trend' | 'compare' | 'share' | 'metrics' | 'progress' | 'flow' | 'tree' | 'network' | 'steps' | 'timeline' | 'text';
 export type InformationInput = {
   question: string;
   /** Completed plain text, never a partial delta. */
@@ -42,7 +44,9 @@ export function prefersText(q:string) {
 function intentOf(q:string):Intent | undefined {
   if (prefersText(q)) return 'text';
   if (!visual.test(q) && /(?:平均每|平均每?个?[月年周日季]|每[月年周日季]平均)/.test(q) && !/哪|最|对比|比较|趋势|走势/.test(q)) return 'text';
-  if (/流程图|分支|依赖关系|数据流|flowchart/i.test(q)) return 'flow';
+  const relation=structureIntent(q);
+  if (relation==='tree'||relation==='network') return relation;
+  if (/流程图|工序图|分支|数据流|flowchart|工作流/i.test(q)) return 'flow';
   if (/时间线|沿革|大事记|timeline/i.test(q)) return 'timeline';
   if (/步骤|操作顺序|怎么做|流程|分步|\bsteps\b/i.test(q)) return 'steps';
   if (/占比|占.{0,20}(?:多少|比例|几成|百分之几)|构成|份额|饼图|环形图|几何拼图|比例分布|\b(?:share|breakdown|proportions?)\b/i.test(q)) return 'share';
@@ -62,18 +66,8 @@ function draw(intent:Intent, source:Source, reason:string, block:BlockSpec):Deci
   return {action:'render',intent,source,reason,block};
 }
 
-function structure(intent:'flow'|'steps'|'timeline', source:Source, text:string):Decision {
+function structure(intent:'steps'|'timeline', source:Source, text:string):Decision {
   const lines = text.split(/\r?\n/).map(s=>s.trim()).filter(Boolean);
-  if (intent==='flow') {
-    const chains = lines.filter(l=>/→|->/.test(l));
-    const labels = chains[0]?.replace(/^(?:流程图?|顺序)[:：]\s*/,'').replace(/。$/,'').split(/\s*(?:→|->)\s*/);
-    if (chains.length!==1 || !labels || labels.length>8 || new Set(labels).size!==labels.length ||
-        labels.some(l=>!l || l.length>40 || /[。；，？?<>|/、]|如果|否则/.test(l)))
-      return clarify(intent,source,'请标明每一步的去向，分支需要明确的节点和连线。');
-    const nodes = labels.map((label,i)=>({id:'n'+i,label}));
-    const edges = nodes.slice(1).map(({id},i)=>({from:nodes[i].id,to:id}));
-    return draw(intent,source,'原文用箭头明确标出了先后关系，连线沿用原方向。',{type:'diagram',nodes,edges,direction:'down'});
-  }
   const pattern = intent==='steps' ? /^(\d{1,2})[.、)）]\s*(.+)$/ : /^(\d{4}年?(?:\d{1,2}月)?)\s*[:：]\s*(.+)$/;
   const rows = lines.map(l=>l.match(pattern));
   if (rows.length<2 || rows.some((m,i)=>!m || (intent==='steps' && Number(m[1])!==i+1)))
@@ -247,7 +241,21 @@ export function understand({question,answer='',data,metric,interval}:Information
   if (data) return numeric(data,'data',requested,question,'',metric,interval);
   if (question.length>12000 || answer.length>12000 || /~~~|\x60\x60\x60/.test(question+answer))
     return text('内容过长或包含代码块，保留原文以免误读。');
-  if (requested==='flow' || requested==='steps' || requested==='timeline') {
+  const kind=structureIntent(question);
+  const explicit=kind||/[→↔]|->|下设|下辖|隶属于|(?:与|和).{1,16}(?:合作|协作)|依赖/.test(question);
+  if (explicit && !metric && !interval && requested!=='timeline') {
+    const a=readStructureFacts(question,kind);
+    const b=answer.trim()?readStructureFacts(answer,kind??a?.kind,true):undefined;
+    if(a&&b&&!sameStructure(a,b))
+      return clarify(a.kind,'none','提问和回答中的关系不同，请先确认要保留的连接。');
+    const facts=a??b;
+    if(facts)return draw(facts.kind,a?'question':'answer',facts.reason,facts.block);
+    if(kind==='tree'||kind==='network'||kind==='flow'&&requested!=='steps'||requested==='flow'||/[→↔]|->/.test(question))
+      return clarify(kind??'flow',answer?'answer':'question',
+        kind==='tree'?'请逐项指明上级，或用缩进标出每层归属。':
+        kind==='network'?'请标明每一对参与者、关系和方向。':'请标明每一步的去向，分支或回到前一步时写清条件。');
+  }
+  if (requested==='steps' || requested==='timeline') {
     if (answer.trim()) return structure(requested,'answer',answer);
     return structure(requested,'question',question);
   }

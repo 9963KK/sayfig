@@ -1,4 +1,6 @@
 import {esc} from '../../dist/text.js';
+import {structureFigure} from '../../dist/structure-figure.js';
+import {structureNames,readStructure} from '../../dist/index.js';
 import {paintArt} from '../../dist/chat/plates.mjs';
 import {chartNames,chartOf,chartIds,seriesData} from '../../dist/chat/charts.mjs';
 import {mark} from '../catalog/marks.mjs';
@@ -12,6 +14,11 @@ function graphic(kind,id) {
 // Only draw a miniature with the current numbers when the same projection
 // is available at full size. Locked and unavailable choices are examples.
 function swatch(id,plan,source){
+  if(plan?.structure){
+    const graph=readStructure(source);
+    const image=id==='original'?mark({id:'diagram'}):structureFigure(source,{style:id==='auto'?plan.recommended:id,structure:plan.structure,mini:true});
+    return '<span class="swatch"'+(image&&graph&&id!=='original'&&!plan.sample?' data-current="true"':'')+'>'+(image||mark({id:'diagram'}))+'</span>';
+  }
   const data=seriesData(source);
   const choice=plan?.candidates.find(c=>c.style===id);
   if(!data||!choice?.eligible||plan.mode==='fixed'||id==='swiss'&&data.items.length>8)
@@ -67,6 +74,7 @@ function open(button,label,onChange,ids) {
   menu.setAttribute('aria-label',label);
   const kind=menu.dataset.kind=button.dataset.kind;
   const plan=button.readPlan?.();
+  menu.dataset.structure=String(!!plan?.structure);
   const hint=document.createElement('p');
   hint.className='why';
   hint.setAttribute('aria-live','polite');
@@ -79,7 +87,7 @@ function open(button,label,onChange,ids) {
     option.setAttribute('aria-checked',String(button.value===id));
     option.dataset.value=id;
     const preview=kind==='chart'?graphic(kind,id):swatch(id,plan,button.source);
-    const name=kind==='chart'?chartNames[id]:editions[id];
+    const name=kind==='chart'?chartNames[id]:plan?.structure?structureNames[id]??editions[id]:editions[id];
     option.innerHTML=preview+'<span>'+name+'</span>'+icon('check');
     if(plan){
       const c=plan.candidates.find(item=>item.style===id);
@@ -93,8 +101,8 @@ function open(button,label,onChange,ids) {
       const suggested=plan.candidates.find(item=>item.style===plan.recommended);
       const reason=fixed?plan.reason:id==='original'?'显示原图及原始标签。':
         id==='auto'?suggested?.reason??plan.reason:c?.reason;
-      option.title=reason;
-      option.onpointerenter=option.onfocus=()=>{hint.textContent=reason};
+      option.title=plan.sample?id==='auto'?plan.reason:'杂志示例 · '+reason:reason;
+      option.onpointerenter=option.onfocus=()=>{hint.textContent=option.title};
     }
     option.onclick=()=>{
       if(option.getAttribute('aria-disabled')==='true'){hint.textContent=option.title;return}
@@ -116,11 +124,14 @@ export function setChoice(button,id) {
   const kind=button.dataset.kind;
   id=kind==='chart'?chartOf(id):editionOf(id);
   const plan=button.readPlan?.();
-  const name=kind==='chart'?chartNames[id]:plan?.mode==='fallback'?'已保留原图':
-    id==='auto'&&plan?.mode==='auto'?'自动 · '+editions[plan.applied]:editions[id];
+  const labels=plan?.structure?{...editions,...structureNames}:editions;
+  const name=kind==='chart'?chartNames[id]:plan?.sample&&id==='auto'?'自动 · '+plan.sample:
+    plan?.mode==='fallback'?'已保留原图':
+    id==='auto'&&plan?.mode==='auto'?'自动 · '+labels[plan.applied]:labels[id];
   if(plan)button.title=plan.reason;
   button.value=id;
-  button.innerHTML=graphic(kind,id)+'<span>'+name+'</span>'+icon('down');
+  const glyph=plan?.structure?mark({id:'map-'+plan.structure}):graphic(kind,id);
+  button.innerHTML=glyph+'<span>'+name+'</span>'+icon('down');
   button.setAttribute('aria-label',button.dataset.label+'，当前为'+name);
 }
 export function chartPicker(button,id,label,onChange=()=>{},ids=chartIds) {
@@ -129,7 +140,9 @@ export function chartPicker(button,id,label,onChange=()=>{},ids=chartIds) {
 export function picker(button,id,label,onChange=()=>{},readPlan,source) {
   button.readPlan=readPlan;
   button.source=source;
-  setup(button,'style',editionIds,id,label,onChange);
+  const plan=readPlan?.();
+  const ids=plan?.structure?['auto',...plan.candidates.filter(c=>c.eligible).map(c=>c.style),'original']:editionIds;
+  setup(button,'style',ids,id,label,onChange);
 }
 function setup(button,kind,ids,id,label,onChange) {
   button.dataset.kind=kind;

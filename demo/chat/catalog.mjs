@@ -1,11 +1,12 @@
 import {mountCatalog} from '../catalog/controller.mjs';
+import {kindNames} from '../catalog/structure-trial.mjs';
 import markup from '../catalog/page.html';
 import {inlineView} from '../inline.mjs';
 import {dismissPicker} from './picker.mjs';
 
 // One instance per chat, kept alive so a reader can close the catalog and
 // come back to the same filter, example, scroll position and edited inputs.
-export function bindCatalog(apply,inspect){
+export function bindCatalog(apply,inspect,inspectGraph){
   const dialog=document.querySelector('#feature-dialog');
   const content=dialog.querySelector('.dialog-content');
   let view,back;
@@ -38,6 +39,16 @@ export function bindCatalog(apply,inspect){
         return outcome;
       }});
     }
+    const graph=inspectGraph?.();
+    view.setGraph(graph&&{
+      ...graph,style:graph.style,
+      save:(result,style)=>complete(()=>graph.save(result,style)),
+      applyStyle:id=>complete(()=>graph.applyStyle(id))
+    });
+    const jump=dialog.querySelector('.jump-diagram');
+    jump.hidden=!graph;
+    jump.textContent=graph?'本轮'+kindNames[graph.kind]+'图 ↓':'';
+    jump.onclick=graph?()=>view.locate('#map-'+graph.kind,true):null;
     const source=inspect();
     view.setCurrent(source&&{
       turn:source.turn,data:source.data,reading:source.reading,
@@ -65,5 +76,8 @@ export function bindCatalog(apply,inspect){
       open(button);
     };
   }
-  return {clear(){view?.setCurrent(undefined,true)}};
+  return {clear(){
+    dialog.querySelector('.jump-diagram').onclick=null;
+    view?.setCurrent(undefined,true);view?.setGraph();
+  }};
 }

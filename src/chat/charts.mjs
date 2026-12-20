@@ -40,6 +40,9 @@ export function projectVisual(block,edition,chart,final,options={}) {
   const data=seriesData(block);
   const fixed=chart!=='auto' && compatible(data,chart);
   const plan=planComposition(block,{...options,style,chart:fixed||!final?chart:'auto',live:!final});
+  if(plan.structure&&plan.applied!=='original')return {plan,block:{
+    type:'structureArt',id:block.id,title:block.title,edition:plan.applied,compact:!!options.compact,
+    source:block,structure:plan.structure}};
   const typed=fixed?{...data,type:chart}:block;
   if(!data || plan.applied==='original')return {block:typed,plan};
   return {block:{...data,type:'composition',edition:plan.applied,sourceType:block.type,

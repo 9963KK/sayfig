@@ -1,3 +1,5 @@
+import { planStructure } from './structure-plan.js';
+import type { StructureKind } from './structure.js';
 import { chartEmphasis, wantsMinimum } from './metrics.js';
 import { isRate, isTemperature, isTotal, partTypes, sequence, seriesProblem, seriesTypes, shareProblem } from './relations.js';
 import type { BlockSpec } from './types.js';
@@ -29,10 +31,11 @@ export type CompositionChoice = {
   style: ArtId;
   eligible: boolean;
   /** Geometry to use without looking at the printed values. */
-  encoding: 'position'|'length'|'area'|'rings'|'angle'|'stem'|'diverging'|'none';
+  encoding: 'position'|'length'|'area'|'rings'|'angle'|'stem'|'diverging'|'route'|'current'|'branch'|'containment'|'links'|'incidence'|'none';
   reason: string;
 };
 export type CompositionPlan = {
+  structure?:StructureKind;
   task: ArtTask;
   recommended: ArtId|'original';
   applied: ArtId|'original';
@@ -105,6 +108,8 @@ function ranking(task:ArtTask, style:ArtId, encoding:CompositionChoice['encoding
  * This is a deterministic policy, not a learned estimate of the reader's preference. */
 export function planComposition(block:BlockSpec, options:CompositionOptions={}):CompositionPlan {
   const b=block??{}, type=b.type??'', requested=options.style??'auto';
+  const semantic=planStructure(b,options);
+  if(semantic)return semantic;
   const raw:(Observation & {note?:string})[]=Array.isArray(b.items)?b.items:[];
   const live=!!options.live;
   const items=raw.filter(x=>typeof x?.label==='string' && x.label.trim() && Number.isFinite(x.value));

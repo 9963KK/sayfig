@@ -3,6 +3,8 @@ import { period, readFacts, type Facts } from './facts.js';
 import { calculateMetric, requestedMetric, intervalOf, type Metric, type Interval } from './metrics.js';
 import { isRate, partTypes, seriesProblem, seriesTypes, sequence } from './relations.js';
 import { prefersText, understand, type Decision } from './understand.js';
+import { readStructure, structureLines, structureTypes, edgeKey, type Structure } from './structure.js';
+import { readStructureFacts } from './structure-facts.js';
 import type { BoardSpec, BlockSpec } from './types.js';
 
 export type AnswerContext = {
@@ -17,6 +19,8 @@ export type AnswerPlan = {
   spec:BoardSpec;
   decision?:Decision;
   index?:number;
+  /** Shown to the reader if a provider contradicted explicitly supplied links. */
+  notice?:string;
 };
 
 function same(a:Facts,b:Facts,rounded=false) {
@@ -43,8 +47,12 @@ function asText(spec:BoardSpec,blocks:BlockSpec[]):BoardSpec {
   const prose=blocks.filter(b=>b.type==='text');
   if (prose.length) return {blocks:prose};
   // When a provider ignored a text-only request, keep its numeric facts readable.
-  const text=blocks.flatMap(b=>seriesTypes.has(b.type!) ?
-    b.items.map((x:Record<string,unknown>)=>x.label+' '+x.value+(x.unit??b.unit??'')) : []);
+  const text=blocks.flatMap(b=>{
+    if(seriesTypes.has(b.type!))return b.items.map((x:Record<string,unknown>)=>x.label+' '+x.value+(x.unit??b.unit??''));
+    const graph=readStructure(b);
+    if(graph)return [...graph.nodes.map(n=>[n.group,n.label,n.note].filter(Boolean).join(' · ')),...structureLines(graph)];
+    return [];
+  });
   if (!text.length) return spec;
   const paragraphs:BlockSpec[]=[];
   for (const line of text) {
@@ -54,6 +62,29 @@ function asText(spec:BoardSpec,blocks:BlockSpec[]):BoardSpec {
     else last.text+='\n'+line;
   }
   return paragraphs.length<=10?{blocks:paragraphs}:spec;
+}
+
+// A complete, named graph supplied by the reader is evidence. Match names
+// only when the correspondence is one-to-one, and keep the provider's ids,
+// notes and original reply available to the host. Never guess across a merge.
+function declaredLinks(question:string,b:BlockSpec,g:Structure):{block:BlockSpec;notice:string}|undefined{
+  if(b.type!=='diagram'||g.nodes.some(n=>n.group||n.kind)||/补全|补充|新增|纠正|请修改|删除|扩展|优化|推断|改成/.test(question))return;
+  const supplied=readStructureFacts(question);
+  if(!supplied||supplied.block.nodes.length!==g.nodes.length)return;
+  const ids=new Map(g.nodes.map(n=>[n.label,n.id]));
+  if(ids.size!==g.nodes.length||supplied.block.nodes.some(n=>!ids.has(n.label)))return;
+  const mapped=new Map(supplied.block.nodes.map(n=>[n.id,ids.get(n.label)!]));
+  const edges=supplied.block.edges!.map(e=>({...e,from:mapped.get(e.from)!,to:mapped.get(e.to)!}));
+  const match=edges.length===g.edges.length&&edges.every(e=>g.edges.some(t=>edgeKey(e)===edgeKey(e.label?t:{...t,label:''})));
+  if(supplied.kind===g.kind&&match){
+    // The same DAG sent as a generic network still needs its membership
+    // semantics for later questions about parents. Keep model annotations.
+    if(supplied.block.structure==='tree'&&g.kind==='network'&&!g.sharedParents)
+      return {block:{...b,structure:'tree'},notice:'已按提问中的多重归属保留各个上级。'};
+    return;
+  }
+  return {block:{...b,structure:supplied.block.structure,nodes:g.nodes,edges},
+    notice:'模型返回的连接与提问不一致。图中已按你的原文连线，请核对回答中的说明。'};
 }
 
 /** Interpret one *completed, validated* reply. No requests, no edits to model data.
@@ -68,6 +99,21 @@ export function planAnswer(spec:BoardSpec, context:AnswerContext, revised=false)
     if (decision.action!=='render') return {spec,decision};
     if (blocks.length>=10) return clarification(spec,'画布已满，请先拆分回答。');
     return {spec:{...spec,blocks:[...blocks,decision.block]},decision,index:blocks.length};
+  }
+  const graphs=blocks.flatMap((b,i)=>structureTypes.has(b.type!)&&(!blockId||b.id===blockId)?[i]:[]);
+  if(graphs.length===1&&!metric&&!blocks.some(b=>seriesTypes.has(b.type!)&&(!blockId||b.id===blockId))){
+    const index=graphs[0],block=blocks[index];
+    const g=readStructure(block,{question});
+    if(g&&!revised&&!blockId){
+      const correction=declaredLinks(question,block,g);
+      if(correction){
+        const {block:fixed,notice}=correction;
+        return {spec:{...spec,blocks:blocks.map((b,i)=>i===index?fixed:b)},index,notice,
+          decision:{action:'render',block:fixed,intent:readStructure(fixed)!.kind,source:'question',reason:notice}};
+      }
+    }
+    if(g)return {spec,index,decision:{action:'render',block,source:'data',intent:g.kind,
+      reason:g.caution??(g.kind==='flow'?'沿动作的先后和去向阅读。':g.kind==='tree'?'按归属查看层级。':'查看每对参与者之间的联系。')}};
   }
   const candidates=blocks.flatMap((b,i)=>seriesTypes.has(b.type!) && (!blockId || b.id===blockId) ? [i] : []);
   const wanted=metric??requestedMetric(question);
@@ -142,6 +188,7 @@ export function questionPeriods({question:q,metric,blockId,interval}:AnswerConte
 export function questionPreview(context:AnswerContext) {
   if(context.blockId)return;
   const d=understand({question:context.question,metric:context.metric,interval:context.interval});
+  if(d.action==='render'&&d.source==='question'&&structureTypes.has(d.block.type!))return d.block;
   if(d.action!=='render'||d.source!=='question'||d.intent==='metrics'||!seriesTypes.has(d.block.type!)||
     !Array.isArray(d.block.items)||d.block.items.length<2||d.block.relation==='metrics')return;
   const {note,focusRows,focus,...block}=d.block;
@@ -152,6 +199,24 @@ export function questionPreview(context:AnswerContext) {
  * echo arrives. Yield to the actual answer on disagreement or completion. */
 export function keepQuestionPreview(seed:BlockSpec,spec:BoardSpec):BoardSpec|undefined {
   const blocks=spec.blocks?.slice()??[];
+  if(structureTypes.has(seed.type!)){
+    if(blocks.every(b=>b.type==='text'))return {blocks:[seed,...blocks]};
+    const i=blocks.findIndex(b=>structureTypes.has(b.type!));
+    if(i<0||blocks.some((b,j)=>i!==j&&b.type!=='text'))return;
+    const given=readStructure(seed)!;
+    const current=readStructure(blocks[i],{live:true});
+    // Keep a complete explicit prompt visible while the same nodes are
+    // echoed. Yield to any new label, note, link, direction or changed kind.
+    if(current){
+      if(current.kind!==given.kind||current.nodes.length>given.nodes.length||
+        current.nodes.some(n=>n.note||n.group||!given.nodes.some(x=>x.label===n.label)))return;
+      const lines=structureLines(given);
+      if(structureLines(current).some(x=>!lines.includes(x))||
+         current.edges.length>=given.edges.length&&current.nodes.length>=given.nodes.length)return;
+    }
+    blocks[i]={...seed,id:blocks[i].id};
+    return {...spec,blocks};
+  }
   const charts=blocks.flatMap((b,i)=>seriesTypes.has(b.type!)?[i]:[]);
   if(charts.length>1||blocks.some(b=>b.type&&b.type!=='text'&&!seriesTypes.has(b.type)))return;
   if(!charts.length)return {blocks:[seed,...blocks]};

@@ -2,6 +2,7 @@
 // 流式过程中不校验（能画多少画多少）；参数完整后按每个组件的字段规则校验，有错就把具体哪一块哪个字段告诉模型，让它改了再画。
 import type { JSONSchema, ToolDef } from './schema.js';
 import { ToolError } from './schema.js';
+import { diagramProblem } from './structure.js';
 import { validate } from './validate.js';
 import { bindBlock, datasetErrors, validName } from './data.js';
 import { REGISTRY } from './components.js';
@@ -76,6 +77,8 @@ export function validateBlock(b: BlockSpec, i: number, data?: BoardSpec['dataset
     if (comp.schema.properties?.id && id !== undefined) props.id = id;
     const errors = validate(comp.schema, props, path);
     if (!errors.length) {
+      const issue = diagramProblem(bound);
+      if (issue) errors.push(path + ': ' + issue);
       const problem = seriesProblem(bound);
       if (problem) errors.push(path + '.items: ' + problem);
     }

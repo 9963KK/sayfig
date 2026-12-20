@@ -112,14 +112,16 @@ gen-board{--board-padding:0;--board-gap:17px;--bg:var(--paper);--fg:var(--ink);-
 gen-board .picker-button{padding:5px 9px;gap:6px;font:13px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Noto Sans CJK SC",sans-serif;margin:0;background:#ffffffa6;border:1px solid #191a1d1a}
 gen-board .open-compare{align-self:center;padding:6px 10px;border-radius:18px;border:1px solid #191a1d1a;background:#ffffffa6;font-size:13px;white-space:nowrap;line-height:1.55;color:#383c39}
 gen-board .open-compare:hover{background:white;border-color:#191a1d40}
-#period-dialog .close-periods svg{stroke:currentColor;stroke-width:1.7;stroke-linecap:round;fill:none;stroke-linejoin:round}
-#period-dialog .period-body{overflow:auto;overscroll-behavior:contain;padding:4px clamp(16px,3vw,34px) 24px}
+:is(#period-dialog,#structure-dialog) .close-periods svg{stroke:currentColor;stroke-width:1.7;stroke-linecap:round;fill:none;stroke-linejoin:round}
+:is(#period-dialog,#structure-dialog) .period-body{overflow:auto;overscroll-behavior:contain;padding:4px clamp(16px,3vw,34px) 24px}
 .period-guide{display:flex;align-items:center;justify-content:space-between;gap:16px;flex:none;padding:12px clamp(16px,3vw,34px) max(12px,env(safe-area-inset-bottom));color:var(--muted);border-top:1px solid var(--line);font-size:13px}
 .keep-periods{flex:none;background:var(--ink);color:white;border-radius:24px;padding:9px 16px;font-size:14px;font-weight:550}
 .keep-periods:disabled{color:#6a6b65;background:var(--shade)}
 .keep-periods:hover:enabled{background:#38393c}
 .undo-local{font-size:13px;padding:4px 9px;border-radius:8px}
 .undo-local:hover{background:var(--light)}
+.trace-question{color:#414a46;border-radius:22px;padding:4px 11px;border:1px solid var(--line);font:inherit;line-height:1.65;text-align:left}
+.trace-question:hover{color:var(--ink);background:var(--light)}
 gen-board .save-image{align-self:center;width:33px;height:33px;background:#ffffffa6;color:#41423e;border:1px solid #191a1d1a;border-radius:50%}
 gen-board .save-image svg{width:17px;height:17px}
 gen-board .save-image:disabled{opacity:.5}
@@ -148,6 +150,8 @@ gen-board .picker-button:hover,gen-board .picker-button[aria-expanded=true]{back
 textarea{width:100%;display:block;resize:none;outline:none;line-height:25px;min-height:38px;max-height:min(190px,27dvh);font-size:16px;padding:2px 7px;overflow-y:auto}
 textarea::placeholder{color:#83837e}
 .tools{margin-top:7px}
+#local-mode{display:flex;gap:7px;align-items:center;margin-left:8px;color:#315949;font-size:13px}
+#local-mode svg{width:22px;height:18px}
 .controls{gap:5px}
 #send{background:var(--ink);color:white;border-radius:50%}
 #send:disabled{background:#e5e5e1;color:#fff}
@@ -212,7 +216,12 @@ textarea::placeholder{color:#83837e}
 #picker[data-kind=chart] button:first-child:not(:only-child){margin-bottom:3px}
 #picker [aria-checked=false]>svg:last-child{visibility:hidden}
 .picker-button[data-kind=style]:not([value=auto])>svg:first-child{width:30px;height:18px}
-.fresh #prompts{display:flex;gap:9px;flex-wrap:wrap;justify-content:center;margin:23px 0 0}
+.fresh #prompts{display:grid;grid-template-columns:repeat(3,max-content);gap:10px;justify-content:center;margin:23px 0 0}
+#prompts .example{justify-content:center}
+#structure-dialog{width:min(860px,95vw)}
+#picker[data-structure=true] [data-value=auto] .swatch svg{max-width:95%}
+#picker[data-structure=true] button[data-value=original]:nth-child(odd){grid-column:1/-1;grid-template-columns:24px 1fr 16px;gap:9px}
+#picker[data-structure=true] button[data-value=original]:nth-child(odd) .swatch{height:26px;grid-column:1}
 .example{font-size:14px;line-height:1.5;border:1px solid var(--line);padding:10px 15px;border-radius:24px;gap:8px}
 .example svg{width:22px;height:20px;transition:transform .24s var(--ease)}
 .example:hover{background:white;box-shadow:0 3px 10px #2525220a;transform:translateY(-2px)}
@@ -301,18 +310,20 @@ textarea::placeholder{color:#83837e}
 
 #local-notice,#example-draft{display:flex;gap:10px;align-items:center;justify-content:space-between;margin:0 5px 9px;border-bottom:1px solid var(--line);padding:2px 0 9px;color:var(--muted);font-size:13px}
 #local-notice button,#example-draft button{color:var(--blue);white-space:nowrap;font-size:13px}
-#period-dialog,#feature-dialog{margin:auto;width:min(1180px,95vw);height:min(94dvh,1024px);max-height:none;max-width:none;overscroll-behavior:contain;padding:0;border:1px solid #15192116;border-radius:20px;background:var(--paper);color:var(--ink);box-shadow:0 18px 80px #17161529}
-#period-dialog{height:auto;max-height:94dvh}
-#period-dialog[open],#feature-dialog[open]{display:flex;flex-direction:column;overflow:hidden}
-#period-dialog::backdrop,#feature-dialog::backdrop{background:#1a1c1a52}
+:is(#period-dialog,#structure-dialog),#feature-dialog{margin:auto;width:min(1180px,95vw);height:min(94dvh,1024px);max-height:none;max-width:none;overscroll-behavior:contain;padding:0;border:1px solid #15192116;border-radius:20px;background:var(--paper);color:var(--ink);box-shadow:0 18px 80px #17161529}
+:is(#period-dialog,#structure-dialog){height:auto;max-height:94dvh}
+:is(#period-dialog,#structure-dialog)[open],#feature-dialog[open]{display:flex;flex-direction:column;overflow:hidden}
+:is(#period-dialog,#structure-dialog)::backdrop,#feature-dialog::backdrop{background:#1a1c1a52}
 .catalog-title{flex:none;display:flex;align-items:center;gap:10px;padding:14px clamp(16px,3vw,34px) 10px}
 .catalog-title>svg{height:30px;width:24px}
+.catalog-title .jump-diagram{border-radius:18px;padding:6px 11px;background:#f1f1ea;font-size:13px;white-space:nowrap}
+.catalog-title .jump-diagram:hover{background:#e6e7df}
 .catalog-title h2{margin:0 auto 0 0;font-size:20px;letter-spacing:-.04em}
 #feature-dialog .dialog-content{flex:1;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin}
 @media(max-width:760px){
-  #period-dialog{max-height:none}
-  #period-dialog .period-body{flex:1}
-  #period-dialog,#feature-dialog{width:100vw;height:100dvh;border:0;border-radius:0}
+  :is(#period-dialog,#structure-dialog){max-height:none}
+  :is(#period-dialog,#structure-dialog) .period-body{flex:1}
+  :is(#period-dialog,#structure-dialog),#feature-dialog{width:100vw;height:100dvh;border:0;border-radius:0}
   .catalog-title{padding:10px 15px 5px}
   .catalog-title h2{font-size:18px}
 }
@@ -362,13 +373,15 @@ textarea::placeholder{color:#83837e}
           <div id="local-notice" hidden><span role="status"></span><button type="submit" id="ask-model">交给模型</button></div>
           <div id="editing" hidden data-icon="edit">编辑上一条消息<button type="button" id="cancel" class="icon" data-icon="close" aria-label="取消编辑"></button></div>
           <div id="attach" hidden data-icon="file"><span></span><button type="button" id="remove" class="icon" data-icon="close" aria-label="移除附件"></button></div>
-          <textarea id="input" rows="1" maxlength="3200" aria-label="发送消息" placeholder="问一个问题，或粘贴一组数据…"></textarea>
+          <textarea id="input" rows="1" maxlength="3200" aria-label="发送消息" placeholder="问一个问题，或粘贴一段资料…"></textarea>
           <div class="tools">
             <div class="controls">
               <input id="upload" type="file" hidden accept=".txt,.csv,.json,.md">
               <button type="button" id="file" class="icon" data-icon="plus" aria-label="添加文本或数据文件"></button>
               <button type="button" id="chart" aria-label="选择图表类型"></button>
               <button type="button" id="choice" aria-label="选择艺术风格"></button>
+              <button type="button" id="graph-style" aria-label="选择构图" hidden></button>
+              <span id="local-mode" hidden></span>
             </div>
             <button id="send" class="icon" aria-label="发送消息" disabled></button>
           </div>
@@ -382,6 +395,7 @@ textarea::placeholder{color:#83837e}
 </div>
 <dialog id="feature-dialog" aria-labelledby="feature-heading">
   <div class="catalog-title">{{SYMBOL}}<h2 id="feature-heading">功能清单</h2>
+    <button type="button" class="jump-diagram" hidden></button>
     <button type="button" class="icon close-catalog" aria-label="关闭功能清单" data-icon="close" autofocus></button>
   </div>
   <div class="dialog-content"></div>

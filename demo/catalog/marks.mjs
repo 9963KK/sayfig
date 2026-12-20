@@ -31,6 +31,9 @@ export function illustration() {
     rect(427,61,34,50,red),'0 0 466 118');
 }
 const marks={
+  'map-flow':()=>path('M7 25H19L31 10H41M19 25L29 33H42',black,3)+dot(7,25,6,blue)+dot(19,25,4,black)+dot(40,10,6,green)+rect(35,28,10,10,red),
+  'map-tree':()=>path('M24 9Q24 18 14 19T6 32M24 9Q24 18 33 19T41 32M24 9V33',green,2)+dot(24,9,7,red)+dot(6,32,5,blue)+dot(24,32,5,green)+dot(41,32,5,blue),
+  'map-network':()=>path('M7 23L22 7L41 20L24 34L22 7',black,2)+dot(7,23,6,red)+dot(22,7,6,blue)+dot(41,20,6,green)+dot(24,34,6,yellow),
   understand:()=>path('M3 6H26M3 15H19M3 24H13',black,3)+dot(31,22,10,blue)+dot(31,22,6.5,'#fffefa')+path('M37 29l8 8',blue,3.5)+dot(31,22,3,red),
   composition:()=>dot(12,10,9,red)+path('M24 1H44V21A20 20 0 0 1 24 1Z',blue)+rect(3,22,23,7,yellow)+rect(3,31,23,7,green)+path('M27 38H44V21Z',black),
   stream:()=>rect(4,23,7,13,blue)+rect(15,10,7,26,blue)+rect(26,17,7,19,green)+dot(41,8,4,red)+path('M41 14V36',black,1.5),

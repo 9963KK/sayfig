@@ -1,7 +1,9 @@
+import {structureArt,structureCSS,showStructureTrace} from '../structure-figure.js';
 import {isSeries,chartAt,projectVisual} from './charts.mjs';
 import {artNames,materializePage,planComposition,registerComponent} from '../index.js';
 import {axisX,paintArt,pigment,sampleArt,ringStep,trackScale} from './plates.mjs';
 
+registerComponent(structureArt);
 export const editions={auto:'自动风格',...artNames,original:'基础样式'};
 export const editionIds=Object.keys(editions);
 export const editionOf=id=>editionIds.includes(id)?id:'auto';
@@ -64,6 +66,7 @@ export function draw(board,spec,turn,final) {
     if(block.dataset.edition!==skin)block.dataset.edition=skin;
     block.dataset.artPreference=style;
     if(!final&&plan.applied!=='original')enterMarks(board,block,i,skin);
+    if(final&&plan.structure)showStructureTrace(block,turn.traces?.[i]);
     if(final&&block.firstElementChild&&!block.querySelector('slot')){
       const slot=document.createElement('slot');
       slot.name='art-'+i;
@@ -136,7 +139,7 @@ registerComponent({
   }
 });
 
-export const editionCSS=`
+export const editionCSS=structureCSS+`
   .date-preview{margin:0;color:#536055;padding:clamp(12px,3.6cqi,26px);background:#f6f1df;border-radius:4px}
   .date-preview svg{width:100%;display:block;height:auto}
   .date-preview figcaption{margin-top:12px;font-size:13px;text-align:center}

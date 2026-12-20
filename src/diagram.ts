@@ -6,7 +6,7 @@
 import { esc } from './text.js';
 
 export type DNode = { id?: string; label?: string; note?: string; group?: string; kind?: string };
-export type DEdge = { from?: string; to?: string; label?: string };
+export type DEdge = { from?: string; to?: string; label?: string; directed?: boolean };
 
 const CJK = /[⺀-鿿豈-﫿＀-￯]/;
 /** 估算文字宽度（13px 字号：中文约 13px，西文约 7.3px） */
@@ -43,7 +43,7 @@ export function layout(nodesIn: DNode[], edgesIn: DEdge[], dir: 'right' | 'down'
   }
   const byId = new Map(nodes.map((n) => [n.id, n]));
   const edges = edgesIn.filter((e) => e && byId.has(String(e.from)) && byId.has(String(e.to)) && e.from !== e.to)
-    .map((e) => ({ from: String(e.from), to: String(e.to), label: String(e.label ?? '').trim(), back: false }));
+    .map((e) => ({ from: String(e.from), to: String(e.to), label: String(e.label ?? '').trim(), directed:e.directed!==false, back: false }));
 
   // 有环（比如「生成 → 读者选择 → 继续生成」）：先从源头深度优先走一遍，指回正在走的路径上的边记为「回头的边」，
   // 分层时不算它们（否则环会把节点一层层往后推），画的时候绕到外侧
@@ -215,7 +215,7 @@ function draw(nodesIn: DNode[], edgesIn: DEdge[], dir: 'right' | 'down', title: 
       grow(xx - 8, top, xx + 8, bottom);
       at = place(e.label, TS.map((r): P2 => [xx, sy + (ty - sy) * r]));
     }
-    return `<g class="dg-edge${back ? ' back' : ''}"><path d="${d}" pathLength="1" marker-end="url(#dg-arrow)"/><text x="${f(at[0])}" y="${f(at[1])}">${esc(e.label)}</text></g>`;
+    return `<g class="dg-edge${back ? ' back' : ''}"><path d="${d}" pathLength="1"${e.directed?' marker-end="url(#dg-arrow)"':''}/><text x="${f(at[0])}" y="${f(at[1])}">${esc(e.label)}</text></g>`;
   }).join('');
 
   const P = 12;

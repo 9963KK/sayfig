@@ -1,3 +1,4 @@
+import {mountStructureTrial} from './structure-trial.mjs';
 import {mountMessage} from '../../dist/chat.js';
 import {sharedSeries,trialSeries} from './series.mjs';
 import {trialFor} from './previews.mjs';
@@ -10,7 +11,7 @@ import { illustration, mark } from './marks.mjs';
 export function mountCatalog(root, {useDraft}={}){
   const $=s=>root.querySelector(s);
   const embedded=root!==document;
-  let example=sharedSeries(), sales=example, active, personal, trial, switcher, description;
+  let graph,example=sharedSeries(), sales=example, active, personal, trial, switcher, description;
   const site='https://9963kk.github.io/sayfig/features/';
   const share=(row,scene)=>'#'+row.id+(scene?'/'+scene:'');
   const repo = 'https://github.com/9963KK/sayfig/blob/main/';
@@ -151,7 +152,8 @@ export function mountCatalog(root, {useDraft}={}){
 
   function preview(parent,row,entry) {
     const conversational=entry.section==='conversation';
-    if(!conversational)add(parent,'p',row.detail);
+    const structural=entry.section==='connections';
+    if(!conversational&&!structural)add(parent,'p',row.detail);
     if(row.fields) {
       const fields=add(parent,'div',null,'fields');
       for(const field of row.fields) add(fields,'span',field);
@@ -159,18 +161,26 @@ export function mountCatalog(root, {useDraft}={}){
     let stop;
     if(row.kind==='art') stop=artPreview(parent,row);
     const reading=entry.reading??(sales===personal?active?.reading:undefined);
+    const onScene=value=>{
+      entry.scene=value;
+      if(entry.anchor)entry.anchor.href=(embedded?site:'')+share(row,value);
+      if(!embedded&&location.hash.split('/')[0]==='#'+row.id)
+        try{history.replaceState(history.state,'',share(row,value))}catch{}
+    };
     if(conversational){
       const trial=trialFor(row.id,parent,{
         scene:entry.scene??'',sales,reading,applyStyle:sales===personal?active?.applyStyle:undefined,
-        onScene:value=>{
-          entry.scene=value;
-          if(entry.anchor)entry.anchor.href=(embedded?site:'')+share(row,value);
-          if(!embedded&&location.hash.split('/')[0]==='#'+row.id)
-            try{history.replaceState(history.state,'',share(row,value))}catch{}
-        }
+        onScene
       });
       entry.trial=trial;
       stop=()=>trial?.pause?.();
+    }
+    if(structural){
+      const kind=row.id.slice(4);
+      entry.trial=mountStructureTrial(add(parent,'div',null,'try-here'),kind,{
+        current:graph?.kind===kind?graph:undefined,scene:entry.scene,onScene
+      });
+      stop=entry.trial.pause;
     }
     if(row.id==='stream'){
       entry.trial=streamPreview(add(parent,'div',null,'box'),reading);
@@ -194,12 +204,12 @@ export function mountCatalog(root, {useDraft}={}){
       if(attribute) add(parent,'code','<gen-board '+row.kind+'="'+row.id+'"></gen-board>');
       if(row.spec) snippet(parent,JSON.stringify(row.spec,null,2),' JSON');
     }
-    if(conversational){
+    if(conversational||structural){
       const actions=add(parent,'div',null,'handoff');
       const button=add(actions,'button','带入对话');
       const nextIndex=entry.group.rows.indexOf(row)+1;
       const nextRow=entry.group.rows[nextIndex];
-      if(nextRow){
+      if(nextRow&&!structural){
         const next=add(actions,'button','接着试「'+nextRow.name+'」','continue');
         next.onclick=()=>{
           const carry=entry.trial?.shared===false;
@@ -368,7 +378,7 @@ export function mountCatalog(root, {useDraft}={}){
     for(const {el} of entries) if(!el.hidden) el.open=open;
     updateToggle();
   };
-  function locate(hash=location.hash) {
+  function locate(hash=location.hash,personal=false) {
     const [name,raw]=hash.split('/');
     const scene=raw&&/^[a-z0-9-]{1,52}$/.test(raw)?raw:'';
     const entry=entries.find(({el})=>'#'+el.id===name);
@@ -378,7 +388,8 @@ export function mountCatalog(root, {useDraft}={}){
       query.value='';
       applyFilter();
     }
-    if(scene&&scene!==entry.scene&&entry.trial)releaseTrial(entry);
+    const changeScene=(scene||entry.section==='connections'&&!embedded)&&scene!==(entry.scene??'');
+    if(entry.trial&&(changeScene||personal&&!entry.trial.personal))releaseTrial(entry);
     if(scene)entry.scene=scene;
     entry.el.open=true;
     if(!entry.body.childElementCount)entry.stop=preview(entry.body,entry.row,entry);
@@ -413,6 +424,16 @@ export function mountCatalog(root, {useDraft}={}){
       next===trial?'四项沿用刚才的 '+next.items.length+' 期记录。试用不会改动对话原图。':group[0].group.note;
     for(const entry of group)if(entry.el.open)entry.stop=preview(entry.body,entry.row,entry);
   }
+  function setGraph(source){
+    if(graph?.turn===source?.turn&&graph?.style===source?.style&&graph?.index===source?.index)return;
+    const kinds=new Set([graph?.kind,source?.kind]);
+    graph=source;
+    for(const entry of entries){
+      if(entry.section!=='connections'||!kinds.has(entry.row.id.slice(4)))continue;
+      releaseTrial(entry);
+      if(entry.el.open)entry.stop=preview(entry.body,entry.row,entry);
+    }
+  }
   function setCurrent(source,reset=false){
     if(!reset&&source?.turn===active?.turn&&source?.reading===active?.reading){
       if(sales===personal)entries.find(e=>e.row.id==='composition')?.trial?.refresh?.();
@@ -426,5 +447,5 @@ export function mountCatalog(root, {useDraft}={}){
   }
   applyFilter();
   if(!embedded)locate();
-  return {locate,setCurrent,pause(){for(const item of entries)item.stop?.()}};
+  return {locate,setCurrent,setGraph,pause(){for(const item of entries)item.stop?.()}};
 }

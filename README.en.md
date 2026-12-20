@@ -14,6 +14,16 @@
 
 In Sayfig, a picture takes shape as the AI answers. Drawing on painting and editorial design, we explore how the right composition can bring out both the meaning and the beauty in the information itself.
 
+## One magazine, three ways to read it
+
+Where does a rejected draft go next? Which desk handles illustrations? Who works directly with the editor? A return lane, a branch and a link each tell a different story.
+
+[![A manuscript goes back for review, photography and illustration share a desk, and the editor works with three people.](docs/structure-guide.png)](https://9963kk.github.io/sayfig/features/#map-flow)
+
+[Follow the draft](https://9963kk.github.io/sayfig/features/#map-flow) · [Move a branch](https://9963kk.github.io/sayfig/features/#map-tree) · [Trace a collaboration](https://9963kk.github.io/sayfig/features/#map-network)
+
+Nodes and links appear as the model sends them. Trace an existing path, edit a connection locally or export a PNG. The [integration guide](docs/STRUCTURE.zh-CN.md) includes examples of streaming diagrams and keeping the original answer intact.
+
 ## Ads drove 60% of signups. Did they also bring in the most paying users?
 
 A user asks your analytics assistant, “Where did these signups come from?” Then they narrow the question to people who paid within 30 days.
