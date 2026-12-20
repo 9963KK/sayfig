@@ -2,7 +2,7 @@
 
 [信息理解](UNDERSTAND.zh-CN.md) · [对话端接入](CHAT.zh-CN.md) · [复现实验](../examples/decisions.mjs)
 
-本文保留立项时的技术选择和分歧。下文中「当前」「下一轮」均相对于基线 [23ecf8d](https://github.com/9963KK/sayfig/tree/23ecf8d76103cf0de0ca3ab6dd5dbfc050efc511)。**后续实现、实验结果和仍未解决的问题见[研究记录](RESEARCH.zh-CN.md)。** 可在[对照页](https://9963kk.github.io/sayfig/understand/)直接改动三月的数值。
+本文保留立项时的技术选择和分歧。下文中「当前」「下一轮」均相对于基线 [23ecf8d](https://github.com/9963KK/sayfig/tree/23ecf8d76103cf0de0ca3ab6dd5dbfc050efc511)。**后续实现、实验结果和仍未解决的问题见[研究记录](RESEARCH.zh-CN.md)。** 可在[功能清单的「读懂问题」](https://9963kk.github.io/sayfig/features/#understand)直接改动三月的数值。
 
 **先确定读者要比较的量，再决定怎样画。** 七层描述的是决策之间的依赖。一次模型调用可以同时提出目的、关系和候选表达，程序可以独立检查每一项。遇到缺失的证据，允许停在某一层。
 

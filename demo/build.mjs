@@ -12,6 +12,42 @@ const symbol = await asset('S-01-symbol');
 const logo = await asset('S-01-motion');
 const wordmark = await asset('S-01-both');
 
+// Only the controls and drawing are shared when a view is mounted inside
+// another page. Strip navigation at build time and adapt breakpoints to the
+// available column. Templates are local files, never provider-generated HTML.
+const fragments = {
+  name:'sayfig-fragments',
+  setup(builder) {
+    builder.onLoad({filter:/\/page\.html$/},async({path})=>{
+      const source=await readFile(path,'utf8');
+      const css=source.match(/<style>([\s\S]*?)<\/style>/)[1]
+        .replaceAll(':root',':host').replace(/(?<![-.#\w])body(?=[.{>,: ])/g,'.embedded')
+        .replace(/@media\s*\(((?:min|max)-width:)/g,'@container inline-view ($1');
+      const markup=source.slice(source.indexOf('<main'),source.indexOf('<script>'))
+        .replace(/<(header|footer)>[\s\S]*?<\/\1>/g,'').replace(/[ \t]+$/gm,'').replaceAll('{{VERSION}}',version);
+      return {loader:'text',contents:'<style>'+css+'</style><div class="embedded">'+markup+'</div>'};
+    });
+  }
+};
+
+// Keep old bookmarks working without publishing duplicate applications.
+const priorDemos={
+  'understand.html':['understand',''],
+  'composition.html':['composition','books-overview'],
+  'compare.html':['period-comparison','coffee']
+};
+function catalogRedirect([entry,initial]) {
+  const href='../features/#'+entry;
+  return `<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>功能清单 · Sayfig 说画</title>
+<a href="${href}">打开 Sayfig 功能清单</a>
+<script>
+const scene=location.hash.slice(1)||'${initial}';
+location.replace('${href}'+(/^[a-z0-9-]{1,52}$/.test(scene)?'/'+scene:''));
+</script></html>`;
+}
+
 for (const [template, entry, output] of [
   ['index.html', 'main.js', 'offline.html'],
   ['art/page.html', 'art/page.mjs', 'sayfig.html'],
@@ -23,6 +59,7 @@ for (const [template, entry, output] of [
 ]) {
   const result = await build({
     entryPoints: [fileURLToPath(file(entry))],
+    plugins:[fragments], loader:{'.css':'text'},
     bundle: true, minify: true, write: false, format: 'iife', target: 'es2022', charset: 'utf8'
   });
   const html = (await read(template))
@@ -37,9 +74,12 @@ for (const [template, entry, output] of [
     const home=output==='chat.html';
     const target=home?'../_site/':'../_site/'+output.replace('.html','/');
     await mkdir(file(target),{recursive:true});
+    if(priorDemos[output]){
+      await writeFile(file(target+'index.html'),catalogRedirect(priorDemos[output]));
+      continue;
+    }
     await writeFile(file(target+'index.html'), html
       .replaceAll('href="features.html"','href="features/"')
-      .replaceAll('href="composition.html"','href="composition/"')
       .replaceAll('href="https://9963kk.github.io/sayfig/"','href="'+(home?'./':'../')+'"'));
   }
 }

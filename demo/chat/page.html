@@ -71,6 +71,7 @@ header{flex:none;height:64px;padding:0 20px;gap:8px;z-index:3}
 #about p+p{margin-top:12px;padding-top:12px;border-top:1px solid var(--line)}
 header>a{font-size:14px;padding:6px 12px;border-radius:10px}
 header>a:hover{background:var(--light)}
+header>a>svg{display:none}
 #open,#veil,.collapsed aside{display:none}
 .collapsed #open{display:flex}
 #stream{overflow:auto;overflow-anchor:none;flex:1;min-height:0;overscroll-behavior:contain;container-type:size;scroll-padding:18px 0 28px}
@@ -111,19 +112,14 @@ gen-board{--board-padding:0;--board-gap:17px;--bg:var(--paper);--fg:var(--ink);-
 gen-board .picker-button{padding:5px 9px;gap:6px;font:13px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Noto Sans CJK SC",sans-serif;margin:0;background:#ffffffa6;border:1px solid #191a1d1a}
 gen-board .open-compare{align-self:center;padding:6px 10px;border-radius:18px;border:1px solid #191a1d1a;background:#ffffffa6;font-size:13px;white-space:nowrap;line-height:1.55;color:#383c39}
 gen-board .open-compare:hover{background:white;border-color:#191a1d40}
-#period-dialog{width:min(880px,95vw);max-height:94dvh;overscroll-behavior:contain;margin:auto;padding:clamp(14px,2.1vw,26px);border:0;border-radius:17px;background:var(--paper);color:var(--ink);box-shadow:0 18px 80px #17161529}
-#period-dialog::backdrop{background:#12161257}
-#period-dialog h2{margin:0 auto 0 0;font-size:clamp(18px,2.5vw,23px)}
-#period-dialog .period-top,#period-dialog .period-guide{display:flex;gap:6px;align-items:center;justify-content:space-between}
-#period-dialog .period-top{padding-bottom:13px;border-bottom:2px solid #233330}
-#period-dialog .period-top button{display:grid;place-items:center;padding:7px;border-radius:7px;font-size:14px}
-#period-dialog .period-top button:hover{background:var(--light)}
-#period-dialog .period-top svg{stroke:currentColor;stroke-width:1.7;stroke-linecap:round;fill:none;stroke-linejoin:round}
-#period-dialog [data-period-view]:focus-visible{outline:2px solid var(--blue);outline-offset:-2px}
-#period-dialog [data-hit]:hover{fill:#233f3410}
-#period-dialog p{margin:14px 0 10px;line-height:1.8}
-#period-dialog .period-guide{font-size:13px;color:var(--muted);flex-wrap:wrap}
-#period-dialog a{color:#204596}
+#period-dialog .close-periods svg{stroke:currentColor;stroke-width:1.7;stroke-linecap:round;fill:none;stroke-linejoin:round}
+#period-dialog .period-body{overflow:auto;overscroll-behavior:contain;padding:4px clamp(16px,3vw,34px) 24px}
+.period-guide{display:flex;align-items:center;justify-content:space-between;gap:16px;flex:none;padding:12px clamp(16px,3vw,34px) max(12px,env(safe-area-inset-bottom));color:var(--muted);border-top:1px solid var(--line);font-size:13px}
+.keep-periods{flex:none;background:var(--ink);color:white;border-radius:24px;padding:9px 16px;font-size:14px;font-weight:550}
+.keep-periods:disabled{color:#6a6b65;background:var(--shade)}
+.keep-periods:hover:enabled{background:#38393c}
+.undo-local{font-size:13px;padding:4px 9px;border-radius:8px}
+.undo-local:hover{background:var(--light)}
 gen-board .save-image{align-self:center;width:33px;height:33px;background:#ffffffa6;color:#41423e;border:1px solid #191a1d1a;border-radius:50%}
 gen-board .save-image svg{width:17px;height:17px}
 gen-board .save-image:disabled{opacity:.5}
@@ -281,11 +277,16 @@ textarea::placeholder{color:#83837e}
  #composer .picker-button{padding:6px;gap:3px;font-size:13px}
 }
 @media(max-width:380px){
- header>a{display:none}
+ header>a{display:grid;place-items:center;width:36px;height:36px;flex:none;padding:0}
+ header>a>svg{display:block}
+ header>a>span{display:none}
  .example{font-size:12px}
  .controls{gap:3px}
  gen-board .picker-button{gap:4px;padding:6px 7px}
  gen-board .picker-button>svg:first-child{display:none}
+}
+@media(max-width:335px){
+ .model{font-size:13px;padding-inline:3px;gap:3px}
 }
 @media(max-height:520px){
  .fresh #intro svg{width:155px;margin-bottom:5px}
@@ -297,6 +298,24 @@ textarea::placeholder{color:#83837e}
 @media(prefers-reduced-motion:reduce){
  *,*::before,*::after{animation:none!important;transition:none!important}
 }
+
+#local-notice,#example-draft{display:flex;gap:10px;align-items:center;justify-content:space-between;margin:0 5px 9px;border-bottom:1px solid var(--line);padding:2px 0 9px;color:var(--muted);font-size:13px}
+#local-notice button,#example-draft button{color:var(--blue);white-space:nowrap;font-size:13px}
+#period-dialog,#feature-dialog{margin:auto;width:min(1180px,95vw);height:min(94dvh,1024px);max-height:none;max-width:none;overscroll-behavior:contain;padding:0;border:1px solid #15192116;border-radius:20px;background:var(--paper);color:var(--ink);box-shadow:0 18px 80px #17161529}
+#period-dialog{height:auto;max-height:94dvh}
+#period-dialog[open],#feature-dialog[open]{display:flex;flex-direction:column;overflow:hidden}
+#period-dialog::backdrop,#feature-dialog::backdrop{background:#1a1c1a52}
+.catalog-title{flex:none;display:flex;align-items:center;gap:10px;padding:14px clamp(16px,3vw,34px) 10px}
+.catalog-title>svg{height:30px;width:24px}
+.catalog-title h2{margin:0 auto 0 0;font-size:20px;letter-spacing:-.04em}
+#feature-dialog .dialog-content{flex:1;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin}
+@media(max-width:760px){
+  #period-dialog{max-height:none}
+  #period-dialog .period-body{flex:1}
+  #period-dialog,#feature-dialog{width:100vw;height:100dvh;border:0;border-radius:0}
+  .catalog-title{padding:10px 15px 5px}
+  .catalog-title h2{font-size:18px}
+}
 </style>
 </head>
 <body>
@@ -305,8 +324,7 @@ textarea::placeholder{color:#83837e}
   <aside aria-label="对话记录">
     <div class="top"><a class="brand" href="https://9963kk.github.io/sayfig/">{{SYMBOL}}Sayfig 说画</a><button id="close" class="icon" data-icon="panel" aria-label="收起侧栏"></button></div>
     <button class="navitem" id="new" data-icon="new">新对话</button>
-    <a class="navitem" data-icon="shape" href="composition.html">构图实验室</a>
-    <a class="navitem" data-icon="catalog" href="features.html">功能清单</a>
+    <a class="navitem" data-icon="catalog" href="features.html" data-catalog aria-haspopup="dialog">功能清单</a>
     <div id="recent">
       <div id="history-head"><h2>最近对话</h2><button class="icon" id="search" data-icon="search" aria-label="搜索对话" aria-controls="searchbox" aria-expanded="false"></button></div>
       <div id="searchbox" hidden data-icon="search">
@@ -331,7 +349,7 @@ textarea::placeholder{color:#83837e}
           <p>问题、附件文字和最近几轮对话会交给 DeepSeek。历史记录保存在当前浏览器。</p>
         </div>
       </details>
-      <a href="features.html">功能清单</a>
+      <a href="features.html" data-catalog data-icon="catalog" aria-haspopup="dialog" aria-label="功能清单"><span>功能清单</span></a>
       <button class="icon" data-icon="new" id="start" aria-label="新对话"></button>
     </header>
     <main id="stream" aria-label="对话"><div id="messages"></div></main>
@@ -340,6 +358,8 @@ textarea::placeholder{color:#83837e}
       <div class="input-wrap">
         <div id="intro">{{WORDMARK}}<h1>今天想把什么画出来？</h1></div>
         <form id="composer">
+          <div id="example-draft" hidden><span></span><button type="button" id="undo-draft">还原草稿</button></div>
+          <div id="local-notice" hidden><span role="status"></span><button type="submit" id="ask-model">交给模型</button></div>
           <div id="editing" hidden data-icon="edit">编辑上一条消息<button type="button" id="cancel" class="icon" data-icon="close" aria-label="取消编辑"></button></div>
           <div id="attach" hidden data-icon="file"><span></span><button type="button" id="remove" class="icon" data-icon="close" aria-label="移除附件"></button></div>
           <textarea id="input" rows="1" maxlength="3200" aria-label="发送消息" placeholder="问一个问题，或粘贴一组数据…"></textarea>
@@ -360,6 +380,12 @@ textarea::placeholder{color:#83837e}
     <div id="toast" role="status" hidden></div>
   </div>
 </div>
+<dialog id="feature-dialog" aria-labelledby="feature-heading">
+  <div class="catalog-title">{{SYMBOL}}<h2 id="feature-heading">功能清单</h2>
+    <button type="button" class="icon close-catalog" aria-label="关闭功能清单" data-icon="close" autofocus></button>
+  </div>
+  <div class="dialog-content"></div>
+</dialog>
 <div id="picker" role="menu" class="popover" hidden></div>
 <dialog id="deletion" aria-labelledby="confirm-title">
   <form method="dialog">

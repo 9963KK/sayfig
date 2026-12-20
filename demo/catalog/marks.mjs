@@ -31,6 +31,10 @@ export function illustration() {
     rect(427,61,34,50,red),'0 0 466 118');
 }
 const marks={
+  understand:()=>path('M3 6H26M3 15H19M3 24H13',black,3)+dot(31,22,10,blue)+dot(31,22,6.5,'#fffefa')+path('M37 29l8 8',blue,3.5)+dot(31,22,3,red),
+  composition:()=>dot(12,10,9,red)+path('M24 1H44V21A20 20 0 0 1 24 1Z',blue)+rect(3,22,23,7,yellow)+rect(3,31,23,7,green)+path('M27 38H44V21Z',black),
+  stream:()=>rect(4,23,7,13,blue)+rect(15,10,7,26,blue)+rect(26,17,7,19,green)+dot(41,8,4,red)+path('M41 14V36',black,1.5),
+  'period-comparison':()=>path('M3 12L15 5L29 12L43 4',green,3)+rect(4,18,40,1,black)+rect(12,18,6,8,red)+rect(26,15,6,3,blue)+rect(37,18,6,6,yellow)+[8,18,28,40].map((x,i)=>dot(x,[35,32,36,31][i],3,blue)).join(''),
   route:()=>dots('M3 28C16 28 5 5 22 6S20 38 36 34Q44 32 45 20',2.1,17),
   flowers:()=>bloom(24,20,19,red,black),
   mosaic:()=>grid,

@@ -4,6 +4,16 @@
 
 让模型按顺序输出结构化 JSON。浏览器在 JSON 尚未完整时先显示已知字段，随后局部更新 DOM。使用 Web Component 和 Shadow DOM，支持原生页面与组件框架。服务端可单独使用主入口。
 
+## 对话中的本地试算
+
+`sayfig` 与 `sayfig/chat` 都导出下列函数。接入代码见[在同一段对话里改数](CHAT.zh-CN.md#在同一段对话里改数)。
+
+| 调用 | 结果 |
+| --- | --- |
+| `comparePeriods(data)` | 对齐原值、增量、增长率和最高位置。原始记录的单位和时期限制见[对照图](COMPARE.zh-CN.md)。 |
+| `periodSummary(plan, first?)` | 传入成功的对照结果，得到三项摘要。`first` 可以是 `value`、`delta` 或 `growthRate`。实时预览阶段只返回空字符串。 |
+| `planFollowUp(data, request)` | 在单组 3 至 12 期连续原值上判断追问。接收短句或修改列表，返回 `apply`、`clarify` 或 `pass`。由宿主决定是否加入历史、发送请求。 |
+
 ## 0.4.0 版式
 
 从主入口导入 `CANVAS_LAYOUTS` 可获得版式的 ID、名称、图标路径与提示。给 `gen-board` 设置 `layout` 属性即可重新组合现有区块。切换版式不会修改快照、图表类型或配色，也不会中断正在写入的流。

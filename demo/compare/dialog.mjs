@@ -1,61 +1,69 @@
-import {mountComparison} from '../../dist/chat.js';
-import {asSeries,periodReading} from './read.mjs';
+import {planFollowUp} from '../../dist/chat.js';
+import {asSeries} from './read.mjs';
+import {readingFor} from '../composition/model.mjs';
+import {mountPeriods} from './controller.mjs';
+import {inlineView} from '../inline.mjs';
+import markup from './page.html';
 import {icon} from '../composition/icons.mjs';
 
-// Work from each chart's own observations. A derived view is reversible only
-// when the answer planner can supply its raw inputs.
-export function comparisonButton(makeButton,block,index,plan,notify){
-  const decision=index===plan.index?plan.decision:undefined;
-  if(decision?.action==='clarify')return;
-  const analysis=decision?.analysis;
-  const source=analysis?.computed?{...block,title:undefined,items:analysis.input,unit:analysis.inputUnit,measure:'value'}:block;
+// Work from the observations behind this particular chart, even when it is
+// showing a calculated metric. A conflict must be resolved before editing.
+export function comparisonData(block,index,plan){
+  const decision=plan.decision;
+  if(decision?.action==='clarify'&&!decision.choices&&
+    (plan.index===index||plan.index==null))return;
+  const analysis=plan.index===index&&decision?.analysis;
+  const source=analysis?.computed?{...block,type:'trend',title:undefined,items:analysis.input,
+    unit:analysis.inputUnit,measure:'value',relation:'ordered'}:block;
   const data=asSeries(source);
+  if(data)return {...data,unit:data.unit??data.items[0].unit??'',title:source.title};
+}
+
+export function comparisonButton(makeButton,block,index,plan,onSave){
+  const data=comparisonData(block,index,plan);
   if(!data)return;
   const b=makeButton();
   b.textContent='一图三问';
   b.className='open-compare';
-  b.title='并排比较原值、增量与增长率';
+  b.title='比较原值、增量与增长率，或修改这张图的数据';
   b.setAttribute('aria-haspopup','dialog');
-  b.onclick=()=>open(data,analysis?.computed?'':block.title,notify);
+  b.onclick=()=>open(data,onSave,readingFor(plan.decision));
 }
 
-function open(data,title,notify){
+function open(source,onSave,reading){
   const modal=document.createElement('dialog');
   modal.id='period-dialog';
-  modal.setAttribute('aria-label','一图三问');
-  modal.innerHTML='<div class="period-top"><h2>一图三问</h2><button type="button" class="hide-values">隐去数字</button>'+
-    '<button class="save-periods" type="button" aria-label="下载对照图">'+icon('download')+'</button>'+
-    '<button class="close-periods" aria-label="关闭" type="button">'+icon('close')+'</button></div>'+
-    '<div class="period-body"></div><p aria-live="polite"></p><div class="period-guide">点击一列查看计算过程'+
-    '<a href="https://9963kk.github.io/sayfig/compare/" target="_blank" rel="noopener">比较不同基数 ↗</a></div>';
+  modal.setAttribute('aria-labelledby','period-heading');
+  modal.innerHTML='<div class="catalog-title"><h2 id="period-heading">一图三问</h2>'+
+    '<button class="icon close-periods" aria-label="关闭" type="button" autofocus>'+icon('close')+'</button></div>'+
+    '<div class="period-body"></div><div class="period-guide"><span role="status"></span>'+
+    '<button type="button" class="keep-periods" disabled>保留为新一轮</button></div>';
   document.body.append(modal);
   const find=s=>modal.querySelector(s);
-  let blind=false;
+  const save=find('.keep-periods'),note=find('[role=status]');
+  const root=inlineView(find('.period-body'),markup,'.embedded .heading{padding:0 0 14px;flex-wrap:wrap;gap:9px}.embedded #title{display:none}.embedded #lead{margin:0}.embedded #content{margin-bottom:0}');
   modal.showModal();
-  const view=mountComparison(find('.period-body'),{title:typeof title==='string'?title:'',onSelect:read});
-  const plan=view.render(data);
-  function read(){find('p').textContent=periodReading(plan,view.selected,blind)}
-  function close(){modal.close()}
+  let revision;
+  const view=mountPeriods(root,{scene:'',source,reading,onChange(state){
+    save.disabled=!state.ready||!state.edits.length;
+    revision=save.disabled?undefined:planFollowUp(source,state.edits);
+    if(revision&&revision.action!=='apply'){
+      note.textContent=revision.reason||'请核对修改的记录。';
+      save.disabled=true;
+    }else{
+      note.textContent=!revision?'在本机试算，原回答保留。':'已修改 '+revision.edits.length+' 期，保存后可继续追问。';
+    }
+  }});
   modal.onclose=()=>{view.destroy();modal.remove()};
-  find('.close-periods').onclick=close;
+  find('.close-periods').onclick=()=>modal.close();
   modal.onclick=e=>{
     const b=modal.getBoundingClientRect();
-    if(e.target===modal&&(e.clientX<b.left||e.clientX>b.right||e.clientY<b.top||e.clientY>b.bottom))close();
+    if(e.target===modal&&(e.clientX<b.left||e.clientX>b.right||e.clientY<b.top||e.clientY>b.bottom))modal.close();
   };
-  if(!plan.ok){close();notify(plan.reason);return}
-  find('.hide-values').onclick=e=>{
-    blind=!blind;
-    e.currentTarget.textContent=blind?'显示数字':'隐去数字';
-    e.currentTarget.setAttribute('aria-pressed',String(blind));
-    view.showValues(!blind);
-    read();
+  save.onclick=()=>{
+    if(!revision||save.disabled)return;
+    const error=onSave(revision,source);
+    if(error)note.textContent=error;
+    else modal.close();
   };
-  find('.save-periods').onclick=async e=>{
-    const btn=e.currentTarget;
-    btn.disabled=true;
-    try{await view.downloadPNG()}
-    catch{find('p').textContent='导出失败，请重试。'}
-    finally{btn.disabled=false}
-  };
-  read();
 }

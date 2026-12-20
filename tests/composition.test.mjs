@@ -49,6 +49,28 @@ test('one source, six questions, six preferred compositions with the correct evi
   assert.deepEqual(examine(books,books.initial,'change').block.items.map(x=>x.value),[54,-32,16,-4,65,-24]);
 });
 
+test('neighboring changes keep the same zero line but answer a different question from growth rates',()=>{
+  const bakery=samples.bakery;
+  const delta=examine(bakery,bakery.initial,'change');
+  const growth=examine(bakery,bakery.initial,'growth');
+  for(const r of [delta,growth]){
+    assert.equal(r.plan.recommended,'weave');
+    assert.equal(r.block.items.length,5);
+    assert.equal(r.block.items[0].label,'2月');
+    assert.deepEqual(r.data.items.map(row=>row.value),bakery.initial);
+    assert.equal(r.opts.whole,false);
+  }
+  assert.equal(delta.plan.selected[0],2);
+  assert.equal(growth.plan.selected[0],0);
+  assert.equal(delta.block.unit,'个');
+  assert.equal(growth.block.unit,'%');
+  assert.match(growth.block.title,/增长率/);
+  assert.equal(growth.fact,'2月增长率最高，+30.95%');
+  assert.equal(examine(bakery,bakery.initial,'growth',true).block.note,undefined);
+  assert.match(examine(bakery,[126,0,148,192,205,236],'growth').error,/基期/);
+  assert.ok(!available(samples.climate,'growth'));
+});
+
 test('every available sample/goal keeps all rows and uses only the geometries it advertises',()=>{
   let count=0;
   for(const sample of Object.values(samples))for(const task of Object.keys(tasks)){

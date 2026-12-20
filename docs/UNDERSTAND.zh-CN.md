@@ -1,6 +1,6 @@
 # 该画什么，什么时候保留文字？
 
-[换个问法试试](https://9963kk.github.io/sayfig/understand/) · [接入对话](CHAT.zh-CN.md) · [API 手册](API.zh-CN.md)
+[换个问法试试](https://9963kk.github.io/sayfig/features/#understand) · [接入对话](CHAT.zh-CN.md) · [API 手册](API.zh-CN.md)
 
 一家面包店记录了半年的销量。问「哪一个月卖得最多」，我们想一眼看见最高的那根柱子。问「从三月起销量怎样变化」，视线会跟着相邻的点走。问「一共卖了几个」，一个准确的数字就足够了。
 
@@ -14,7 +14,7 @@
 | 哪个月的销量增量最大？ | `delta` | 39、−17、44、13、31 | 四月多卖 44 个 |
 | 哪个月增长率最高？ | `growthRate` | 30.95%、−10.30%、29.73%、6.77%、15.12% | 二月约 30.95% |
 
-首期没有上期记录。增长率用相邻增量除以上期原值，比较时保留计算精度，最后才缩短图上的标签。把三月的 148 改为 168，四月的增量会变成 24，二月的 39 就成为最大增量。[动手试试](https://9963kk.github.io/sayfig/understand/)。
+首期没有上期记录。增长率用相邻增量除以上期原值，比较时保留计算精度，最后才缩短图上的标签。把三月的 148 改为 168，四月的增量会变成 24，二月的 39 就成为最大增量。[动手试试](https://9963kk.github.io/sayfig/features/#understand)。
 
 ```js
 import { understand, calculateMetric } from 'sayfig'
@@ -38,7 +38,8 @@ if (!check.ok) console.warn(check.reason)
 
 - `data.measure` 描述输入中已有的数值。`value` 表示原值，`rate` 表示转化率等独立比率，`delta` 和 `growthRate` 表示已算好的增量和增长率。已算好的数值不再重复求差、求比。百分数按 20 表示 20%。
 - `analysis.input` 和 `inputUnit` 保存原始记录和共同单位。`points[i].rows` 是来源行在 `input` 中从零开始的下标。`highest`、`lowest` 是结果点在 `points` 中的下标数组，保留全部并列项。
-- `displayedMetric` 表示图上展示的量。问「画出销量走势，哪个月增长最多」时，图上仍是六个月原值，`analysis.metric` 为 `delta`，解释来自五次相邻变化。[在原始曲线上找增长最多的月份](https://9963kk.github.io/sayfig/understand/#change)。
+- 用户明确问「原值、增量和增长率分别在哪一期最高」时，`comparison.highest` 分别给出三项在原记录中的下标。为避免把三个答案标成一个最高点，图上保留原值，表格分别强调对应的格子。「增长最快」仍会请读者选择增量或增长率。
+- `displayedMetric` 表示图上展示的量。问「画出销量走势，哪个月增长最多」时，图上仍是六个月原值，`analysis.metric` 为 `delta`，解释来自五次相邻变化。[在原始曲线上找增长最多的月份](https://9963kk.github.io/sayfig/features/#understand/change)。
 - 问「增长最快」时，`action` 为 `clarify`，`choices` 给出 `delta` 和 `growthRate`。传入用户选中的 `metric` 即可重算，不需要再请求模型。
 - 比率从 20% 升至 25%，相差 5 个百分点，相对增长 25%。基期为零、为负或缺期时停止统一计算增长率。月份序列不会拿上个月冒充去年同期。计算以输入顺序为准，未标时间的记录需要明确声明 `relation:'ordered'`。
 - 指定两个时期时，可用 `calculateMetric(data, 'delta', {from:'3月', to:'6月'})` 或给 `understand`、消息的 `context` 传入 `interval: {from:'3月', to:'6月'}`。只取指定两条原值，不会把中间的缺失记录当成零。输入顺序相反会改变差值符号和增长率的基期。

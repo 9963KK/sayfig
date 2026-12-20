@@ -1,5 +1,5 @@
 import {rateFormatter} from '../../dist/text.js';
-import {comparePeriods} from '../../dist/index.js';
+import {comparePeriods,periodSummary} from '../../dist/index.js';
 import {isRate,sequence,seriesTypes} from '../../dist/relations.js';
 
 export function asSeries(block){
@@ -22,7 +22,7 @@ export function equality(value,text){
 }
 export function periodReading(plan,index,blind=false){
   if(blind)return '沿同一列看三行，试着找出每一行最高的位置。';
-  const {columns,unit,highest}=plan;
+  const {columns,unit}=plan;
   const fmt=labelFormat(plan);
   if(index!=null&&columns[index]){
     const {label,value,delta,growthRate}=columns[index];
@@ -34,15 +34,7 @@ export function periodReading(plan,index,blind=false){
     const rounded=fmt('growthRate',growthRate);
     return answer+'增长率为 '+delta+' ÷ '+prev.value+equality(growthRate,rounded)+rounded+'。';
   }
-  const fields=[['value','原值'],['delta','增量'],['growthRate','增长率']];
-  return fields.flatMap(([k,name])=>{
-    const rows=highest[k];
-    if(!rows.length)return [];
-    const labels=rows.map(i=>columns[i].label);
-    const head=rows.length===1?labels[0]:rows.length>3?rows.length+' 期':labels.join('、');
-    const flag=rows.length>1?'并列':'';
-    return [head+name+flag+'最高（'+fmt(k,columns[rows[0]][k])+'）'];
-  }).join('，')+'。';
+  return periodSummary(plan);
 }
 
 export const samples={

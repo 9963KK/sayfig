@@ -15,6 +15,14 @@ function group(id, name, note, rows) {
   sections.push({id, name, note, rows});
 }
 
+// Ordered by the work a reader does with one answer. Keep stable ids for links.
+features('conversation','对话里的画布','改动一笔销量，沿着四项看它怎样影响图和结论。',[
+  ['understand','读懂问题','understand','同一组记录，换个问法，看该比原值、增量还是增长率。','信息理解会说明选图依据。缺期或单位不同会提示核对。问「增长最快」可以选择指标，明确问三项分别何时最高时会一起对照。','understand'],
+  ['composition','比较艺术构图','planComposition','隐去数字，看山脊、花心、色块和织带能否讲清差别。','接着用上一步选定的比较口径，按单位和顺序筛选六种艺术构图。可放大、试读和下载 PNG。使用本轮原值时，点「应用到原图」只修改对应图形。','composition'],
+  ['stream','边回答边画','mountMessage.begin','看每条记录落到画布上，试试中途停止和恢复。','实时生成时，画布只使用已收到的完整数值。比较增长率时，收到第二期才能画第一道织带。提问已经给出的日期可以先排好位置。下面用本地数据模拟分片，取消后恢复上次的完整图。','stream'],
+  ['period-comparison','一图三问','mountComparison','改一个数，看原值、增量和增长率怎么变，再用新数据追问。','多轮交互与编辑支持点击日期核对计算，拉齐起点比较增长率。在聊天里可以把试算保留为新一轮，接着问「那增长率呢？」。','period-view']
+]);
+
 const views = {
   route:{name:'一线读完',question:'一周读了多少页？',caption:'每读一页，沿曲线画一个点。用颜色区分每天的阅读量。'},
   flowers:{name:'一周花事',question:'哪天读得最多？',caption:'一天一朵花，一页一片花瓣。花心标出当天读了几页。'},
@@ -106,8 +114,8 @@ function features(id,name,note,rows) {
 }
 
 features('streaming','实时渲染','从第一段 JSON 到最后一次提交，控制画面何时出现、如何结束。',[
-  ['stream','增量绘制','board.begin','模型还在输出时，先画出已经收到的内容。','每次用 stream.write 传入新增的 JSON 字符串。同一帧的片段合并处理，parsePartialJson 可解析未完成的输入。需要立即预览时调用 stream.flush。','stream'],
   ['object','对象输入','board.update','已有结构化数据时，直接预览或一次提交。','传入部分对象可预览。传入完整对象并指定 { final: true } 后，返回校验过的页面和警告。可用 board.flush 立即刷新。','element'],
+  ['received','接收进度','data-received','区分提问预览、日期占位和模型已返回的数据。','单组记录按已收到的有效数值计数。日期与提问的时间范围或 begin({ periods }) 对齐时，data-expected 给出总期数。重试或结束时清除进度。','chat'],
   ['increment','局部更新','DOM','逐步补齐文字、图表和列表，保留没变化的内容。','按块比较内容，只更新变化的节点。稳定 ID 有助于重排时复用节点。部分组件提供骨架占位，正在写入的文字带光标。','engine'],
   ['commit','完成与确认','stream.finish','收齐一轮输出后，用完整数据确认画面。','默认严格解析收到的 JSON。也可把后端校验后的完整对象传给 finish。流默认最多接收 262,144 个 UTF-16 单元，可用 maxChars 调整。','stream'],
   ['abort','取消与回滚','stream.cancel','断流或取消后，恢复到最近成功提交的页面。','支持 AbortSignal。每块画布同时只有一个写入流，新流会取消旧流，忽略迟到的片段。移除元素也会取消当前流。','element'],
@@ -116,6 +124,7 @@ features('streaming','实时渲染','从第一段 JSON 到最后一次提交，�
 ]);
 
 features('editing','数据与编辑','追问时复用同一页的记录，只改动需要更新的内容。',[
+  ['follow-up','本地追问与改数','planFollowUp','在一组原始记录上改数字或换指标，保留原回答。','连续 3 至 12 期、同一单位的非负原值支持「把三月改成 168 个」「那增长率呢？」。聊天页可撤销最近的本地试算。时间或单位对不上会先提示，其他问题继续交给模型。','followup'],
   ['new-page','新建与跳过','new / skip','新话题另起一页，简短回应可以保留原画面。','mode 为 new 时使用新数据，每页支持 1–10 个区块。传入 { skip: true } 保持已提交的页面。board.reset 可取消当前流并清空画布。','page'],
   ['reorder','增删和重排','keep / replace','按原序号保留或替换区块，重新安排阅读顺序。','在 update 的 blocks 数组中列出最终顺序，序号从 0 开始。省略旧块即删除，也能插入新块。无效的替换会尽量保留旧块并返回警告。','page'],
   ['patch','按字段修改','board.patch','只改一个标题、数值或列表中的一项。','为区块指定页内唯一的非空 id，最长 128 个字符。按 id 和路径更新已声明字段或已有数组下标，例如 /items/5/value。不能改根 id 或创建缺失的父对象。','patch'],
@@ -132,7 +141,6 @@ features('history','快照与历史','按需记录成功的修改，回到之前
 ]);
 
 features('models','模型与工具','让模型输出结构化内容，或将画布接入已有的 Agent。',[
-  ['understand','信息理解与选图','understand','用同一组记录比较原值、增量和增长率，遇到缺期或口径不明时提示核对。','understand 根据问题决定画图、保留文字或追问。calculateMetric 可以独立计算并追溯到原始行。planAnswer 用于已有回答，支持浏览器与 Node。','understand'],
   ['sse','接收事件流','consumeSSE','读取服务端的 SSE 增量、重试和完成事件。','支持 delta、retry、done 事件，以及 Chat Completions 的 choices[0].delta.content 和 [DONE]。输入应当组成一个画布 JSON 对象。','sse'],
   ['tool-stream','工具参数流','toolIndex','只读取指定工具调用的参数，避免和正文混在一起。','确认工具名称后，向 consumeSSE 传入 toolIndex。按该序号收集 function.arguments 的片段。','sse'],
   ['prompt','生成排版提示词','presenterPrompt','告诉模型有哪些组件、何时换页、何时在原图上改。','根据已注册组件生成中文提示词，含选图建议和输入格式。由应用传给模型，模型服务、鉴权和艺术构图选择由接入方安排。','presenter-prompt'],
@@ -143,8 +151,6 @@ features('models','模型与工具','让模型输出结构化内容，或将画�
 ]);
 
 features('integration','应用接入与扩展','把画布放进应用，定义自己的组件和交互。',[
-  ['composition','选择艺术构图','planComposition','根据问题、单位、顺序和数值分布选择画法。','返回推荐画法、实际画法、选中行和每个候选的依据。构图实验室可把数字隐去，在同一组数据上比较六种画法。','composition'],
-  ['period-comparison','一图三问','mountComparison','在同一条时间线上查看原值、增量和增长率。选一列，查看它和上期的关系。','comparePeriods 计算连续的 2 至 12 期原值，compareBases 可把两组不同的上期换算到同一起点。periodFigure 生成 SVG，mountComparison 支持逐期更新、隐去数字和下载 PNG。','period-view'],
   ['chat-message','接入对话消息','mountMessage','在现有对话中嵌入一条可实时更新的回答。','从 sayfig/chat 导入 mountMessage。支持完整 JSON、分片和 SSE。可用 previewQuestion 先画出用户给出的数值或日期。图表类型和艺术风格可单独切换，用 controls 关闭内置工具栏。','chat'],
   ['png','图片下载','downloadPNG','保存当前图表或整条回答，默认输出两倍分辨率的 PNG。','downloadPNG 在浏览器下载。toPNG 返回 Blob，适合交给消息附件接口。block 可指定区块 ID 或序号，省略时按阅读顺序导出全部内容。','image'],
   ['embed','嵌入浏览器','gen-board','在原生网页或框架中使用同一个 Web Component。','客户端导入 sayfig/element 后嵌入 <gen-board>，在 React 等框架中可通过 ref 调用方法。使用 Shadow DOM 隔离样式。主入口 sayfig 可以在 Node 中加载，运行时无第三方依赖。','element'],
@@ -156,7 +162,9 @@ features('integration','应用接入与扩展','把画布放进应用，定义�
 ]);
 
 export const notes = [
-  '功能清单使用本地示例数据。阅读示例按七天设计，曲线最多容纳 130 个点。',
-  '这里展示三种自定义构图。构图实验室可以用同一组数据试读六种艺术风格，也能逐条播放和下载 PNG。',
+  '清单里的四项体验共用面包店示例。聊天中最近一轮只有一组符合条件的时间记录时，可以直接使用本轮数据。切换示例不会改写聊天内容。',
+  '「带入对话」只填入草稿。点击发送后才提交给模型。复制功能链接只带示例位置，不附带聊天数据。',
+  '阅读示例按七天设计，曲线最多容纳 130 个点。',
+  '「比较艺术构图」提供六种按数据选用的画法。「艺术构图示例」展示另外三种用自定义组件实现的阅读周报。',
   '接入 Sayfig 库时，模型调用、数据查询、业务计算和跨设备保存由应用负责。Sayfig 接收结构化内容，负责绘制、更新与校验。'
 ];

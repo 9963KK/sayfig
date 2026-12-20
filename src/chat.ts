@@ -10,6 +10,9 @@ import { esc } from './text.js';
 import { styleBoard } from './chat/graphics.mjs';
 import { chartNames, chartOptions } from './chat/charts.mjs';
 import { planAnswer, previewPlanner, questionPreview, questionPeriods, keepQuestionPreview, type AnswerContext, type AnswerPlan } from './answer.js';
+import { sequence, seriesTypes } from './relations.js';
+import { period } from './facts.js';
+import { prefersText } from './understand.js';
 import type { Metric } from './metrics.js';
 import type { CompositionOptions, CompositionPlan } from './composition.js';
 
@@ -37,6 +40,19 @@ export interface MessageOptions extends ChartView {
   onViewChange?(index:number, view:ChartView):void;
   onError?(error:unknown):void;
 }
+export interface MessageStreamOptions extends StreamOptions {
+  /** Reserve known time slots for this response only. No values are inferred. */
+  periods?: readonly string[];
+}
+
+function knownPeriods(labels?:readonly string[]){
+  if(!Array.isArray(labels)||labels.length<2||labels.length>12||
+     !Array.from(labels).every(label=>typeof label==='string'&&label.length<=40&&period(label)))return;
+  const slots=sequence(labels.map(label=>({label})));
+  if(!slots.timed||slots.problem||new Set(labels.map(label=>period(label)![1])).size!==labels.length)return;
+  return labels.slice();
+}
+
 export interface ChatMessage {
   readonly board: GenBoard;
   /** Original model data, independent of client-side style and chart preferences. */
@@ -47,8 +63,8 @@ export interface ChatMessage {
   readonly compositions: (CompositionPlan|null)[];
   setMetric(metric?:Metric): void;
   render(input: PageInput): PageResult | null;
-  begin(options?: StreamOptions): BoardStream;
-  consume(response: Response, options?: StreamOptions & SSEOptions): Promise<PageResult | null>;
+  begin(options?: MessageStreamOptions): BoardStream;
+  consume(response: Response, options?: MessageStreamOptions & SSEOptions): Promise<PageResult | null>;
   setView(block: number | string, view: ChartView): void;
   toPNG(options?: ImageOptions): Promise<Blob>;
   downloadPNG(options?: DownloadOptions): Promise<void>;
@@ -195,17 +211,36 @@ export function mountMessage(host:HTMLElement,options:MessageOptions={}):ChatMes
     }
     return result;
   }
-  function begin(opts:StreamOptions={}){
+  function begin(opts:MessageStreamOptions={}){
     ensure();
     active?.cancel();
     if(options.controls!==false)board.replaceChildren();
     const preview=previewPlanner(context);
     const seed=options.previewQuestion&&context&&!page?questionPreview(context):undefined;
-    const dates=options.previewQuestion&&context&&!page&&!seed&&['auto','trend','columns'].includes(defaults.chart)?
-      questionPeriods(context):undefined;
+    const dates=!seed&&['auto','trend','columns'].includes(defaults.chart)&&!prefersText(context?.question??'')?
+      knownPeriods(opts.periods)??(options.previewQuestion&&context&&!page?questionPeriods(context):undefined):undefined;
     let axis:HTMLElement|undefined;
     const clearAxis=()=>{axis?.remove();axis=undefined};
     let provisional=seed;
+    // Count the provider's numeric prefix, not the question preview, a local
+    // calculation or an estimated token count. Only advertise a denominator
+    // while the known dates still match this one sequence.
+    function progress(spec?:BoardSpec){
+      delete board.dataset.received;
+      delete board.dataset.expected;
+      const groups=spec?.blocks?.filter(b=>seriesTypes.has(b.type!));
+      if(groups?.length!==1||!Array.isArray(groups[0].items))return;
+      const rows=groups[0].items;
+      let n=0;
+      for(const row of rows){
+        if(!Number.isFinite(row?.value)||typeof row.label!=='string'||!row.label.trim())break;
+        n++;
+      }
+      if(!n)return;
+      board.dataset.received=String(n);
+      if(dates&&n<=dates.length&&rows.slice(0,n).every((r,i)=>r.label===dates[i]))
+        board.dataset.expected=String(dates.length);
+    }
     function startPreview(){
       clearAxis();
       provisional=seed;
@@ -227,6 +262,8 @@ export function mountMessage(host:HTMLElement,options:MessageOptions={}):ChatMes
     const stream=startStream(page,{
       preview:spec=>{
         const next=preview(spec);
+        if(next.blocks?.some(b=>seriesTypes.has(b.type!)))progress(spec);
+        else progress();
         const kept=provisional&&keepQuestionPreview(provisional,next);
         if(kept){paint(kept,false);return}
         provisional=undefined;
@@ -241,12 +278,13 @@ export function mountMessage(host:HTMLElement,options:MessageOptions={}):ChatMes
         if(next.blocks?.length)paint(next,false,dates);
       },
       retry(){
+        progress();
         delete board.dataset.preview;
         if(seed||dates)startPreview();
         else if(plan)paint(plan.spec,true);
         else board.reset();
       },
-      close:result=>{active=undefined;clearAxis();delete board.dataset.preview;if(!disposed)commit(result)}
+      close:result=>{active=undefined;clearAxis();progress();delete board.dataset.preview;if(!disposed)commit(result)}
     },opts);
     if(!stream.closed){
       active=stream;
@@ -289,6 +327,7 @@ export { understand, type Decision, type InformationInput } from './understand.j
 export { planComposition, artNames, artIds, type ArtId, type ArtTask, type ArtPreference,
   type CompositionOptions, type CompositionPlan, type CompositionChoice } from './composition.js';
 export { calculateMetric, type Metric, type Interval, type Focus, type Measure, type Analysis, type MetricPoint, type MetricResult } from './metrics.js';
-export { comparePeriods, compareBases, type ComparisonOptions, type ComparisonResult,
+export { comparePeriods, compareBases, periodSummary, type ComparisonOptions, type ComparisonResult,
   type PeriodColumn, type PeriodComparison } from './compare.js';
 export { mountComparison, type PeriodViewOptions } from './period-view.js';
+export { planFollowUp, type PeriodEdit, type FollowUpPlan } from './followup.js';

@@ -308,7 +308,9 @@ test('the offline feature list filters, previews, streams and opens individual e
     assert.equal(await p.inputValue('#category'),'all');
     assert.equal(await visible.getAttribute('id'),'period-comparison');
     await p.click('#period-comparison > summary');
-    assert.equal(await p.locator('#period-comparison a').filter({hasText:'打开示例'}).getAttribute('href'),'compare.html');
+    assert.equal(await p.locator('#period-comparison a').filter({hasText:'打开示例'}).count(),0);
+    assert.equal(await p.locator('#period-comparison #drawing [data-band]').count(),3);
+    assert.equal(await p.locator('#period-comparison #sample').inputValue(),'bakery');
     assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
     await search.fill('');
     await p.goto(url.href+'#trend');
@@ -321,7 +323,8 @@ test('the offline feature list filters, previews, streams and opens individual e
     await p.goto(url.href+'#stream');
     await p.click('#stream .controls button');
     await p.click('#stream .controls button');
-    assert.equal(await p.locator('#stream .tr-pt').count(),7);
+    assert.equal(await p.locator('#stream .edition svg [data-row]').count(),6);
+    assert.equal(await p.locator('#stream .controls output').textContent(),'看走势 · 已恢复完整数据');
     assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
   } finally {
     await p.close();
@@ -1092,9 +1095,12 @@ test('real chat previews a question ahead of headers and paints complete streame
     const marks=p.locator('gen-board[data-preview=response] [data-edition=shanshui] svg [data-row]');
     await p.waitForSelector('gen-board[data-preview=response]');
     assert.equal(await marks.count(),0); // 12 may still become 126
+    assert.equal(await p.locator('gen-board').getAttribute('data-received'),null);
     await p.evaluate(()=>delta('6},{"label":"周二","value":165},'));
     await marks.nth(1).waitFor({timeout:4000});
     assert.equal(await marks.count(),2);
+    assert.equal(await p.locator('gen-board').getAttribute('data-received'),'2');
+    assert.match(await p.locator('.turn [role=status]').textContent(),/已收到 2/);
     const first=await p.locator('gen-board .edition svg').elementHandle();
     await p.evaluate(()=>delta('{"label":"周三","value":148},{"label":"周四","value":192},'));
     await marks.nth(3).waitFor({timeout:4000});
@@ -1106,11 +1112,12 @@ test('real chat previews a question ahead of headers and paints complete streame
     assert.equal(await marks.count(),6);
     assert.deepEqual(await p.locator('gen-board li b').allTextContents(),['126本','165本','148本','192本','205本','236本']);
     assert.equal(await p.locator('gen-board .text').textContent(),'还在写');
+    assert.match(await p.locator('.turn [role=status]').textContent(),/已收到 6.*正在写说明/);
     assert.equal(await p.locator('gen-board .live [data-selected],gen-board .save-image,.message-actions').count(),0);
     await p.evaluate(()=>{delta('。"}]}');done()});
     await p.waitForSelector('.message-actions');
     assert.ok(await first.evaluate(n=>n.isConnected));
-    assert.equal(await p.locator('gen-board[data-preview]').count(),0);
+    assert.equal(await p.locator('gen-board[data-preview],gen-board[data-received],gen-board[data-expected]').count(),0);
     assert.equal(await p.locator('gen-board .text').textContent(),'还在写。');
     const saved=await p.evaluate(()=>localStorage.getItem('sayfig.chat.v1'));
     await p.evaluate(()=>{window.fetch=()=>{throw Error('Comparison requested another answer')}});
@@ -1118,13 +1125,13 @@ test('real chat previews a question ahead of headers and paints complete streame
     const modal=p.locator('#period-dialog');
     assert.equal(await modal.locator('[data-band]').count(),3);
     await modal.locator('[data-hit="3"]').click();
-    assert.match(await modal.locator('p').textContent(),/44 ÷ 148 ≈ 29.73%/);
+    assert.match(await modal.locator('#explanation').textContent(),/44 ÷ 148 ≈ 29.73%/);
     await modal.locator('.hide-values').click();
     assert.equal(await modal.locator('[data-highest]').count(),0);
     assert.doesNotMatch(await modal.innerText(),/126|165|236|29.73/);
     await modal.locator('.hide-values').click();
     await p.setViewportSize({width:390,height:844});
-    await p.waitForFunction(()=>document.querySelector('#period-dialog [data-period-view] svg').viewBox.baseVal.width<600);
+    await p.waitForFunction(()=>document.querySelector('#period-dialog .period-body').shadowRoot.querySelector('[data-period-view] svg').viewBox.baseVal.width<600);
     assert.equal(await modal.locator('[data-highest]').count(),3);
     const dl=p.waitForEvent('download',{timeout:10000});
     await modal.locator('.save-periods').click();
@@ -1229,6 +1236,15 @@ test('explicit date guides reserve positions only, survive retries and yield to 
       const root=m.board.shadowRoot;
       const state=()=>({
         preview:m.board.dataset.preview??null,
+        received:m.board.dataset.received,expected:m.board.dataset.expected,
+        positions:[...root.querySelectorAll('ol[data-axis] li')].map(item=>{
+          const r=item.getBoundingClientRect();
+          return r.left+r.width/2;
+        }),
+        markers:[...root.querySelectorAll('.edition svg [data-row] text')].map(item=>{
+          const r=item.getBoundingClientRect();
+          return r.left+r.width/2;
+        }),
         dates:[...root.querySelectorAll('[data-date] text')].map(n=>[n.textContent,+n.getAttribute('x')]),
         marks:[...root.querySelectorAll('.edition svg [data-row] text')].map(n=>[n.textContent,+n.getAttribute('x')]),
         peak:root.querySelectorAll('[data-selected]').length
@@ -1248,21 +1264,83 @@ test('explicit date guides reserve positions only, survive retries and yield to 
     });
     const [axis,partial,two,three,retry,other,cancel]=result.states;
     assert.equal(axis.dates.length,7);
+    assert.equal(retry.received,undefined);
+    assert.equal(other.expected,undefined);
+    assert.equal(other.received,'2');
+    assert.equal(cancel.received,undefined);
+    assert.equal(cancel.expected,undefined);
     assert.equal(axis.preview,'periods');
     assert.deepEqual(axis,partial);
     assert.deepEqual(axis.marks,[]);
     for(const [snap,count] of [[two,2],[three,3]]){
       assert.equal(snap.preview,'response');
       assert.equal(snap.marks.length,count);
+      assert.equal(snap.received,String(count));
+      assert.equal(snap.expected,'7');
+      assert.equal(snap.positions.length,count);
+      assert.ok(snap.positions.every((x,i)=>Math.abs(x-snap.markers[i])<2));
       assert.deepEqual([...snap.marks,...snap.dates],axis.dates);
       assert.equal(snap.peak,0);
     }
+    assert.deepEqual(two.positions,three.positions.slice(0,2));
     assert.deepEqual(retry,axis);
     assert.equal(other.dates.length,0);
     assert.equal(other.marks.length,2);
-    assert.deepEqual(cancel,{preview:null,dates:[],marks:[],peak:0});
+    assert.deepEqual(cancel,{preview:null,received:undefined,expected:undefined,positions:[],markers:[],dates:[],marks:[],peak:0});
     assert.equal(result.remaining,0);
     assert.equal(result.answer,'还需要原始记录。');
+  }finally{await p.close()}
+});
+
+test('explicit stream slots follow the host clock and restore the last commit on cancellation',async()=>{
+  const p=await browser.newPage({viewport:{width:980,height:820},reducedMotion:'reduce'});
+  try{
+    await p.setContent('<article></article>');
+    await p.addScriptTag({path:fileURLToPath(new URL('../dist/sayfig-chat.global.js',import.meta.url))});
+    const result=await p.evaluate(()=>{
+      const m=Sayfig.mountMessage(document.querySelector('article'),{composition:{auto:true},controls:false});
+      const root=m.board.shadowRoot;
+      m.render({blocks:[{type:'text',text:'原来的回答'}]});
+      const dates=()=>[...root.querySelectorAll('[data-date] text')].map(n=>n.textContent);
+      const invalid=[['1月','3月'],['1月','1月'],['Q1','Q2','Q3','Q4','q1'],['周一','2月'],
+        new Array(4),['X','Y'],['周三']].map(periods=>{
+        const stream=m.begin({periods});
+        const count=dates().length;
+        stream.cancel();
+        return count;
+      });
+      const periods=Array.from({length:9},(_,i)=>(i+1)+'月');
+      const stream=m.begin({periods});
+      periods.pop();
+      const reserved=dates();
+      stream.write('{"blocks":[{"type":"trend","items":[{"label":"1月","value":23},{"label":"2月","value":16},');
+      stream.flush();
+      const expected=m.board.dataset.expected,received=m.board.dataset.received,waiting=dates();
+      const at=selector=>[...root.querySelectorAll(selector)].map(el=>{
+        const r=el.getBoundingClientRect();return r.left+r.width/2;
+      });
+      const marks=at('.edition svg [data-row] text'),totals=at('ol[data-axis] li');
+      stream.retry();
+      const retried=dates();
+      stream.write('{"blocks":[{"type":"trend","items":[{"label":"2月","value":8},{"label":"3月","value":5},');
+      stream.flush();
+      const mismatch=[dates(),m.board.dataset.expected,m.board.dataset.received];
+      stream.cancel();
+      return {reserved,invalid,expected,received,waiting,marks,totals,retried,mismatch,
+        restored:root.querySelector('.text')?.textContent,after:dates(),value:m.snapshot?.blocks[0].text};
+    });
+    assert.deepEqual(result.invalid,[0,0,0,0,0,0,0]);
+    assert.equal(result.reserved.length,9);
+    assert.equal(result.expected,'9');
+    assert.equal(result.received,'2');
+    assert.deepEqual(result.waiting,result.reserved.slice(2));
+    assert.equal(result.marks.length,2);
+    assert.ok(result.marks.every((x,i)=>Math.abs(x-result.totals[i])<2));
+    assert.deepEqual(result.retried,result.reserved);
+    assert.deepEqual(result.mismatch,[[],undefined,'2']);
+    assert.deepEqual(result.after,[]);
+    assert.equal(result.restored,'原来的回答');
+    assert.equal(result.value,'原来的回答');
   }finally{await p.close()}
 });
 
@@ -1390,4 +1468,327 @@ test('mountComparison protects its committed drawing and selection through live 
     assert.doesNotMatch(result.data,/999/);
     assert.deepEqual(result.calls,[3]);
   }finally{await p.close()}
+});
+
+const chatUrl='https://9963kk.github.io/sayfig/';
+const sampleSales={blocks:[
+  {id:'bread',type:'trend',measure:'value',relation:'ordered',unit:'个',
+    items:[126,165,148,192,205,236].map((value,i)=>({label:(i+1)+'月',value}))},
+  {type:'text',text:'4月比3月多卖了44个。'}
+]};
+
+async function joinedChat(t,outputs=[sampleSales]){
+  const p=await browser.newPage({viewport:{width:1240,height:936},reducedMotion:'reduce',locale:'zh-CN'});
+  t.after(()=>p.close());
+  p.setDefaultTimeout(9000);
+  p.on('pageerror',e=>errors.push(e.message));
+  const questions=[];
+  const file=async name=>readFile(new URL('../demo/'+name+'.html',import.meta.url),'utf8');
+  const chat=await file('chat'),catalog=await file('features');
+  await p.route(chatUrl,r=>r.fulfill({body:chat,contentType:'text/html'}));
+  await p.route(chatUrl+'features/',r=>r.fulfill({body:catalog,contentType:'text/html'}));
+  await p.route('https://jcchapi.com/api/sayfig/chat',r=>{
+    questions.push(r.request().postDataJSON());
+    const output=outputs[questions.length-1]??{blocks:[{type:'text',text:'收到。'}]};
+    return r.fulfill({contentType:'text/event-stream',
+      body:'event: delta\ndata: '+JSON.stringify({d:JSON.stringify(output)})+'\n\nevent: done\ndata: {}\n\n',
+      headers:{'access-control-allow-origin':'https://9963kk.github.io'}});
+  });
+  const submit=async text=>{
+    await p.fill('#composer #input',text);
+    await p.click('#send');
+    await p.waitForSelector('#messages .turn:last-child .message-actions');
+  };
+  const turns=()=>p.evaluate(()=>JSON.parse(localStorage.getItem('sayfig.chat.v1'))[0].turns);
+  return {p,questions,submit,turns};
+}
+
+test('the four catalog activities share edited records in chat and return to the same composer with no automatic request',async t=>{
+  const {p,questions}=await joinedChat(t);
+  await p.goto(chatUrl);
+  await p.fill('#input','我还有另一份计划');
+  await p.setInputFiles('#upload',{name:'原始.csv',mimeType:'text/csv',buffer:Buffer.from('日期,单数\n周一,5')});
+  await p.waitForSelector('#attach:visible');
+  await p.click('#choice');
+  await p.click('#picker [data-value=swiss]');
+  await p.click('header [data-catalog]');
+  const catalog=p.locator('#feature-dialog'),group=catalog.locator('[data-group=conversation]');
+  assert.deepEqual(await group.locator('.entry').evaluateAll(nodes=>nodes.map(n=>n.id)),
+    ['understand','composition','stream','period-comparison']);
+  assert.ok(await group.locator('.series-switch').isHidden());
+  await group.locator('#understand>summary').click();
+  await group.locator('#revise').click();
+  const step=id=>group.locator('#'+id+' .continue').click();
+  await step('understand');
+  assert.equal(await group.locator('#composition #sample').inputValue(),'bakery');
+  assert.equal(await group.locator('#inputs input').nth(2).inputValue(),'168');
+  await group.locator('#inputs input').nth(4).fill('215');
+  await group.locator('article[data-art=shanshui] h2 button').click();
+  await group.locator('#composition #detail[open]').waitFor();
+  await p.keyboard.press('Escape');
+  assert.ok(await catalog.isVisible());
+  await step('composition');
+  assert.deepEqual(await group.locator('#stream .edition li b').allTextContents(),['126个','165个','168个','192个','215个','236个']);
+  await group.locator('#stream .controls button').click();
+  await group.locator('#stream gen-board[data-received][data-expected="6"]').waitFor();
+  await catalog.locator('.close-catalog').click();
+  await p.click('header [data-catalog]');
+  assert.equal(await group.locator('#stream .controls button').innerText(),'分段播放');
+  await step('stream');
+  assert.equal(await group.locator('#fields input').nth(2).inputValue(),'168');
+  assert.equal(await group.locator('#fields input').nth(4).inputValue(),'215');
+  await group.locator('#period-comparison .handoff button').first().click();
+  assert.equal(p.url(),chatUrl);
+  assert.ok(!await catalog.isVisible());
+  assert.match(await p.inputValue('#composer #input'),/3月 168个.*5月 215个/);
+  assert.ok(await p.locator('#attach').isHidden());
+  await p.click('#undo-draft');
+  assert.equal(await p.inputValue('#composer #input'),'我还有另一份计划');
+  assert.equal(await p.innerText('#attach span'),'原始.csv');
+  assert.equal(await p.locator('#choice').evaluate(button=>button.value),'swiss');
+  assert.equal(questions.length,0);
+  assert.equal(await p.locator('#messages .turn').count(),0);
+});
+
+test('a growth question survives art, incoming rows and the comparison of equal starting points',async t=>{
+  const {p,questions}=await joinedChat(t);
+  await p.goto(chatUrl);
+  await p.click('header [data-catalog]');
+  const group=p.locator('#feature-dialog [data-group=conversation]');
+  await group.locator('#understand > summary').click();
+  await group.locator('#asks button').filter({hasText:'增长率'}).click();
+  await group.locator('#understand .continue').click();
+  assert.equal(await group.locator('#composition .tasks [aria-pressed=true]').getAttribute('data-task'),'growth');
+  assert.match(await group.locator('#decision').textContent(),/2月增长率最高，\+30.95%/);
+  assert.equal(await group.locator('#composition [data-art=weave] .edition li').count(),5);
+  await group.locator('#composition .continue').click();
+  const stream=group.locator('#stream');
+  assert.match(await stream.locator('.controls output').textContent(),/看增长率/);
+  assert.equal(await stream.locator('[data-edition=weave] .edition li b').first().textContent(),'30.95%');
+  await stream.locator('.controls button').click();
+  await stream.locator('gen-board[data-received] .edition li b').first().waitFor();
+  const partial=await stream.locator('gen-board').evaluate(b=>[Number(b.dataset.received),b.shadowRoot.querySelectorAll('.edition li').length]);
+  assert.equal(partial[1],partial[0]-1);
+  await stream.locator('.controls button').click();
+  await stream.locator('.continue').click();
+  assert.equal(await group.locator('#period-comparison #relative').getAttribute('aria-pressed'),'true');
+  assert.equal(await group.locator('#period-comparison #fields input').count(),6);
+  assert.match(await group.locator('#period-comparison #feedback').textContent(),/2月的增长率/);
+  await group.locator('#period-comparison #fields input').first().fill('0');
+  await group.locator('#stream>summary').click();
+  assert.ok(await stream.locator('.controls button').isDisabled());
+  assert.match(await stream.locator('.controls output').textContent(),/基期/);
+  assert.equal(questions.length,0);
+});
+
+test('continue carries pasted periods or an alternate sample, never substitutes the default for unsuitable records',async t=>{
+  const {p,questions}=await joinedChat(t);
+  await p.goto(chatUrl);
+  const group=p.locator('#feature-dialog [data-group=conversation]');
+  await p.click('header [data-catalog]');
+  await group.locator('#understand>summary').click();
+  const text=group.locator('#answer');
+  await text.fill('1月 20 台，2月 31 台，4月 18 台。');
+  await group.locator('#understand .continue').click();
+  assert.ok(await text.isVisible());
+  assert.match(await group.locator('#understand .handoff span').innerText(),/连续/);
+  await text.fill('1月 20 台，2月 31 台，3月 18 台。');
+  await group.locator('#understand .continue').click();
+  const values=group.locator('#inputs input');
+  assert.equal(await values.count(),3);
+  assert.equal(await values.nth(1).inputValue(),'31');
+  assert.equal(await group.locator('.series-switch [aria-pressed=true]').innerText(),'试用记录');
+  await group.locator('#composition #sample').selectOption('books');
+  await group.locator('#composition #sample').selectOption('current');
+  assert.equal(await values.count(),3);
+  await group.locator('#composition #sample').selectOption('books');
+  await values.first().fill('73');
+  await group.locator('#composition .continue').click();
+  assert.equal(await group.locator('#stream .edition li b').first().innerText(),'73本');
+  await group.locator('#stream .continue').click();
+  assert.equal(await group.locator('#fields input').count(),7);
+  assert.equal(await group.locator('#fields input').first().inputValue(),'73');
+  assert.equal(await group.locator('#fields').evaluate(el=>getComputedStyle(el).gridTemplateColumns.split(' ').length),7);
+  assert.equal(await group.locator('.keep-trial').count(),0);
+  await group.locator('.series-switch button').last().click();
+  assert.equal(await group.locator('#fields input').first().inputValue(),'126');
+  await group.locator('.series-switch button').first().click();
+  assert.equal(await group.locator('#fields input').first().inputValue(),'73');
+  await p.keyboard.press('Escape');
+  await p.click('#start');
+  await p.click('header [data-catalog]');
+  assert.ok(await group.locator('.series-switch').isHidden());
+  assert.equal(await group.locator('#fields input').count(),6);
+  assert.equal(questions.length,0);
+});
+
+test('a shared scene opens in the catalog and transfers a draft exactly once without leaking inputs to the URL',async t=>{
+  const {p,questions}=await joinedChat(t);
+  await p.setViewportSize({width:375,height:812});
+  await p.goto(chatUrl+'features/#composition/books-overview-blind');
+  assert.equal(await p.locator('#composition #sample').inputValue(),'books');
+  assert.equal(await p.locator('#composition #blind').getAttribute('aria-pressed'),'true');
+  await p.click('#composition #blind');
+  await p.locator('#inputs input').first().fill('793');
+  await p.locator('#composition .handoff button').first().click();
+  await p.waitForSelector('#example-draft:visible');
+  assert.equal(p.url(),chatUrl);
+  assert.match(await p.inputValue('#input'),/周一 793本/);
+  assert.equal(await p.evaluate(()=>sessionStorage.getItem('sayfig.example.v1')),null);
+  await p.reload();
+  assert.equal(await p.inputValue('#input'),'');
+  assert.equal(questions.length,0);
+  await p.goto(chatUrl+'features/#period-comparison/coffee-blind');
+  assert.equal(await p.locator('#period-comparison #sample').inputValue(),'coffee');
+  assert.equal(await p.locator('#period-comparison #blind').getAttribute('aria-pressed'),'true');
+  assert.equal(await p.locator('#period-comparison [data-highest]').count(),0);
+});
+
+test('the current answer supplies real previews, accepts catalog styles and reuses edited observations in later turns',async t=>{
+  const {p,questions,submit,turns}=await joinedChat(t);
+  await p.goto(chatUrl);
+  await submit('面包店一到六月分别卖出 126、165、148、192、205、236 个。画出销量趋势，哪个月增长最多？');
+  const first=p.locator('#messages .turn').first();
+  const original=await first.locator('gen-board .text').elementHandle();
+  await first.locator('.picker-button[data-kind=style]').click();
+  assert.equal(await p.locator('#picker [data-value=shanshui] .swatch[data-current] [data-row]').count(),6);
+  assert.equal(await p.locator('#picker [aria-disabled=true] .swatch[data-current]').count(),0);
+  await p.keyboard.press('Escape');
+  await p.fill('#input','先别发这段草稿');
+  await p.click('header [data-catalog]');
+  const catalog=p.locator('#feature-dialog');
+  assert.equal(await catalog.locator('.series-switch [aria-pressed=true]').textContent(),'本轮记录');
+  await catalog.locator('#composition>summary').click();
+  assert.equal(await catalog.locator('#composition #sample').inputValue(),'current');
+  await catalog.locator('[data-art=botanic] .apply-style').click();
+  assert.ok(!await catalog.isVisible());
+  assert.equal(await first.locator('[data-edition=botanic] .edition svg [data-row]').count(),6);
+  assert.ok(await original.evaluate(n=>n.isConnected));
+  await p.click('header [data-catalog]');
+  await catalog.locator('#inputs input').nth(2).fill('168');
+  assert.equal(await catalog.locator('.apply-style:visible').count(),0);
+  await catalog.locator('#composition .continue').click();
+  assert.equal(await catalog.locator('#stream .edition li b').nth(2).textContent(),'168个');
+  await catalog.locator('#stream .continue').click();
+  await catalog.locator('.keep-trial').click();
+  assert.equal(await p.inputValue('#composer #input'),'先别发这段草稿');
+  assert.equal((await turns()).length,2);
+  assert.match(await p.locator('.turn:last-child .byline').innerText(),/本地试算.*148 → 168/);
+  assert.match(await p.locator('.turn:last-child .text').innerText(),/2月增量最高（39个）/);
+  assert.equal(await first.locator('.edition li b').nth(2).textContent(),'148个');
+  await submit('那增长率呢？');
+  assert.equal(questions.length,1);
+  const latest=p.locator('#messages .turn:last-child');
+  assert.equal(await latest.locator('.edition li b').first().innerText(),'30.95%');
+  assert.equal(await latest.locator('.edition li b').nth(1).innerText(),'1.82%');
+  assert.equal(await latest.locator('.edition li b').count(),5);
+  await latest.locator('.open-compare').click();
+  const editor=p.locator('#period-dialog');
+  assert.equal(await editor.locator('#fields input').nth(2).inputValue(),'168');
+  assert.equal(await editor.locator('#relative').getAttribute('aria-pressed'),'true');
+  assert.equal(await editor.locator('#fields input').count(),6);
+  await editor.locator('#fields input').nth(2).fill('');
+  assert.ok(await editor.locator('.keep-periods').isDisabled());
+  await editor.locator('#fields input').nth(2).fill('178');
+  await editor.locator('#fields input').nth(5).fill('230');
+  await editor.locator('.keep-periods').click();
+  assert.equal((await turns()).length,4);
+  assert.equal((await turns())[3].edits.length,2);
+  await p.reload();
+  await p.click('#saved button:first-child');
+  assert.equal(await p.locator('#messages .turn').count(),4);
+  for(const n of [3,2,1]){
+    await latest.locator('.undo-local').click();
+    assert.equal((await turns()).length,n);
+  }
+  assert.equal(await first.locator('.edition li b').nth(2).textContent(),'148个');
+  await submit('把三月改成168元');
+  assert.match(await p.innerText('#local-notice'),/原图的单位是「个」/);
+  assert.equal((await turns()).length,1);
+  await submit('把三月改成 168 个');
+  assert.equal((await turns())[1].page.blocks[0].items[2].value,168);
+  assert.equal(questions.length,1);
+  await submit('为什么四月不再是增量最高的月份？');
+  assert.equal(questions.length,2);
+  assert.equal(questions[1].search,true);
+  assert.equal(JSON.parse(questions[1].history.at(-1).a).blocks[0].items[2].value,168);
+  assert.equal(JSON.parse(questions[1].history[0].a).blocks[0].items[2].value,148);
+});
+
+test('typed corrections never guess between charts, attachments or a conflicting source',async t=>{
+  const chart=sampleSales.blocks[0];
+  const {p,questions,submit}=await joinedChat(t,[
+    {blocks:[chart,{...chart,id:'other',items:chart.items.map(r=>({...r,value:r.value+4}))}]},
+    sampleSales,sampleSales,sampleSales,sampleSales
+  ]);
+  await p.goto(chatUrl);
+  await submit('分别展示两家店的销售记录。');
+  await submit('把三月改为168个');
+  assert.equal(questions.length,2);
+  await p.setInputFiles('#upload',{name:'表格.csv',mimeType:'text/csv',buffer:Buffer.from('月份,销量\n3月,991')});
+  await p.waitForSelector('#attach:visible');
+  await submit('把三月改为168个');
+  assert.equal(questions.length,3);
+  await submit('1月 126个，2月 165个，3月 100个，4月 192个，5月 205个，6月 236个。请画趋势。');
+  assert.equal(await p.locator('#messages .turn:last-child .open-compare').count(),0);
+  await submit('把三月改为168个');
+  assert.equal(questions.length,5);
+});
+
+test('mobile chat compares three maxima and carries a non-bakery series into all four activities without changing the example',async t=>{
+  const values=[3.5,7,5.2,11.7,8,11.9,13];
+  const items=values.map((value,i)=>({label:'周'+'一二三四五六日'[i],value}));
+  const {p,questions,submit,turns}=await joinedChat(t,[{blocks:[
+    {id:'walk',type:'trend',unit:'公里',items,measure:'value',relation:'ordered'},
+    {type:'text',text:'看看这一周的距离。'}
+  ]}]);
+  await p.setViewportSize({width:360,height:812});
+  await p.goto(chatUrl);
+  await submit('画出走势，原值、增量和增长率分别在哪一期最高？');
+  const answer=p.locator('#messages .turn:first-child');
+  assert.ok(await p.locator('header [data-catalog]').isVisible());
+  assert.ok(await answer.locator('.basis[open]').isVisible());
+  assert.equal(await answer.locator('.basis [data-winner]').count(),3);
+  const open=async()=>{
+    await p.click('#open');
+    await p.click('aside [data-catalog]');
+  };
+  await open();
+  const panel=p.locator('#feature-dialog');
+  await panel.locator('#understand>summary').click();
+  assert.match(await panel.locator('#answer').inputValue(),/周一 3.5 公里/);
+  assert.equal(await panel.locator('#comparisons svg').first().locator('path').count(),7);
+  await panel.locator('#understand .continue').click();
+  assert.equal(await panel.locator('#inputs input').count(),7);
+  const columns=el=>getComputedStyle(el).gridTemplateColumns.split(' ').length;
+  assert.equal(await panel.locator('#inputs').evaluate(columns),4);
+  await panel.locator('#composition [data-art=weave] .apply-style').click();
+  assert.ok(!await p.locator('#main').evaluate(el=>el.inert));
+  assert.equal(await answer.locator('[data-edition=weave]').count(),1);
+  await open();
+  await panel.locator('#composition .continue').click();
+  const stream=panel.locator('#stream');
+  await stream.locator('.controls button').click();
+  await stream.locator('gen-board[data-received]').waitFor();
+  assert.match(await stream.locator('.edition li b').first().innerText(),/3.5公里/);
+  await stream.locator('.continue').click();
+  const fields=panel.locator('#period-comparison #fields input');
+  assert.equal(await fields.nth(3).inputValue(),'11.7');
+  assert.equal(await panel.locator('#period-comparison #fields').evaluate(columns),4);
+  await fields.nth(3).fill('12.35');
+  await panel.locator('.series-switch button').last().click();
+  assert.equal(await fields.count(),6);
+  assert.equal(await fields.nth(3).inputValue(),'192');
+  await panel.locator('.series-switch button').first().click();
+  assert.equal(await fields.nth(3).inputValue(),'12.35');
+  assert.ok(await panel.locator('.dialog-content').evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+  await panel.locator('.keep-trial').click();
+  assert.ok(!await p.locator('#main').evaluate(el=>el.inert));
+  assert.equal((await turns())[1].page.blocks[0].items[3].value,12.35);
+  assert.equal((await turns())[0].page.blocks[0].items[3].value,11.7);
+  assert.equal(questions.length,1);
+  await p.click('#start');
+  await open();
+  assert.ok(await panel.locator('.series-switch').isHidden());
+  assert.equal(await fields.nth(3).inputValue(),'192');
 });

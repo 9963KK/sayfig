@@ -2,7 +2,7 @@
 <html lang="zh-CN">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>构图实验室 · Sayfig 说画</title>
+<title>比较艺术构图 · Sayfig 说画</title>
 <link rel="icon" href="{{FAVICON}}">
 <style>
 *{box-sizing:border-box}
@@ -145,7 +145,8 @@ dialog .actions{gap:8px}
  .info #blind{font-size:12px;padding:0}
  body.blind #dataHint{font-size:13px}
  body.blind .info{padding:9px}
- .tasks:has(>button[data-task=trend]:not([hidden])):has(>button[data-task=share]:not([hidden])) button[data-task=overview]{grid-column:1/-1}
+ .tasks:has(>button[data-task=growth]:not([hidden])):has(>button[data-task=share][hidden]) button[data-task=overview]{grid-column:1/-1}
+ .tasks:has(>button[data-task=growth]:not([hidden])):has(>button[data-task=share]:not([hidden])){grid-template-columns:repeat(4,minmax(0,1fr))}
  .tasks,.tools{flex-wrap:nowrap}
  .tasks{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}
  .tasks button{font-size:13px;padding:6px 5px;border:1px solid var(--line)}.tasks button[aria-pressed=true]{border-color:var(--ink)}
@@ -160,11 +161,22 @@ dialog .actions{gap:8px}
  dialog .line{flex-wrap:wrap;gap:8px}
 }
 @media(max-width:370px){.tools .btn svg{display:none}.tools .btn{padding:8px 7px} .select select{padding-left:6px}#inputs span{font-size:11px}#inputs input{font-size:14px}}
+.apply-style{padding:6px 0;color:var(--blue);font-size:13px;font-weight:600}
+.apply-style:hover{text-decoration:underline;text-underline-offset:3px}
+#inputs[data-current]{grid-template-columns:repeat(var(--wide),minmax(0,1fr));row-gap:7px}
+#inputs[data-current] label{flex-direction:column;align-items:center;gap:3px}
+#inputs[data-current] span{overflow:hidden;text-overflow:ellipsis;max-width:100%;white-space:nowrap}
+#inputs[data-current] input{width:98%;min-width:0}
+@media(max-width:520px){
+  #inputs,#inputs[data-current]{grid-template-columns:repeat(var(--narrow),minmax(0,1fr));row-gap:8px}
+  #inputs label+label{border:0}
+  #inputs input{background:white;border-color:#e3e4dd;width:92%}
+}
 </style>
 <body>
 <header>
   <a class="logo" href="https://9963kk.github.io/sayfig/">{{SYMBOL}}Sayfig 说画</a>
-  <nav><a href="https://9963kk.github.io/sayfig/">开始对话</a><a href="https://9963kk.github.io/sayfig/compare/">一图三问</a><a href="https://9963kk.github.io/sayfig/understand/">信息理解</a><a href="https://github.com/9963KK/sayfig/blob/main/docs/COMPOSITION.zh-CN.md">构图笔记 ↗</a></nav>
+  <nav><a href="https://9963kk.github.io/sayfig/">开始对话</a><a class="features" href="features.html">功能清单</a></nav>
 </header>
 <main>
   <div class="line heading">

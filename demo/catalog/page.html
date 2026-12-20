@@ -6,7 +6,7 @@
 <title>功能清单 · Sayfig 说画</title>
 <link rel="icon" type="image/svg+xml" href="{{FAVICON}}">
 <style>
-:root{--paper:#faf8f1;--ink:#14151a;--soft:#5b5c58;--rule:#cfcec5;--blue:#182bdd;--red:#ff391c;--green:#049552;--gold:#ffca12;--offset:86px}
+:root{--paper:#fffefa;--ink:#191a1d;--soft:#62645e;--rule:#e3e3db;--blue:#182bdd;--red:#ff391c;--green:#049552;--gold:#ffca12;--offset:86px}
 *{box-sizing:border-box}
 body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.6 Arial,"PingFang SC","Noto Sans CJK SC","Microsoft YaHei",sans-serif}
 body>main{width:min(91%,1200px);margin:auto}
@@ -163,13 +163,43 @@ footer{padding:20px 0 38px;border-top:1px solid;gap:12px;flex-wrap:wrap;font-siz
  #toggle{padding-left:6px}
  #illustration{width:44%}
 }
+.entry summary .name{letter-spacing:-.015em}
+.series-switch{display:flex;width:fit-content;flex-wrap:wrap;gap:3px;padding:4px;border-radius:11px;background:#eeeee8;margin:0 0 14px}
+.series-switch button{color:var(--soft);font-size:13px;border-radius:8px;padding:6px 13px}
+.series-switch button[aria-pressed=true]{color:var(--ink);background:#fff;box-shadow:0 1px 4px #1112;font-weight:600}
+.series-switch button[aria-pressed=false]:hover{color:var(--ink)}
+aside button,.controls button,#empty button{border-radius:9px}
+aside button[aria-pressed=true]{background:#eeede7;color:var(--ink)}
+[data-group=conversation] .body{margin-left:0}
+[data-group=conversation] .key{display:none}
+[data-group=conversation] .entry>summary{grid-template-columns:46px minmax(150px,.4fr) 1fr 20px}
+[data-group=conversation] .entry>summary:after{grid-column:4}
+@media(max-width:650px){
+  [data-group=conversation] .entry>summary{grid-template-columns:36px minmax(0,1fr) 0 16px;gap:5px 9px}
+  [data-group=conversation] .name{grid-column:2/4}
+}
+[data-group=conversation] .entry[open]>summary{color:#183a9e}
+[data-group=conversation] .entry[open] .body{padding:8px 0 0}
+[data-group=conversation] .entry .usage-note{font-size:13px;margin-top:16px;color:var(--soft)}
+.try-here{isolation:isolate}
+.handoff{display:flex;align-items:center;flex-wrap:wrap;gap:10px 15px;margin-top:18px}
+.handoff button{background:var(--ink);color:white;padding:9px 17px;font-size:14px;font-weight:600;border-radius:22px}
+.handoff button:after{content:' →'}
+.handoff button:hover{background:#30312f}
+.handoff button.continue{color:var(--ink);background:#f1f1ea}
+.handoff button.continue:hover{background:#e8e8e1}
+.handoff button.continue:after{content:''}
+@media(max-width:420px){.handoff button.continue{font-size:13px;padding:8px 10px}.handoff .continue+span{min-width:100%}}
+.handoff span{color:var(--soft);font-size:13px}
+.handoff textarea{display:block;width:100%;height:86px}
+@media(max-width:650px){.handoff span{flex:1;min-width:130px;font-size:12px}.handoff button{padding:8px 13px}}
 </style>
 </head>
 <body>
 <main id="top">
   <header>
     <a class="brand" href="https://9963kk.github.io/sayfig/">{{SYMBOL}}Sayfig 说画</a>
-    <nav><a href="https://9963kk.github.io/sayfig/">开始对话</a><a href="https://9963kk.github.io/sayfig/composition/" class="api">构图实验室</a><a href="https://9963kk.github.io/sayfig/understand/" class="api">信息理解</a><a href="https://9963kk.github.io/sayfig/embed/" class="api">接入示例</a><a href="https://github.com/9963KK/sayfig/blob/main/docs/API.zh-CN.md" class="api">API 手册 ↗</a><a href="https://github.com/9963KK/sayfig">GitHub ↗</a><span class="mono">v{{VERSION}}</span></nav>
+    <nav><a href="https://9963kk.github.io/sayfig/">开始对话</a><a href="https://9963kk.github.io/sayfig/embed/" class="api">接入示例</a><a href="https://github.com/9963KK/sayfig/blob/main/docs/API.zh-CN.md" class="api">API 手册 ↗</a><a href="https://github.com/9963KK/sayfig">GitHub ↗</a><span class="mono">v{{VERSION}}</span></nav>
   </header>
   <div class="hero">
     <div><h1>功能清单</h1><p id="intro"></p></div>

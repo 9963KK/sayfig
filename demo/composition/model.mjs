@@ -1,4 +1,5 @@
 import {understand,planComposition} from '../../dist/index.js';
+import {rateFormatter} from '../../dist/text.js';
 
 const days=['周一','周二','周三','周四','周五','周六','周日'];
 export const samples={
@@ -17,11 +18,20 @@ export const tasks={
   compare:['比高低','哪一项数值最高？'],
   share:['看占比','各项分别占合计的多少？'],
   change:['看增减','每期增量是多少？哪期增量最高？'],
+  growth:['看增长率','各期增长率是多少？哪期增长率最高？'],
   collection:['认对象','哪些对象最突出？'],
   rhythm:['看节奏','各项强弱如何？']
 };
 export const defaultTask={books:'overview',bakery:'change',budget:'share',garden:'collection',rates:'compare',climate:'trend',gap:'compare'};
+export const adjacent=task=>task==='growth'||task==='change';
+export const readingFor=decision=>decision?.action!=='render'||decision.analysis?.interval?'overview':
+  decision.displayedMetric==='growthRate'?'growth':decision.displayedMetric==='delta'?'change':
+  decision.comparison?'overview':['trend','compare','share'].includes(decision.intent)?decision.intent:'overview';
+export function artOptions(sample,task){
+  return {task:adjacent(task)?'change':task,whole:!!sample.whole&&!adjacent(task)};
+}
 export function available(sample,task){
+  if(task==='growth')return !!sample.ordered&&!sample.temperature&&!sample.measure;
   if(task==='trend'||task==='change')return !!sample.ordered;
   if(task==='share')return !!sample.whole;
   if(task==='collection')return !sample.temperature&&!sample.measure;
@@ -35,20 +45,21 @@ export function examine(sample,values,task,blind=false) {
   const question=tasks[task][1];
   const result=understand({question,data});
   if(result.action!=='render')return {error:result.reason};
-  const block={...result.block,id:'sample',title:sample.name,focus:blind?'none':'highest'};
-  const opts={task,showValues:!blind,whole:!!sample.whole&&task!=='change'};
+  const metric=task==='growth'?'增长率':task==='change'?'增量':'';
+  const block={...result.block,id:'sample',title:sample.name+(metric?' · '+metric:''),focus:blind?'none':'highest'};
+  const opts={...artOptions(sample,task),showValues:!blind};
   const plan=planComposition(block,opts);
   const numbers=block.items.map(x=>x.value),hi=Math.max(...numbers);
   const names=plan.selected.map(i=>block.items[i].label).join('、');
   const sum=values.reduce((s,n)=>s+n,0);
   const group=sample.whole?'共 '+sum+' '+sample.unit:'共 '+values.length+' 条';
   const unit=block.unit??'';
+  const amount=(task==='growth'?rateFormatter(numbers)(hi):hi)+unit;
   const fact=blind?'':plan.selected.length===numbers.length?
-    (task==='change'?'各期增量都为 ':task==='share'?'各项各占 ':'各项均为 ')+(task==='share'?(hi/sum*100).toFixed(1)+'%':hi+unit):
+    (metric?'各期'+metric+'都为 ':task==='share'?'各项各占 ':'各项均为 ')+(task==='share'?(hi/sum*100).toFixed(1)+'%':amount):
     task==='share'?names+(plan.selected.length===1?'占 ':'各占 ')+Number((hi/sum*100).toFixed(1))+'%':
-    task==='change'?names+'增量最高，'+(hi>0?'+':'')+hi+unit:
-    names+'最高，'+hi+unit;
-  const note=task==='change'?fact+'。第一期没有上期记录。':fact+'。';
+    names+metric+(plan.selected.length>1?'并列':'')+'最高，'+(metric&&hi>0?'+':'')+amount;
+  const note=metric?fact+'。第一期没有上期记录。':fact+'。';
   block.note=!blind&&note.length<=78?note:undefined;
   return {data,block,opts,plan,sum,group,fact};
 }

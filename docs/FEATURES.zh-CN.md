@@ -1,15 +1,31 @@
 <!-- Generated from demo/catalog/data.mjs by npm run demo. -->
 # Sayfig 说画 · 功能清单
 
-v0.4.0 · [在线体验](https://9963kk.github.io/sayfig/) · [交互清单](https://9963kk.github.io/sayfig/features/) · [构图实验室](https://9963kk.github.io/sayfig/composition/) · [一图三问](https://9963kk.github.io/sayfig/compare/) · [项目首页](../README.md) · [API 手册](API.zh-CN.md) · [下载交互版与源码](https://github.com/9963KK/sayfig/archive/refs/heads/main.zip)
+v0.4.0 · [在线体验](https://9963kk.github.io/sayfig/) · [交互清单](https://9963kk.github.io/sayfig/features/) · [项目首页](../README.md) · [API 手册](API.zh-CN.md) · [下载交互版与源码](https://github.com/9963KK/sayfig/archive/refs/heads/main.zip)
 
-解压后用浏览器打开 `demo/features.html`。可以按用途和接口搜索、逐日播放艺术示例、预览每种内置组件并复制画布 JSON。无需模型密钥。
+在[对话](https://9963kk.github.io/sayfig/)中点「功能清单」，可以用当前图表试读、改数和追问。也可以解压源码，离线打开 `demo/features.html`，搜索用途和接口、预览内置组件或复制画布 JSON。
 
-[艺术构图示例 3](#艺术构图示例) · [数据图表 8](#数据图表) · [图文与交互 9](#图文与交互) · [结构与流程 6](#结构与流程)
+[对话里的画布 4](#对话里的画布) · [艺术构图示例 3](#艺术构图示例) · [数据图表 8](#数据图表) · [图文与交互 9](#图文与交互)
 
-[页面版式 4](#页面版式) · [外观主题 5](#外观主题) · [实时渲染 7](#实时渲染) · [数据与编辑 7](#数据与编辑)
+[结构与流程 6](#结构与流程) · [页面版式 4](#页面版式) · [外观主题 5](#外观主题) · [实时渲染 7](#实时渲染)
 
-[快照与历史 3](#快照与历史) · [模型与工具 8](#模型与工具) · [应用接入与扩展 10](#应用接入与扩展) · [使用范围](#使用范围)
+[数据与编辑 8](#数据与编辑) · [快照与历史 3](#快照与历史) · [模型与工具 7](#模型与工具) · [应用接入与扩展 8](#应用接入与扩展) · [使用范围](#使用范围)
+
+## 对话里的画布
+
+改动一笔销量，沿着四项看它怎样影响图和结论。
+
+- **[读懂问题](../src/understand.ts)**　`understand`　同一组记录，换个问法，看该比原值、增量还是增长率。　[在清单里试用](https://9963kk.github.io/sayfig/features/#understand)<br>
+  信息理解会说明选图依据。缺期或单位不同会提示核对。问「增长最快」可以选择指标，明确问三项分别何时最高时会一起对照。
+
+- **[比较艺术构图](../src/composition.ts)**　`planComposition`　隐去数字，看山脊、花心、色块和织带能否讲清差别。　[在清单里试用](https://9963kk.github.io/sayfig/features/#composition)<br>
+  接着用上一步选定的比较口径，按单位和顺序筛选六种艺术构图。可放大、试读和下载 PNG。使用本轮原值时，点「应用到原图」只修改对应图形。
+
+- **[边回答边画](../src/stream.ts)**　`mountMessage.begin`　看每条记录落到画布上，试试中途停止和恢复。　[在清单里试用](https://9963kk.github.io/sayfig/features/#stream)<br>
+  实时生成时，画布只使用已收到的完整数值。比较增长率时，收到第二期才能画第一道织带。提问已经给出的日期可以先排好位置。下面用本地数据模拟分片，取消后恢复上次的完整图。
+
+- **[一图三问](../src/period-view.ts)**　`mountComparison`　改一个数，看原值、增量和增长率怎么变，再用新数据追问。　[在清单里试用](https://9963kk.github.io/sayfig/features/#period-comparison)<br>
+  多轮交互与编辑支持点击日期核对计算，拉齐起点比较增长率。在聊天里可以把试算保留为新一轮，接着问「那增长率呢？」。
 
 ## 艺术构图示例
 
@@ -167,11 +183,11 @@ v0.4.0 · [在线体验](https://9963kk.github.io/sayfig/) · [交互清单](htt
 
 从第一段 JSON 到最后一次提交，控制画面何时出现、如何结束。
 
-- **[增量绘制](../src/stream.ts)**　`board.begin`　模型还在输出时，先画出已经收到的内容。<br>
-  每次用 stream.write 传入新增的 JSON 字符串。同一帧的片段合并处理，parsePartialJson 可解析未完成的输入。需要立即预览时调用 stream.flush。
-
 - **[对象输入](../src/element.ts)**　`board.update`　已有结构化数据时，直接预览或一次提交。<br>
   传入部分对象可预览。传入完整对象并指定 { final: true } 后，返回校验过的页面和警告。可用 board.flush 立即刷新。
+
+- **[接收进度](../src/chat.ts)**　`data-received`　区分提问预览、日期占位和模型已返回的数据。<br>
+  单组记录按已收到的有效数值计数。日期与提问的时间范围或 begin({ periods }) 对齐时，data-expected 给出总期数。重试或结束时清除进度。
 
 - **[局部更新](../src/engine.ts)**　`DOM`　逐步补齐文字、图表和列表，保留没变化的内容。<br>
   按块比较内容，只更新变化的节点。稳定 ID 有助于重排时复用节点。部分组件提供骨架占位，正在写入的文字带光标。
@@ -191,6 +207,9 @@ v0.4.0 · [在线体验](https://9963kk.github.io/sayfig/) · [交互清单](htt
 ## 数据与编辑
 
 追问时复用同一页的记录，只改动需要更新的内容。
+
+- **[本地追问与改数](../src/followup.ts)**　`planFollowUp`　在一组原始记录上改数字或换指标，保留原回答。<br>
+  连续 3 至 12 期、同一单位的非负原值支持「把三月改成 168 个」「那增长率呢？」。聊天页可撤销最近的本地试算。时间或单位对不上会先提示，其他问题继续交给模型。
 
 - **[新建与跳过](../src/page.ts)**　`new / skip`　新话题另起一页，简短回应可以保留原画面。<br>
   mode 为 new 时使用新数据，每页支持 1–10 个区块。传入 { skip: true } 保持已提交的页面。board.reset 可取消当前流并清空画布。
@@ -230,9 +249,6 @@ v0.4.0 · [在线体验](https://9963kk.github.io/sayfig/) · [交互清单](htt
 
 让模型输出结构化内容，或将画布接入已有的 Agent。
 
-- **[信息理解与选图](../src/understand.ts)**　`understand`　用同一组记录比较原值、增量和增长率，遇到缺期或口径不明时提示核对。<br>
-  understand 根据问题决定画图、保留文字或追问。calculateMetric 可以独立计算并追溯到原始行。planAnswer 用于已有回答，支持浏览器与 Node。
-
 - **[接收事件流](../src/sse.ts)**　`consumeSSE`　读取服务端的 SSE 增量、重试和完成事件。<br>
   支持 delta、retry、done 事件，以及 Chat Completions 的 choices[0].delta.content 和 [DONE]。输入应当组成一个画布 JSON 对象。
 
@@ -257,12 +273,6 @@ v0.4.0 · [在线体验](https://9963kk.github.io/sayfig/) · [交互清单](htt
 ## 应用接入与扩展
 
 把画布放进应用，定义自己的组件和交互。
-
-- **[选择艺术构图](../src/composition.ts)**　`planComposition`　根据问题、单位、顺序和数值分布选择画法。<br>
-  返回推荐画法、实际画法、选中行和每个候选的依据。构图实验室可把数字隐去，在同一组数据上比较六种画法。
-
-- **[一图三问](../src/period-view.ts)**　`mountComparison`　在同一条时间线上查看原值、增量和增长率。选一列，查看它和上期的关系。<br>
-  comparePeriods 计算连续的 2 至 12 期原值，compareBases 可把两组不同的上期换算到同一起点。periodFigure 生成 SVG，mountComparison 支持逐期更新、隐去数字和下载 PNG。
 
 - **[接入对话消息](../src/chat.ts)**　`mountMessage`　在现有对话中嵌入一条可实时更新的回答。<br>
   从 sayfig/chat 导入 mountMessage。支持完整 JSON、分片和 SSE。可用 previewQuestion 先画出用户给出的数值或日期。图表类型和艺术风格可单独切换，用 controls 关闭内置工具栏。
@@ -290,6 +300,8 @@ v0.4.0 · [在线体验](https://9963kk.github.io/sayfig/) · [交互清单](htt
 
 ## 使用范围
 
-- 功能清单使用本地示例数据。阅读示例按七天设计，曲线最多容纳 130 个点。
-- 这里展示三种自定义构图。构图实验室可以用同一组数据试读六种艺术风格，也能逐条播放和下载 PNG。
+- 清单里的四项体验共用面包店示例。聊天中最近一轮只有一组符合条件的时间记录时，可以直接使用本轮数据。切换示例不会改写聊天内容。
+- 「带入对话」只填入草稿。点击发送后才提交给模型。复制功能链接只带示例位置，不附带聊天数据。
+- 阅读示例按七天设计，曲线最多容纳 130 个点。
+- 「比较艺术构图」提供六种按数据选用的画法。「艺术构图示例」展示另外三种用自定义组件实现的阅读周报。
 - 接入 Sayfig 库时，模型调用、数据查询、业务计算和跨设备保存由应用负责。Sayfig 接收结构化内容，负责绘制、更新与校验。

@@ -16,6 +16,10 @@ const days = '一二三四五六日';
 const number = /^([+\-−]?(?:\d{1,15})(?:\.\d{1,8})?)\s*([^\s\d.,，、:：/]+)?$/u;
 const units = /^(?:[万亿千]?(?:元|人|个|件|次|页|本|台|份|单|家|辆|箱|张|杯|名|册|步|天|小时|分钟|秒|公里|千米|米|吨|公斤|千克|克|美元)|%|°[CF]|℃|℉|毫米|摄氏度|分|点|k?m|kg|ms|GB|MB|AQI|pages?|visits?|users?|units?|USD|CNY)$/i;
 
+export function isKnownUnit(value:string) {
+  return units.test(value);
+}
+
 export function period(label:string): [string,number] | undefined {
   const ym = label.match(/^(\d{4})(?:-(\d{2})|年(\d{1,2})月)$/);
   if (ym) {

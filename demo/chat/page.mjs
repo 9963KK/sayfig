@@ -1,7 +1,10 @@
-import {mountMessage} from '../../dist/chat.js';
-import {chartAt,chartOf,chartNames,chartOptions} from '../../dist/chat/charts.mjs';
+import {bindCatalog} from './catalog.mjs';
+import {takeDraft} from '../catalog/handoff.mjs';
+import {mountMessage,planFollowUp} from '../../dist/chat.js';
+import {isSeries,chartAt,chartOf,chartNames,chartOptions} from '../../dist/chat/charts.mjs';
 import {consumeSSE,materializePage} from '../../dist/index.js';
-import {comparisonButton} from '../compare/dialog.mjs';
+import {comparisonButton,comparisonData} from '../compare/dialog.mjs';
+import {readingFor} from '../composition/model.mjs';
 import {metricNames,metricTable} from '../metric-table.mjs';
 import {icon} from './icons.mjs';
 import {mark} from '../catalog/marks.mjs';
@@ -15,6 +18,7 @@ const small=matchMedia('(max-width: 760px)');
 const reduced=matchMedia('(prefers-reduced-motion: reduce)');
 const storageKey='sayfig.chat.v1';
 const markLogo=$('.brand svg').outerHTML;
+const views=new WeakMap();
 const prompts=[
   ['flowers','画一束阅读花','把一周阅读量画成花束。周一 12 页，周二 18 页，周三 9 页，周四 23 页，周五 15 页，周六 28 页，周日 21 页。哪天读得最多？'],
   ['mosaic','看看开销占比','请用几何拼图展示这周的开销。餐饮 420 元，交通 120 元，电影 80 元，买书 180 元。哪一项占比最高？'],
@@ -101,7 +105,7 @@ $('#open').onclick=()=>sidebar(true);
 $('#close').onclick=$('#veil').onclick=()=>{sidebar(false);$('#open').focus()};
 small.onchange=()=>sidebar(!small.matches);
 document.onkeydown=e=>{
-  if(e.key!=='Escape'||e.isComposing||dialog.open)return;
+  if(e.key!=='Escape'||e.isComposing||document.querySelector('dialog[open]'))return;
   if(info.open){info.open=false;info.querySelector('summary').focus()}
   else if($('#history-head').hidden){searchMode(false);search.focus()}
   else if(app.classList.contains('drawer'))$('#close').click();
@@ -173,6 +177,7 @@ function refresh() {
   app.classList.toggle('working',!!pending);
 }
 function setDraft({text='',file=null,style='auto',chart:type='auto'}={}) {
+  $('#local-notice').hidden=true;
   input.maxLength=Math.max(3200,text.length);
   input.value=text;
   attachment=file;
@@ -180,6 +185,33 @@ function setDraft({text='',file=null,style='auto',chart:type='auto'}={}) {
   setChoice(chart,type);
   refresh();
 }
+let savedDraft;
+function finishExample(restore=false){
+  if(!savedDraft)return;
+  const prev=savedDraft;
+  savedDraft=undefined;
+  $('#example-draft').hidden=true;
+  if(restore)setDraft(prev);
+}
+function insertExample(next,name){
+  if(pending)return '请等本次回答结束，或先停止生成。';
+  if(editing)return '请先完成或取消正在编辑的问题。';
+  savedDraft??=draft();
+  $('#example-draft').hidden=false;
+  $('#example-draft span').textContent=(name||'清单示例')+' · 尚未发送';
+  $('#undo-draft').textContent=savedDraft.text||savedDraft.file?'还原草稿':'移除示例';
+  setDraft(next);
+  requestAnimationFrame(()=>{
+    if(small.matches)sidebar(false);
+    input.focus({preventScroll:true});
+    input.setSelectionRange(input.value.length,input.value.length);
+    refresh();
+  });
+  return true;
+}
+$('#undo-draft').onclick=()=>{finishExample(true);input.focus()};
+const catalog=bindCatalog(insertExample,currentSeries);
+
 function draft() {
   return {text:input.value,file:attachment,style:choice.value,chart:chart.value};
 }
@@ -306,12 +338,13 @@ function question(view) {
   }
   const actions=add(user,'div',null,'user-actions');
   copyAction(actions,'复制问题',()=>view.turn.q);
-  button(actions,'edit','编辑问题',()=>edit(view)).classList.add('last-only');
+  if(!view.turn.local)button(actions,'edit','编辑问题',()=>edit(view)).classList.add('last-only');
 }
 
 function boardFor(turn,arriving=false) {
   const row=add(messages,'section',null,arriving?'turn arriving busy':'turn');
   const view={row,turn};
+  views.set(turn,view);
   question(view);
   const el=add(row,'article',null,'assistant');
   const line=add(el,'div',null,'byline');
@@ -320,7 +353,9 @@ function boardFor(turn,arriving=false) {
   const status=add(line,'span',arriving?'正在思考':'');
   status.setAttribute('role','status');
   const {text,file}=unpack(turn);
-  const prompt=file?text+'\n'+file.text:text;
+  // Local corrections already have an authoritative raw series. The edit
+  // request is not a replacement dataset or an interval to calculate.
+  const prompt=turn.local?'比较各期记录':file?text+'\n'+file.text:text;
   const message=mountMessage(el,{
     context:turn.incomplete || turn.derived ? undefined : {question:prompt,metric:turn.metric},
     chart:turn.chart,style:turn.style,controls:false,previewQuestion:true,composition:{auto:!turn.incomplete},
@@ -330,8 +365,10 @@ function boardFor(turn,arriving=false) {
   });
   return Object.assign(view,{el,board:message.board,message,status});
 }
-function visualControls({turn,board,message}) {
+function visualControls(view) {
+  const {turn,board,message}=view;
   board.replaceChildren();
+  view.styles=new Map();
   const plan=message.plan;
   const {blocks}=materializePage(plan.spec);
   let visual=false,matched=false;
@@ -356,8 +393,14 @@ function visualControls({turn,board,message}) {
     if(blocks[i].type===turn.chart||options.includes(turn.chart))matched=true;
     if(options.length)chartPicker(menuButton(),options.includes(type)?type:'auto','切换这张图的类型',id=>change('charts',id),options);
     const art=menuButton();
-    picker(art,block.dataset.artPreference,'切换这张图的风格',id=>change('artwork',id),()=>message.compositions[i]);
-    if(!turn.incomplete)comparisonButton(menuButton,blocks[i],i,plan,notify);
+    picker(art,block.dataset.artPreference,'切换这张图的风格',id=>change('artwork',id),()=>message.compositions[i],blocks[i]);
+    view.styles.set(i,{button:art,select:id=>change('artwork',id)});
+    if(!turn.incomplete)comparisonButton(menuButton,blocks[i],i,plan,(result,data)=>{
+      const origin=current.turns.indexOf(turn)+1;
+      const from=turn===current.turns.at(-1)?'':'用第 '+origin+' 轮的图，';
+      const edits=result.edits.map(e=>e.label+'从 '+e.before+data.unit+' 改为 '+e.value+data.unit);
+      return appendLocal(view,i,result,from+edits.join('，')+'。');
+    });
     const save=button(board,'download','下载 PNG 图片',async()=>{
       save.disabled=true;
       try{
@@ -376,15 +419,15 @@ function visualControls({turn,board,message}) {
 function basis(view,container) {
   const {turn,message}=view;
   const {decision,index}=message.plan;
-  const {analysis,reason,choices}=decision??{};
+  const {analysis,reason,choices,comparison}=decision??{};
   const extra=index===turn.page.blocks.length;
   const toggle=choices || analysis && (analysis.computed || analysis.metric==='value' && analysis.input.length>1);
   const wasOpen=container.querySelector('details')?.open;
   container.replaceChildren();
   if(!analysis && !choices && !extra && !turn.derived)return;
   const details=add(container,'details',null,'sources basis');
-  details.open=wasOpen??!!choices;
-  const label=choices?'选择比较口径':extra || turn.derived?
+  details.open=wasOpen??!!(choices||comparison);
+  const label=comparison?'原值、增量与增长率对照':choices?'选择比较口径':extra || turn.derived?
     ((decision?.source??turn.derived?.source)==='question'?'根据提问中的数据补图':'根据回答内容补图'):
     analysis.computed?'查看计算依据':'查看原始记录';
   const summary=add(details,'summary',label);
@@ -417,13 +460,17 @@ function basis(view,container) {
       };
     }
   }
-  if(analysis)metricTable(details,analysis,decision.focus);
+  if(analysis)metricTable(details,analysis,decision.focus,comparison);
 }
 
 function controls(view) {
   const {turn,el,board,message,status,row}=view;
   row.classList.remove('busy');
-  status.textContent='';
+  status.textContent=turn.local?'本地试算':'';
+  if(turn.local&&turn.edits?.length){
+    const [edit]=turn.edits;
+    status.textContent+=turn.edits.length===1?' · '+edit.label+' '+edit.before+' → '+edit.value:' · 已修改 '+turn.edits.length+' 期';
+  }
   const {visual,matched}=visualControls(view);
   const asked=chartOf(turn.chart)!=='auto';
   const {decision}=message.plan;
@@ -442,7 +489,116 @@ function controls(view) {
   if(turn.sources?.length)showSources(el,turn.sources);
   const bar=add(el,'div',null,'message-actions');
   copyAction(bar,'复制回答',()=>board.shadowRoot.querySelector('.gb').innerText);
-  button(bar,'retry','重新生成',()=>run({q:turn.q,fileName:turn.fileName,promptLength:turn.promptLength,style:turn.style,chart:turn.chart},{row,turn})).classList.add('last-only');
+  if(turn.local){
+    const undo=add(bar,'button','撤销本轮','undo-local last-only');
+    undo.onclick=()=>{
+      if(pending||editing||current?.turns.at(-1)!==turn||!row.isConnected)return;
+      incomingBoard=null;
+      current.turns.pop();
+      message.destroy();
+      row.remove();
+      $('#local-notice').hidden=true;
+      store();historyList();latest();
+      input.focus({preventScroll:true});
+    };
+  }else button(bar,'retry','重新生成',()=>run({q:turn.q,fileName:turn.fileName,promptLength:turn.promptLength,style:turn.style,chart:turn.chart},{row,turn})).classList.add('last-only');
+}
+
+// The saved page is always a new turn. Viewing, editing, undoing or restoring
+// it never changes the model's reply or requests another completion.
+function appendLocal(view,index,result,q,preference){
+  if(pending||editing||!view.row.isConnected||!current?.turns.includes(view.turn))
+    return '请先完成当前回答或编辑，再保留这次试算。';
+  const source=view.turn;
+  const chosenStyle=preference?.style&&preference.style!=='auto';
+  const style=chosenStyle?preference.style:source.artwork?.[index]??source.style;
+  const chart=preference?.chart && preference.chart!=='auto'?preference.chart:result.metric==='value'?chartAt(source,index):'auto';
+  const turn={q,style,chart,local:true,page:result.spec,metric:result.metric,edits:result.edits};
+  const next=boardFor(turn);
+  try{
+    const page=next.message.render(turn.page);
+    if(!page||page.warnings.length||next.message.plan.decision?.action!=='render')throw Error();
+    // A previous quantity may have been a flower. An adjacent growth rate
+    // has a direction and needs a different representation. Re-plan only
+    // inherited preferences, leaving deliberate choices and past turns alone.
+    if(!chosenStyle&&next.message.compositions[0]?.mode==='fallback'){
+      turn.style='auto';
+      next.message.setView(0,{style:'auto'});
+    }
+    controls(next);
+  }catch{
+    next.message.destroy();
+    next.row.remove();
+    return '这次修改无法完整显示，请检查原图和输入。';
+  }
+  dismissPicker();
+  current.turns.push(turn);
+  chats=[current,...chats.filter(c=>c!==current)].slice(0,25);
+  store();historyList();
+  if(small.matches)sidebar(false);
+  if(preference)setDraft({style:preference.style,chart:preference.chart});
+  $('#local-notice').hidden=true;
+  incomingBoard=next.board;
+  requestAnimationFrame(()=>{latest(true);if(!small.matches)input.focus({preventScroll:true})});
+}
+
+// Only the most recent, complete, single-series answer is implicit context.
+// Older or multi-chart answers remain editable by opening a particular chart.
+function currentSeries(){
+  if(pending||editing||!current)return;
+  const prev=current.turns.at(-1);
+  const view=prev&&views.get(prev);
+  if(!view||prev.incomplete||messages.lastElementChild!==view.row||!view.message.plan)return;
+  const plan=view.message.plan;
+  const {blocks}=materializePage(plan.spec);
+  const indices=blocks.flatMap((b,i)=>isSeries(b.type)?[i]:[]);
+  if(indices.length!==1)return;
+  const i=indices[0],data=comparisonData(blocks[i],i,plan);
+  if(!data)return;
+  const allowed=id=>{
+    const choice=view.message.compositions[i];
+    const metric=view.message.plan.decision?.displayedMetric;
+    return !!view.styles?.has(i)&&choice&&choice.mode!=='fixed'&&
+      (!metric||metric==='value')&&
+      choice.candidates.some(c=>c.style===id&&c.eligible);
+  };
+  return {
+    turn:prev,view,index:i,data,reading:readingFor(plan.decision),
+    save(edits){
+      const result=planFollowUp(data,edits);
+      if(result.action!=='apply')return result.reason||'请先检查记录。';
+      const q=result.edits.map(e=>e.label+'从 '+e.before+data.unit+' 改为 '+e.value+data.unit).join('，')+'。';
+      return appendLocal(view,i,result,q);
+    },
+    applyStyle:{
+      allowed,
+      set(id){
+        if(!allowed(id)||!view.row.isConnected)return '当前图表不适合这个构图。';
+        const target=view.styles.get(i);
+        if(small.matches)sidebar(false);
+        target.select(id);
+        requestAnimationFrame(()=>{
+          target.button.focus({preventScroll:true});
+          view.board.scrollIntoView({block:'center',behavior:reduced.matches?'instant':'smooth'});
+        });
+      }
+    }
+  };
+}
+function tryFollowUp(turn){
+  if(savedDraft||attachment)return false;
+  const source=currentSeries();
+  if(!source)return false;
+  const {data,view,index:i}=source;
+  const result=planFollowUp(data,turn.q);
+  if(result.action==='pass')return false;
+  const problem=result.action==='clarify'?result.reason:appendLocal(view,i,result,turn.q,turn);
+  if(problem){
+    $('#local-notice span').textContent=problem;
+    $('#local-notice').hidden=false;
+    input.focus({preventScroll:true});
+  }
+  return true;
 }
 
 function showSources(el,sources){
@@ -464,6 +620,8 @@ function showSources(el,sources){
   summary.innerHTML=icon('globe')+count+' 条搜索来源'+icon('down');
 }
 function openChat(chat) {
+  catalog.clear();
+  finishExample();
   incomingBoard=null;
   dismissPicker();
   pending?.abort();
@@ -499,9 +657,12 @@ function receive({board,message,status,turn},abort) {
     frame=0;
     if(stream.closed)return;
     const block=board.shadowRoot.querySelector('.gb>.block:last-child');
-    const label=board.dataset.preview==='periods'?'已排好日期，等待数据':
-      board.dataset.preview==='question'?'根据提问预览，正在生成回答':
-      block?.dataset.type && block.dataset.type!=='text'?'正在绘制':'正在回答';
+    const {preview,received,expected}=board.dataset;
+    const progress=received?'已收到 '+received+(expected?' / '+expected+' 期':' 条记录'):'';
+    const label=preview==='periods'?'已排好日期，等待数据':
+      preview==='question'?'根据提问预览，'+(progress||'正在生成回答'):
+      block?.dataset.type && block.dataset.type!=='text'?'正在绘制'+(progress?' · '+progress:''):
+      progress?progress+'，正在写说明':'正在回答';
     if(status.textContent!==label)status.textContent=label;
   };
   if(board.dataset.preview)report();
@@ -581,7 +742,8 @@ async function run(turn,previous) {
     const saved=editing.draft;
     editing=null;
     setDraft(saved);
-  }else if(!previous)setDraft({style:turn.style,chart:turn.chart});
+  }else if(!previous&&savedDraft)finishExample(true);
+  else if(!previous)setDraft({style:turn.style,chart:turn.chart});
   else refresh();
   if(from&&!reduced.matches){
     const dy=from.top-composer.getBoundingClientRect().top;
@@ -625,7 +787,7 @@ async function run(turn,previous) {
   }
 }
 
-input.oninput=refresh;
+input.oninput=()=>{$('#local-notice').hidden=true;refresh()};
 input.onkeydown=e=>{
   if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing&&!small.matches) {
     e.preventDefault();
@@ -643,6 +805,9 @@ $('#composer').onsubmit=e=>{
     turn.q+=(text?'\n\n':'')+'附件 '+attachment.name+'\n'+attachment.text.trimEnd();
   }
   if(turn.q.length>6000)return notify('问题和附件合计最多 6,000 个字符。');
+  if(e.submitter?.id!=='ask-model'&&tryFollowUp(turn))return;
   run(turn,editing?.view);
 };
 openChat(null);
+const example=takeDraft();
+if(example)insertExample(example);

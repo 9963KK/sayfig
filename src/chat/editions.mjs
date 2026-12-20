@@ -1,6 +1,6 @@
 import {isSeries,chartAt,projectVisual} from './charts.mjs';
 import {artNames,materializePage,planComposition,registerComponent} from '../index.js';
-import {paintArt,pigment,sampleArt,ringStep,trackScale} from './plates.mjs';
+import {axisX,paintArt,pigment,sampleArt,ringStep,trackScale} from './plates.mjs';
 
 export const editions={auto:'自动风格',...artNames,original:'基础样式'};
 export const editionIds=Object.keys(editions);
@@ -26,7 +26,7 @@ function enterMarks(board,block,index,style){
   if(marks.length<=offset)return;
   const n=marks.length-offset;
   const timing={duration:225,easing:'cubic-bezier(.2,.7,.3,1)',fill:'backwards'};
-  if(style==='shanshui'&&!offset&&n>1){
+  if(style==='shanshui'&&!offset&&n>1&&!svg.querySelector('[data-date]')){
     svg.animate({clipPath:['inset(0 96% 0 0)','inset(0 0% 0 0)']},{...timing,duration:490});
     return;
   }
@@ -73,13 +73,23 @@ export function draw(board,spec,turn,final) {
   return views.map(v=>v.plan);
 }
 
-function legend(items,unit,id,ctx,selected,plan,encoding,showValues) {
+function legend(items,unit,id,ctx,selected,plan,encoding,showValues,dates) {
   const sum=items.reduce((s,d)=>s+d.value,0);
   const press=id==='swiss'&&items.length>8;
   const abbreviate=items.some(x=>Array.from(x.label).length>3);
   if(!showValues&&!press&&!abbreviate)return '';
   const {base,points}=trackScale(items.map(x=>x.value),plan.showShares?'share':encoding);
-  return '<ol class="'+(press?'press':'keyline')+'">'+items.map(({label,value},i)=>{
+  // An explicit grid keeps a partial response in the same date slots as
+  // the ridge. Do not add placeholder rows, even for accessibility tools.
+  const n=dates?.length??items.length;
+  const compact=n<=7&&items.every(d=>ctx.fmt(d.value).length+2*Array.from(unit??'').length<=5);
+  let axis='';
+  if(id==='shanshui'&&n>=2&&!abbreviate){
+    const inset=axisX(0,n),step=axisX(1,n)-inset,cell=Math.min(step,2*inset);
+    axis=' data-axis="'+(compact?'short':'wide')+'" style="--count:'+n+
+      ';--cell:'+100*cell/720+'%;--gap:'+100*(step-cell)/720+'%"';
+  }
+  return '<ol class="'+(press?'press':'keyline')+'"'+axis+'>'+items.map(({label,value},i)=>{
     const swatch=press?'<i style="left:'+(Math.min(base,points[i])*100)+'%;width:'+
         (Math.abs(points[i]-base)*100)+'%"'+(encoding==='position'?' class="dot"':'')+'></i>':
       id==='botanic'?'<i style="--pigment:'+pigment(i)+'"></i>':'';
@@ -121,7 +131,7 @@ registerComponent({
     const guide=ctx.live?'数据仍在更新':plan.applied!=='original'?ctx.esc(hint):'';
     const note=showValues&&p.note&&!ctx.live?'<figcaption class="art-note">'+ctx.esc(p.note)+'</figcaption>':'';
     return '<figure class="edition ui'+(id==='swiss'&&draw?' press-poster':'')+'">'+title+art+
-      legend(items,p.unit,draw?id:'swiss',ctx,selected,plan,encoding,showValues)+
+      legend(items,p.unit,draw?id:'swiss',ctx,selected,plan,encoding,showValues,dates)+
       (guide?'<figcaption class="art-guide">'+guide+'</figcaption>':'')+note+'</figure>';
   }
 });
@@ -234,7 +244,7 @@ export const editionCSS=`
   .block[data-edition=abstract] .steps li:before,.block[data-edition=swiss] .steps li:before{display:none}
   .block[data-edition=shanshui]{font-family:var(--serif);border-radius:4px}
   .block[data-edition=shanshui] .edition svg{border-radius:3px}
-  .block[data-edition=shanshui] .edition ol:not(.press){justify-content:space-around}
+  .block[data-edition=shanshui] .edition ol:not(.press,[data-axis]){justify-content:space-around}
   .block[data-edition=shanshui] .edition ol:not(.press) li{flex-direction:column;gap:1px;align-items:center}
   .block[data-edition=shanshui] .edition ol:not(.press) li i{display:none}
   .block[data-edition=shanshui] .steps li{grid-template-columns:42px 1fr;gap:15px}
@@ -256,6 +266,14 @@ export const editionCSS=`
     .edition .press i{transition:width .28s}
   }
   .edition .keyline{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,72px),1fr));gap:8px 6px}
+  .edition .keyline[data-axis]{grid-template-columns:repeat(var(--count),var(--cell));justify-content:center;gap:0 var(--gap)}
+  @container(width < 590px){
+    .edition .keyline[data-axis=wide]{grid-template-columns:repeat(auto-fill,minmax(min(100%,72px),1fr));gap:8px 6px}
+    .edition .keyline[data-axis=short] li{font-size:clamp(11px,3.15cqi,14px)}
+  }
+  @container(width < 480px){
+    .edition .keyline[data-axis=short]{margin-inline:-6px}
+  }
   .edition .keyline li{display:flex;flex-direction:column;gap:0;padding:5px 0;align-items:center;text-align:center;position:relative;overflow-wrap:anywhere;line-height:1.5}
   .edition .keyline li>*{max-width:100%}
   .edition .keyline li i{position:absolute;top:0;width:20px;height:2px;border-radius:0}

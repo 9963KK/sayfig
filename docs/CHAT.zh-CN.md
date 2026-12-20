@@ -146,6 +146,8 @@ try {
 | `periods` | 仅指定清晰的日期区间和作图意图，先显示日期和等待提示。日期不带数值 |
 | `response` | 从响应片段中读到的内容。山水图按照匹配的日期填入已确认的点位，日期与预期不符就按实收的数据重排 |
 
+如果对话端已经知道会收到哪些日期，调用 `message.begin({ periods: ['周一','周二','周三'] })` 或 `message.consume(response, { periods })` 可以直接预留位置。传入 2 至 12 个连续、唯一的时间标签，仅对这次请求有效。日期不匹配时按实收记录重排，中途取消会恢复原图。功能清单的「边回答边画」使用这一路径。
+
 原始数据只有来自提问或响应的单一来源。确认前不宣布最高点，份额先预览原值。不要给 JSON 内容添加逐字打字延时，SDK 会按帧合并增量。每次工具搜索的状态由服务端可选的 `search` 事件传递，仅包含阶段和有效来源数。
 
 `composition.auto` 默认关闭，示例网站已开启。用 `message.compositions` 获取每个图形的实际画法、推荐理由、视觉编码和被排除的候选。将 `composition.showValues` 设为 `false` 可隐藏插画上的数值。业务上明确共用整体时可以指定 `composition.whole`。参见[构图决策与限制](COMPOSITION.zh-CN.md)。
@@ -153,6 +155,46 @@ try {
 ## 原值、增量和增长率
 
 聊天示例在合适的图形旁提供「一图三问」。它需要一组 3 至 12 期、时间连续、单位相同的原始数量。选择一列可以查到计算依据，隐去数字、关闭对照图或导出 PNG 都在本机完成，不改动原回复。宿主可以直接用 `mountComparison` 做成自己的组件。[示例和边界](COMPARE.zh-CN.md)
+
+### 在同一段对话里改数
+
+[示例网站](https://9963kk.github.io/sayfig/)有两条操作路径。用「功能清单」比较同一组记录的画法，再点「应用到原图」。或者在图下打开「一图三问」，修改一项或多项，点「保留为新一轮」。原消息、来源和数据留在原位。按「撤销本轮」可以删除末尾的本地试算。
+
+宿主也可以只采用本地判断。先选定一条已确认的原始时间序列，把追问或编辑器中的修改交给 `planFollowUp`。如果当前视图已经是增长率，用 `decision.analysis.input` 和 `inputUnit` 找回经过核对的原值。只有 `analysis.computed` 为真时，才可以据此从派生图恢复原值。
+
+```js
+import { mountMessage, planFollowUp } from 'sayfig/chat'
+
+const original = {
+  measure: 'value', relation: 'ordered', unit: '个',
+  items: [126, 165, 148, 192, 205, 236].map((value, i) => ({
+    label: (i + 1) + '月', value
+  }))
+}
+const corrected = planFollowUp(original, '把三月改成 168 个')
+if (corrected.action === 'apply') {
+  const rate = planFollowUp(corrected.spec.blocks[0], '那增长率呢？')
+  if (rate.action === 'apply') {
+    const el = document.createElement('article')
+    document.body.append(el)
+    const next = mountMessage(el, {
+      context: { question: '比较各期记录', metric: rate.metric },
+      composition: { auto: true }
+    })
+    next.render(rate.spec)
+  }
+}
+```
+
+- `apply` 返回原值快照 `spec`、展示指标 `metric`、摘要 `summary` 和逐项修改 `edits`。保存原值快照，下一轮可以继续改动或重新计算。需要批量编辑时，第二个参数也可以传 `[{label:'3月',before:148,value:168}]`。任一旧值不匹配，整批都不会应用。
+- `clarify` 提供 `reason`。聊天示例保留草稿，可以修改后重试，也可以明确选择「交给模型」。
+- `pass` 表示没有足够依据在本地处理。宿主继续走普通对话流程。演示站只在最近完成的一轮有一组可用数列时尝试识别简短中文改数和指标追问。有附件、同时出现多张数值图、日期不连续或只是部分回答时，跳过自动试算。
+
+示例站不会在查看清单、改数、撤销或应用风格时调用模型。「带入对话」只填入草稿。之后向模型发送普通问题时，近期聊天记录会包含保留的试算，便于继续讨论。复制功能链接只携带条目和示例位置。
+
+### 在宿主上显示接收进度
+
+启用 `previewQuestion` 后，`message.board.dataset.preview` 可能为 `question`、`periods` 或 `response`。预览图里的提问数据不加进模型的进度。对于一组可识别的数值记录，`dataset.received` 统计已经读到的连续有效数值。若提问中的时间范围或显式传入的 `periods` 与返回标签逐项对齐，`dataset.expected` 同时提供预期总期数。这两个属性都是字符串，重试、结束或取消会清除。无法确定总量时只显示已收条数。
 
 ## 图表、风格与图片
 

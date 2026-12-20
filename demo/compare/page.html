@@ -147,12 +147,26 @@ footer{padding:18px 0 30px;font-size:13px;color:var(--muted);border-top:1px soli
  .tools button{font-size:12px;padding:8px 6px}
  .tools{gap:5px}
 }
+#fields[data-source]{display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));min-width:0;gap:8px}
+@media(max-width:1000px){
+  #fields[data-source]{grid-template-columns:repeat(var(--wide),minmax(0,1fr));flex-basis:100%;order:3}
+}
+@media(max-width:560px){
+  #fields,#fields[data-source]{grid-template-columns:repeat(var(--narrow),minmax(0,1fr));gap:6px}
+  .inputs:has(#fields[data-source]) #reset{padding:2px;font-size:13px}
+}
+#fields[data-source] label{display:grid;gap:4px;text-align:center;min-width:0}
+#fields[data-source] span{overflow:hidden;text-overflow:ellipsis}
+#fields[data-source] input{padding-inline:4px}
+.inputs:has(#fields[data-source]){flex-wrap:wrap}
+#pairs .before{flex-wrap:wrap;gap:5px 12px}
+#pairs .label{flex-wrap:wrap}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 <body>
 <header>
 <a class="logo" href="https://9963kk.github.io/sayfig/">{{SYMBOL}}Sayfig 说画</a>
-<nav><a href="https://9963kk.github.io/sayfig/composition/">构图实验室</a><a href="https://9963kk.github.io/sayfig/">开始对话</a><a href="https://9963kk.github.io/sayfig/understand/">信息理解</a></nav>
+<nav><a href="https://9963kk.github.io/sayfig/">开始对话</a><a class="features" href="features.html">功能清单</a></nav>
 </header>
 <main>
 <div class="heading line">

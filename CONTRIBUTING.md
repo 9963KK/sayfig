@@ -9,7 +9,8 @@
 - 组件和校验逻辑在 `src/`。运行时接口从 `src/index.ts` 和 `src/element.ts` 导出。
 - `demo/art/` 是自定义绘制示例。调整示例后运行 `npm run demo`，打开 `demo/sayfig.html`。生成的 HTML 由模板和脚本构建，修改源文件即可。
 - 功能清单的说明和预览数据在 `demo/catalog/data.mjs`。运行 `npm run demo` 会同时生成 `demo/features.html` 和 `docs/FEATURES.zh-CN.md`。新增组件时，请提供可以通过严格校验的示例。
-- 01 号圆弧 S 的源文件在 `brand/assets/`。更新后执行 `npm run demo`，再检查封面与三个离线页面。
+- 对话中的功能清单与 `/features/` 共用 `demo/catalog/controller.mjs`。四项体验通过 `demo/catalog/series.mjs` 同步记录。修改时可检查从草稿打开清单、改数、保留新一轮、撤销和重开历史，也请验证旧示例链接的定位。
+- 01 号圆弧 S 的源文件在 `brand/assets/`。更新后执行 `npm run demo`，再检查封面和离线页面。
 
 ## 提交问题或改动
 

@@ -1,4 +1,6 @@
-import {chartNames,chartOf,chartIds} from '../../dist/chat/charts.mjs';
+import {esc} from '../../dist/text.js';
+import {paintArt} from '../../dist/chat/plates.mjs';
+import {chartNames,chartOf,chartIds,seriesData} from '../../dist/chat/charts.mjs';
 import {mark} from '../catalog/marks.mjs';
 import {icon} from './icons.mjs';
 import {editions,editionIds,thumbnail,editionOf} from '../../dist/chat/editions.mjs';
@@ -6,6 +8,17 @@ import {editions,editionIds,thumbnail,editionOf} from '../../dist/chat/editions.
 function graphic(kind,id) {
   if(kind==='chart')return id==='auto'?icon('plot'):mark({id});
   return id==='auto'?icon('shape'):thumbnail(id);
+}
+// Only draw a miniature with the current numbers when the same projection
+// is available at full size. Locked and unavailable choices are examples.
+function swatch(id,plan,source){
+  const data=seriesData(source);
+  const choice=plan?.candidates.find(c=>c.style===id);
+  if(!data||!choice?.eligible||plan.mode==='fixed'||id==='swiss'&&data.items.length>8)
+    return '<span class="swatch">'+thumbnail(id)+'</span>';
+  const svg=paintArt(id,data.items,{ctx:{fmt:String,esc},selected:new Set(plan.selected),
+    share:plan.task==='share',encoding:choice.encoding,showValues:false});
+  return '<span class="swatch" data-current="true">'+svg+'</span>';
 }
 const menu=document.querySelector('#picker');
 let trigger;
@@ -65,7 +78,7 @@ function open(button,label,onChange,ids) {
     option.setAttribute('role','menuitemradio');
     option.setAttribute('aria-checked',String(button.value===id));
     option.dataset.value=id;
-    const preview=kind==='chart'?graphic(kind,id):'<span class="swatch">'+thumbnail(id)+'</span>';
+    const preview=kind==='chart'?graphic(kind,id):swatch(id,plan,button.source);
     const name=kind==='chart'?chartNames[id]:editions[id];
     option.innerHTML=preview+'<span>'+name+'</span>'+icon('check');
     if(plan){
@@ -113,8 +126,9 @@ export function setChoice(button,id) {
 export function chartPicker(button,id,label,onChange=()=>{},ids=chartIds) {
   setup(button,'chart',ids,id,label,onChange);
 }
-export function picker(button,id,label,onChange=()=>{},readPlan) {
+export function picker(button,id,label,onChange=()=>{},readPlan,source) {
   button.readPlan=readPlan;
+  button.source=source;
   setup(button,'style',editionIds,id,label,onChange);
 }
 function setup(button,kind,ids,id,label,onChange) {

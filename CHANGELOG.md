@@ -2,14 +2,19 @@
 
 ## 待发布
 
-- 新增[一图三问](https://9963kk.github.io/sayfig/compare/)和聊天中的本地对照图。通过 `comparePeriods`、`compareBases`、`periodFigure`、`mountComparison` 可比较原值、增量和增长率，查看计算依据并下载 PNG。
+- 聊天和[功能清单](https://9963kk.github.io/sayfig/features/)共用四项体验。用同一组记录换问法、比较构图、预览分段到达、改数和追问。旧示例链接会定位到清单内对应的内容。
+- 新增 `planFollowUp` 和 `periodSummary`。在单组连续原值上本地改数、切换比较口径。聊天保留原回答，支持撤销最新的本地试算。
+- 已知日期时，可以把连续的时间标签作为 `periods` 传给 `message.begin` 或 `message.consume`。日期只预留位置。返回的记录和预期不同时按实收数据重排。
+- 风格菜单用当前数据预览适用的构图。聊天流式画布通过 `data-received` 与可选的 `data-expected` 标示进度。明确询问三种最高值时，`understand` 会返回同一组原值上的三项对照。
+
+- 新增[一图三问](https://9963kk.github.io/sayfig/features/#period-comparison)和聊天中的本地对照图。通过 `comparePeriods`、`compareBases`、`periodFigure`、`mountComparison` 可比较原值、增量和增长率，查看计算依据并下载 PNG。
 - 提问里只有日期区间和明确的作图意图时，`previewQuestion` 可先展示日期。山水图按确认的记录逐期填入点位。
 
-- 新增 [构图实验室](https://9963kk.github.io/sayfig/composition/) 和 `planComposition`。同一组数据可并排比较六种构图、隐去数字、逐条播放并下载单张 PNG。加入正负织带、精确点位和两种读图试题。
+- 新增 [构图比较](https://9963kk.github.io/sayfig/features/#composition) 和 `planComposition`。同一组数据可并排比较六种构图、隐去数字、逐条播放并下载单张 PNG。加入正负织带、精确点位和两种读图试题。
 - 对话端可开启 `composition.auto` 和 `previewQuestion`。完整的提问数据可在请求发出前预览。模型回复按帧更新，去掉 JSON 逐字等待，保留真实联网进度。
 
 - 增加 `calculateMetric`、`planAnswer` 和消息的可选 `context`。按原值、相邻增量、增长率分别比较，保留计算依据和原始记录。可在本地更换口径。
-- 对照[同一组销量](https://9963kk.github.io/sayfig/understand/#change)，修改三月后查看受影响的两期和新的最高值。可在原始走势上标出增量最大的月份，也可以按指定起止时期、涨跌方向或持平情况查看结果。
+- 对照[同一组销量](https://9963kk.github.io/sayfig/features/#understand/change)，修改三月后查看受影响的两期和新的最高值。可在原始走势上标出增量最大的月份，也可以按指定起止时期、涨跌方向或持平情况查看结果。
 - 新建图形超过容量时不再裁掉末尾记录。校验、图表菜单和艺术构图共用关系约束。流式预览等数值完整后再画，份额和最高点等提交后再标。
 
 - 新增 `understand` 和交互示例。完整的文字回答可以在本地补图，保留数据来源和选图依据。

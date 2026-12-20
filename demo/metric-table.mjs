@@ -17,7 +17,7 @@ function format(value,unit){
 }
 
 // Derive all columns from the same verified observations; never from the formatted DOM.
-export function metricTable(parent,analysis,focus){
+export function metricTable(parent,analysis,focus,comparison){
   if(analysis.interval)return;
   if (!analysis.computed && !sequence(analysis.input).timed)return;
   const data={items:analysis.input,unit:analysis.inputUnit,relation:'ordered'};
@@ -41,7 +41,7 @@ export function metricTable(parent,analysis,focus){
       const td=cell(row,'td',metric==='growthRate' && amount!=null ?
         (Number(rateLabel(amount))===amount?'':'≈ ')+rateLabel(amount)+unit:format(amount,unit));
       if(amount!=null)td.title=String(amount)+unit;
-      if(analysis.metric===metric && marked.has(i))td.dataset.winner='true';
+      if(comparison?comparison.highest[metric].includes(i):analysis.metric===metric && marked.has(i))td.dataset.winner='true';
     };
     add('value',value,analysis.inputUnit);
     add('delta',delta.analysis.points[i-1]?.value,delta.analysis.unit);

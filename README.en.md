@@ -4,9 +4,7 @@
 
 <p align="center">
   <a href="https://9963kk.github.io/sayfig/">Try Sayfig</a> ·
-  <a href="https://9963kk.github.io/sayfig/composition/">Composition lab (中文)</a> ·
   <a href="https://9963kk.github.io/sayfig/features/">Features (中文)</a> ·
-  <a href="https://9963kk.github.io/sayfig/understand/">Explore chart selection (中文)</a> ·
   <a href="#quick-start">Quick start</a> ·
   <a href="docs/API.zh-CN.md">API guide (中文)</a> ·
   <a href="README.md">中文</a>
@@ -35,9 +33,9 @@ Bar lengths make it easy to compare counts. To see how the mix of channels chang
 
 ## Can you find the busiest day without reading a number?
 
-[See one week of book sales drawn six ways](https://9963kk.github.io/sayfig/composition/#books-overview-blind). Look at the height of the flower centres, the areas of the tiles and the number of rings. Reveal the values, change one day, then switch to daily differences. Strips grow up or down from a shared zero. The first day drops out because it has no predecessor.
+[See one week of book sales drawn six ways](https://9963kk.github.io/sayfig/features/#composition/books-overview-blind). Look at the height of the flower centres, the areas of the tiles and the number of rings. Reveal the values, change one day, then switch to daily differences. Strips grow up or down from a shared zero. The first day drops out because it has no predecessor.
 
-[Which month did best?](https://9963kk.github.io/sayfig/compare/#coffee-blind) Read coffee sales along the ridge, monthly gains in the woven bands and growth rates in the dots. Reveal the numbers, then give two months the same starting point to see why their rankings change.
+[Which month did best?](https://9963kk.github.io/sayfig/features/#period-comparison/coffee-blind) Read coffee sales along the ridge, monthly gains in the woven bands and growth rates in the dots. Reveal the numbers, then give two months the same starting point to see why their rankings change.
 
 The [design notes](docs/COMPOSITION.zh-CN.md) explain what each mark encodes. Run `node examples/compositions.mjs` after building to check how each drawing responds to a change in values or in the highlighted day.
 
@@ -54,7 +52,9 @@ The [design notes](docs/COMPOSITION.zh-CN.md) explain what each mark encodes. Ru
 
 ## How much, how many more, or how fast?
 
-June has the highest sales. April has the largest increase in units. February has the highest growth rate. [Change the March figure](https://9963kk.github.io/sayfig/understand/) to see which of those answers changes. Each difference and percentage links back to two original observations.
+June has the highest sales. April has the largest increase in units. February has the highest growth rate. [Change the March figure](https://9963kk.github.io/sayfig/features/#understand) to see which of those answers changes. Continue through the feature list to see the same records as art, watch them arrive one at a time, and check each calculation against two original observations.
+
+In [chat](https://9963kk.github.io/sayfig/), open the feature list to try a composition on the latest eligible time series. You can apply a style to the chart, save a correction as a separate turn, and undo the last local turn. For a Chinese follow-up such as “把三月改成 168 个”, `planFollowUp` works from the raw records and returns a new snapshot without making a model request.
 
 Pass `context: {question, blockId: 'sales'}` to `mountMessage` with a series marked `measure: 'value'`. Call `message.setMetric('delta')` or `message.setMetric('growthRate')` to recalculate locally. Keep `message.snapshot` for edits and history. Read the projected series from `message.plan.spec`. In Node.js, use `calculateMetric(data, metric)` to calculate on a complete series without a browser or model request.
 

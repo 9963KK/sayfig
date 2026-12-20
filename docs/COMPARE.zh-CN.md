@@ -1,10 +1,10 @@
 # 哪一个月表现最好？
 
-[先隐去数字](https://9963kk.github.io/sayfig/compare/#coffee-blind) · [带数字读图](https://9963kk.github.io/sayfig/compare/#coffee) · [换一组差距更小的数据](https://9963kk.github.io/sayfig/compare/#bakery) · [回到六种构图](COMPOSITION.zh-CN.md)
+[先隐去数字](https://9963kk.github.io/sayfig/features/#period-comparison/coffee-blind) · [带数字读图](https://9963kk.github.io/sayfig/features/#period-comparison/coffee) · [换一组差距更小的数据](https://9963kk.github.io/sayfig/features/#period-comparison/bakery) · [回到六种构图](COMPOSITION.zh-CN.md)
 
 一家咖啡摊，六个月分别卖出 40、72、80、124、110、148 杯咖啡。先沿山脊找出最高的位置，再看向上伸得最远的织带，最后找最高的圆点。这三个位置落在不同的月份。
 
-[![一图三问。六月的销量最高，四月的增量最大，二月的增长率最高。右侧把一月和三月换算成相同的起点。](period-comparison.png)](https://9963kk.github.io/sayfig/compare/#coffee)
+[![一图三问。六月的销量最高，四月的增量最大，二月的增长率最高。右侧把一月和三月换算成相同的起点。](period-comparison.png)](https://9963kk.github.io/sayfig/features/#period-comparison/coffee)
 
 | 想知道什么 | 从哪里看 | 这组示例的答案 |
 | --- | --- | --- |
@@ -26,7 +26,7 @@
 
 [Heer 和 Shneiderman 对交互分析的归纳](https://idl.uw.edu/papers/interactive-dynamics)启发了选取和联动。点击一个月，或用左右键移动选框，上方会同时标出本期和上期，下方给出算式。按 Escape 清除选框。聊天里的对照图读取当前图形的原始记录，不重新发起模型请求。
 
-[面包店示例](https://9963kk.github.io/sayfig/compare/#bakery)更难。把上期都按 100 算后，二月增长约 30.95%，四月约 29.73%。两者相差约 1.22 个百分点，在一条宽 300 像素的参考尺上只差约 2.8 像素。此时保留原来的两条横条，另外画一条标出 29% 到 32% 的局部刻度。圆点只用来辨别近处的位置。
+[面包店示例](https://9963kk.github.io/sayfig/features/#period-comparison/bakery)更难。把上期都按 100 算后，二月增长约 30.95%，四月约 29.73%。两者相差约 1.22 个百分点，在一条宽 300 像素的参考尺上只差约 2.8 像素。此时保留原来的两条横条，另外画一条标出 29% 到 32% 的局部刻度。圆点只用来辨别近处的位置。
 
 首版在差距不足共用刻度跨度的 4% 时尝试放大，且要求放大后两点有足够间距。这个门槛是画面设计的取舍。图形能否让人读得更快、更准，还要单独测量。[Heer 和 Bostock 的图形感知实验](https://idl.uw.edu/papers/crowdsourcing-graphical-perception)介绍了如何用读图任务检验人的判断。这里还没有收集使用者的试验结果。
 
@@ -34,9 +34,13 @@
 
 - 只比较同一指标、同一单位的非负原值。核心函数接收 2 至 12 期，聊天按钮要求至少 3 期，这样才有两次变化可以比较。不能把增长率再当销量计算一次。
 - 对可识别的时间标签检查顺序和缺期。调用方使用自定义标签时，可用 `relation: 'ordered'` 明确顺序，并负责确认各期等间隔。不会自动填补缺失数据。
-- [基期为零](https://9963kk.github.io/sayfig/compare/#zero)时保留原值和增量，整行增长率暂不排名。已有的百分比、摄氏温度、负值、不同单位的指标保留原图。
+- [基期为零](https://9963kk.github.io/sayfig/features/#period-comparison/zero)时保留原值和增量，整行增长率暂不排名。已有的百分比、摄氏温度、负值、不同单位的指标保留原图。
 - 播放时只计算实际收到的前缀。已知日期可以先留出空位，未来数据不决定当前纵轴。随着记录增加，纵轴可以调整。全部到齐后再确定最高点，并列时全部标出。播放是本地示例，实际对话由输入和网络分片驱动。
 - 盲读会隐去数值、最高点标记及可能提前给出答案的模型标题，保留日期、零线和单位。对照区默认选用固定的两个时期。试读中出现的图只在本机绘制。
+
+## 在聊天里试算
+
+在最近一轮只有一组符合条件的记录时，打开「功能清单」就能在四项体验里沿用这些原值。读者也可以直接点图下的「一图三问」。调整输入框只影响本地对照。点「保留为新一轮」才会在原回答下方加入修改后的图表、摘要和计算依据。最近一次试算可撤销。未收齐、单位矛盾或只有派生数值的记录，不会被当成完整原值。参见[在同一段对话里改数](CHAT.zh-CN.md#在同一段对话里改数)。
 
 ## 在自己的应用中使用
 

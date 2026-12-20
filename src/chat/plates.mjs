@@ -106,13 +106,16 @@ function mosaic(items,{selected,ctx}) {
   return frame(blocks.join('')+rect(0,0,720,300,'none','stroke="#18211d" stroke-width="8"'));
 }
 
-const axisX=(i,n)=>n<=1?360:(n>9?28:46)+i*(n>9?664:628)/(n-1);
+export function axisX(i,n) {
+  const inset=n>9?28:46;
+  return n<=1?360:inset+i*(720-2*inset)/(n-1);
+}
 function dateGuides(labels,from,ctx) {
   return labels.slice(from).map((label,i)=>{
     const x=axisX(i+from,labels.length);
     return '<g data-date="'+(i+from)+'">'+
       '<path d="M'+f(x)+' 45V249" stroke="#a9b7aa" stroke-dasharray="2 6" stroke-width="1.3"/>'+
-      line('M'+point(x-5,249)+'h10','#88978a',1.6)+text(x,284,ctx.esc(label),labels.length>9?17:22,'#54635a')+'</g>';
+      line('M'+point(x-5,249)+'h10','#88978a',1.6)+text(x,284,ref(label,i+from,ctx),labels.length>9?17:22,'#54635a')+'</g>';
   }).join('');
 }
 export function emptyTimeline(labels,ctx){
@@ -121,7 +124,7 @@ export function emptyTimeline(labels,ctx){
 function landscape(items,{selected,ctx,dates}) {
   const n=items.length,hi=Math.max(...items.map(x=>x.value)),lo=Math.min(...items.map(x=>x.value));
   const range=Math.max(hi-lo,hi*.08);
-  const count=dates?.length??n,inset=count>9?28:46;
+  const count=dates?.length??n,inset=count===1?0:axisX(0,count);
   const peaks=items.map(({value},i)=>[axisX(i,count),
     range?137-((value-lo)-(hi-lo)/2)/range*148:137]);
   const curve=peaks.map(([x,y],i)=>{

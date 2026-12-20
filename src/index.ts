@@ -22,6 +22,7 @@ export { calculateMetric, type Metric, type Interval, type Focus, type Measure, 
 export { planAnswer, type AnswerContext, type AnswerPlan } from './answer.js';
 export { planComposition, artNames, artIds, type ArtId, type ArtTask, type ArtPreference,
   type CompositionOptions, type CompositionPlan, type CompositionChoice } from './composition.js';
-export { comparePeriods, compareBases, type ComparisonOptions, type ComparisonResult,
+export { comparePeriods, compareBases, periodSummary, type ComparisonOptions, type ComparisonResult,
   type PeriodColumn, type PeriodComparison } from './compare.js';
 export { periodFigure, type PeriodFigureOptions } from './period-figure.js';
+export { planFollowUp, type PeriodEdit, type FollowUpPlan } from './followup.js';

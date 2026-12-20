@@ -1,3 +1,4 @@
+import { rateFormatter } from './text.js';
 import type { Facts } from './facts.js';
 import { calculateMetric, type Metric } from './metrics.js';
 import { isTemperature, sequence } from './relations.js';
@@ -97,4 +98,22 @@ export function compareBases(plan:PeriodComparison,pair:readonly [number,number]
       detail={low,high,positions};
   }
   return {perHundred,limit,detail,rows:rows.map(r=>({...r,start:r.from/limit,end:r.to/limit}))};
+}
+
+const names:Record<Metric,string>={value:'原值',delta:'增量',growthRate:'增长率'};
+
+/** Never rank a partial stream. Always use the unrounded rankings of comparePeriods. */
+export function periodSummary(plan:PeriodComparison, first:Metric='value'):string {
+  if (plan.live) return '';
+  const rate=rateFormatter(plan.columns.flatMap(c=>c.growthRate==null?[]:[c.growthRate]));
+  const keys:Metric[]=[first,...(['value','delta','growthRate'] as const).filter(k=>k!==first)];
+  const result=keys.flatMap(k=>{
+    const rows=plan.highest[k];
+    if (!rows.length) return [];
+    const head=rows.length>3?rows.length+' 期':rows.map(i=>plan.columns[i].label).join('、');
+    const v=plan.columns[rows[0]][k]!;
+    const text=k==='growthRate'?rate(v)+'%':String(v)+plan.unit;
+    return [head+names[k]+(rows.length>1?'并列':'')+'最高（'+text+'）'];
+  });
+  return result.join('，')+'。'+(plan.growthIssue?' '+plan.growthIssue:'');
 }

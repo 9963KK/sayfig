@@ -4,7 +4,6 @@
 
 <p align="center">
   <a href="https://9963kk.github.io/sayfig/">在线试用</a> ·
-  <a href="https://9963kk.github.io/sayfig/composition/">构图实验室</a> ·
   <a href="https://9963kk.github.io/sayfig/features/">功能清单</a> ·
   <a href="docs/CHAT.zh-CN.md">接入对话端</a> ·
   <a href="#快速开始">快速开始</a> ·
@@ -37,13 +36,13 @@
 
 山脊上的圆点、花心的高度、色块的面积，都在讲同一家书店的七天。试着先找出卖得最好的一天，再看哪两天的销量最接近。
 
-[![同一周的书店销量，分别画成山水、花圃、几何拼图、色环、横条和织带](docs/composition-grid.png)](https://9963kk.github.io/sayfig/composition/#books-overview-blind)
+[![同一周的书店销量，分别画成山水、花圃、几何拼图、色环、横条和织带](docs/composition-grid.png)](https://9963kk.github.io/sayfig/features/#composition/books-overview-blind)
 
-[揭开数字](https://9963kk.github.io/sayfig/composition/#books-overview) · [换成每天的增减](https://9963kk.github.io/sayfig/composition/#books-change) · [我们怎样选择构图](docs/COMPOSITION.zh-CN.md)
+[揭开数字](https://9963kk.github.io/sayfig/features/#composition/books-overview) · [换成每天的增减](https://9963kk.github.io/sayfig/features/#composition/books-change) · [我们怎样选择构图](docs/COMPOSITION.zh-CN.md)
 
-在构图实验室里，改动一天的销量就能看到六幅图一起变化。点「试读一下」，还可以用普通柱状图做对照，看看读得最准的画法和你最喜欢的画法是否一致。
+在功能清单的「比较艺术构图」里，改动一天的销量就能看到六幅图一起变化。点「试读一下」，还可以用普通柱状图做对照，看看读得最准的画法和你最喜欢的画法是否一致。
 
-[哪一个月表现最好？](https://9963kk.github.io/sayfig/compare/#coffee-blind) 同一家咖啡摊，沿山脊看销量，沿织带看多卖了几杯，沿圆点看增长率。试着找出三行的最高点，再把两个月的上期都按 100 杯算，看看顺序为什么变了。[设计与接入](docs/COMPARE.zh-CN.md)
+[哪一个月表现最好？](https://9963kk.github.io/sayfig/features/#period-comparison/coffee-blind) 同一家咖啡摊，沿山脊看销量，沿织带看多卖了几杯，沿圆点看增长率。试着找出三行的最高点，再把两个月的上期都按 100 杯算，看看顺序为什么变了。[设计与接入](docs/COMPARE.zh-CN.md)
 
 ## 还可以用在哪些场景？
 
@@ -58,9 +57,13 @@
 
 ## 同一组数据，换个问法呢？
 
-面包店半年里，六月卖得最多，四月比上月多卖的个数最多，二月的增长率却最高。把三月的销量从 148 改到 168，哪一个答案会变？在实验页点选三幅图，拖动三月的销量，沿着每个数回看它的来处。
+面包店上半年，六月卖得最多，四月比上月多卖的个数最多，二月的增长率却最高。把三月的销量从 148 改到 168，哪一个答案会变？
 
-[换个问法试试](https://9963kk.github.io/sayfig/understand/) · [接入信息理解](docs/UNDERSTAND.zh-CN.md) · [研究与实验记录](docs/RESEARCH.zh-CN.md)
+在[功能清单](https://9963kk.github.io/sayfig/features/#understand)里改一次三月的数字，再点「接着试」。隐去数字，试试从花心的高低找出销量最高的月份。再看山脊怎样随每笔记录延伸，最后把原值、增量和增长率放在同一条时间轴上核对。
+
+在[对话](https://9963kk.github.io/sayfig/)里，打开「功能清单」还能用本轮的时间记录试画。选好构图后直接应用到原图。试算可以保留为新一轮，接着问「那增长率呢？」或撤销本轮。
+
+[对照三种读法](https://9963kk.github.io/sayfig/features/#period-comparison/bakery) · [接入信息理解](docs/UNDERSTAND.zh-CN.md) · [研究与实验记录](docs/RESEARCH.zh-CN.md)
 
 ## 把一张图放进自己的对话
 

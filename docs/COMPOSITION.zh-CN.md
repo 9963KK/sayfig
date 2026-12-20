@@ -1,10 +1,10 @@
 # 拿掉数字，你还能读懂这幅画吗？
 
-[隐去数字看六幅图](https://9963kk.github.io/sayfig/composition/#books-overview-blind) · [带着数据比较](https://9963kk.github.io/sayfig/composition/#books-overview) · [试一试只有部分画法适用的情况](https://9963kk.github.io/sayfig/composition/#rates-compare)
+[隐去数字看六幅图](https://9963kk.github.io/sayfig/features/#composition/books-overview-blind) · [带着数据比较](https://9963kk.github.io/sayfig/features/#composition/books-overview) · [试一试只有部分画法适用的情况](https://9963kk.github.io/sayfig/features/#composition/rates-compare)
 
 一家书店周一到周日卖出 **54、108、76、92、88、153、129 本**书。先别算，看看哪天最多、哪天最少。再找一找，哪两天卖得很接近？
 
-[![同一周的七天，在山脊、花圃、色块、色环、横条和织带中的对应位置。图中只写星期，隐去数值和答案标记。](composition-grid.png)](https://9963kk.github.io/sayfig/composition/#books-overview-blind)
+[![同一周的七天，在山脊、花圃、色块、色环、横条和织带中的对应位置。图中只写星期，隐去数值和答案标记。](composition-grid.png)](https://9963kk.github.io/sayfig/features/#composition/books-overview-blind)
 
 周六最多，周一最少。周四和周五只差四本。读者可以凭轮廓看出前两个答案，第三个问题更考验画法。**读数应当用来核对图形已经传达的关系。** 精确到最后一位、检查单位和追溯来源时，仍然需要数字。
 
@@ -14,14 +14,16 @@
 
 | 要读什么 | 这周的例子 | 首选画法 | 隐去数字之后看哪里 |
 | --- | --- | --- | --- |
-| [走势](https://9963kk.github.io/sayfig/composition/#books-trend-blind) | 周三回落，周末冲高 | 山水长卷 | 沿同一条山脊看相邻圆点的高低 |
-| [高低](https://9963kk.github.io/sayfig/composition/#books-compare-blind) | 周六比周日多卖 | 瑞士平面 | 比较从相同零点出发的条形右端 |
-| [份额](https://9963kk.github.io/sayfig/composition/#books-share-blind) | 周六占 153 / 700，约 21.9% | 几何抽象 | 看周六色块占整幅画的面积 |
-| [增减](https://9963kk.github.io/sayfig/composition/#books-change-blind) | 周六比前一天多 65 本，周三少 32 本 | 经纬织纹 | 看织带在零线上方还是下方，以及伸出多远 |
-| [具体对象](https://9963kk.github.io/sayfig/composition/#books-collection-blind) | 辨认一周里最突出的一天 | 植物图鉴 | 从同一地平线比花心高度，用花冠大小复核 |
-| [强弱与重复](https://9963kk.github.io/sayfig/composition/#books-rhythm-blind) | 周六有五个满圈，周一不足两圈 | 色彩律动 | 从中心往外数满圈，再看外圈的角度 |
+| [走势](https://9963kk.github.io/sayfig/features/#composition/books-trend-blind) | 周三回落，周末冲高 | 山水长卷 | 沿同一条山脊看相邻圆点的高低 |
+| [高低](https://9963kk.github.io/sayfig/features/#composition/books-compare-blind) | 周六比周日多卖 | 瑞士平面 | 比较从相同零点出发的条形右端 |
+| [份额](https://9963kk.github.io/sayfig/features/#composition/books-share-blind) | 周六占 153 / 700，约 21.9% | 几何抽象 | 看周六色块占整幅画的面积 |
+| [增减](https://9963kk.github.io/sayfig/features/#composition/books-change-blind) | 周六比前一天多 65 本，周三少 32 本 | 经纬织纹 | 看织带在零线上方还是下方，以及伸出多远 |
+| [具体对象](https://9963kk.github.io/sayfig/features/#composition/books-collection-blind) | 辨认一周里最突出的一天 | 植物图鉴 | 从同一地平线比花心高度，用花冠大小复核 |
+| [强弱与重复](https://9963kk.github.io/sayfig/features/#composition/books-rhythm-blind) | 周六有五个满圈，周一不足两圈 | 色彩律动 | 从中心往外数满圈，再看外圈的角度 |
 
-换到[面包店的六个月](https://9963kk.github.io/sayfig/composition/#bakery-trend)。六月的山峰最高，但点「看增减」，最突出的织带变成四月，因为 192 − 148 = 44。此时第一月没有上期，画面只有五道织带。负数向下，零没有假造的高度。
+换到[面包店的六个月](https://9963kk.github.io/sayfig/features/#composition/bakery-trend)。六月的山峰最高，但点「看增减」，最突出的织带变成四月，因为 192 − 148 = 44。再切到[看增长率](https://9963kk.github.io/sayfig/features/#composition/bakery-growth)，最高的织带移到二月。同样是向上的变化，二月从 126 个增到 165 个，增幅约为 30.95%，略高于四月的 29.73%。两张图都只有五道织带，一月没有上期。负数向下，零的高度为零。
+
+从「读懂问题」点「接着试」时，构图会沿用要比较的量。选中「看增长率」后，分段播放的输入仍是六个原始数值。到第二期才有第一道织带，接下来每多一个原值就能算出一个变化。进入「一图三问」会先把上期拉齐到 100。任何一步都可以回到原值核对。
 
 ### 哪些构图手法可以借来
 
@@ -46,15 +48,15 @@
 
 ### 可以复现的边界
 
-- [四个渠道的转化率](https://9963kk.github.io/sayfig/composition/#rates-compare)刚好加到 100%。四个渠道有四个分母，所以只能比较。接入方应明确标注 `measure: 'rate'`。
-- [缺了三月的记录](https://9963kk.github.io/sayfig/composition/#gap-compare)没有连续时间轴。保留原来的五条记录，不补零，也不把二月到四月画成相邻两个月。
-- [气温](https://9963kk.github.io/sayfig/composition/#climate-trend)能看走势。摄氏温度不能按绝对量拼成份额。零下气温保留正负方向或用点位表示。
+- [四个渠道的转化率](https://9963kk.github.io/sayfig/features/#composition/rates-compare)刚好加到 100%。四个渠道有四个分母，所以只能比较。接入方应明确标注 `measure: 'rate'`。
+- [缺了三月的记录](https://9963kk.github.io/sayfig/features/#composition/gap-compare)没有连续时间轴。保留原来的五条记录，不补零，也不把二月到四月画成相邻两个月。
+- [气温](https://9963kk.github.io/sayfig/features/#composition/climate-trend)能看走势。摄氏温度不能按绝对量拼成份额。零下气温保留正负方向或用点位表示。
 - 改成七个相同的数时，应当出现并列，不能为了画面起伏硬造山峰。原值极差小于绝对最大值的 8% 时，走势或比较任务优先采用范围内的点位。山脊也保留最小显示跨度。
 - 复杂花冠、色块和圆盘最多 8 项，山脊和织带最多 16 项，较长的比较列表最多 42 项。超出后交还原图。极小的花、面积和圆弧也有限制。阈值都是目前画幅下的设计取舍，尚未通过人群试验校准。
 
 ## 同一条时间线上的三个问题
 
-[一图三问](https://9963kk.github.io/sayfig/compare/#coffee-blind)把原值、增量、增长率排在相同的日期下。先隐去数字和标记，从山脊、织带、圆点上各找一次最高点。点击一列，可以顺着计算找到它的上期。[比较基数、流式接入与验证](COMPARE.zh-CN.md)记录了三行如何共用时间位置，以及差距太小时如何给出独立的放大刻度。
+[一图三问](https://9963kk.github.io/sayfig/features/#period-comparison/coffee-blind)把原值、增量、增长率排在相同的日期下。先隐去数字和标记，从山脊、织带、圆点上各找一次最高点。点击一列，可以顺着计算找到它的上期。[比较基数、流式接入与验证](COMPARE.zh-CN.md)记录了三行如何共用时间位置，以及差距太小时如何给出独立的放大刻度。
 
 ## 接入已有对话
 
@@ -103,7 +105,7 @@ message.setView(0, { style: 'original' })
 
 示例中的 `modelJSON` 是宿主提供的 JSON 文本分片。若已经有 SSE 类型的 `Response`，可以在请求前调用 `message.begin()`，随后使用 `consumeSSE(response, stream)`。内置的 `message.consume(response)` 会在收到响应后才开始。`message.compositions` 按最终区块位置排列，正文的对应项是 `null`。`recommended` 是规则的首选，`applied` 是实际画法，`mode` 区分自动、手动、固定图表、保留原图和不适用时的回退。
 
-[构图实验室的实现](../demo/composition/page.mjs)在同一组记录上创建多个 `mountMessage` 实例。打开 `composition.showValues: false` 可以在支持的插画里隐去读数。试读还会显式设置 `focus: 'none'` 并去掉 `focusRows` 和结论，避免直接泄露答案。普通图表、自定义组件和相邻正文不受这个选项控制。
+[清单内构图比较的实现](../demo/composition/controller.mjs)在同一组记录上创建多个 `mountMessage` 实例。打开 `composition.showValues: false` 可以在支持的插画里隐去读数。试读还会显式设置 `focus: 'none'` 并去掉 `focusRows` 和结论，避免直接泄露答案。普通图表、自定义组件和相邻正文不受这个选项控制。
 
 ### 从首段到完成
 
@@ -142,7 +144,7 @@ node --test tests/edits.browser.test.mjs
 
 ### 人在没有数字时读得懂吗
 
-[进入试读](https://9963kk.github.io/sayfig/composition/#books-overview-blind)，点击「试读一下」。每轮包含六种构图和一张普通柱状图。使用同一组量级并打乱日期和画法次序。可以选「销量最高」或「增量最大」。后者特意让销量最高日与增量最大日分开。图中保留日期，去掉数值、重点和答案。
+[进入试读](https://9963kk.github.io/sayfig/features/#composition/books-overview-blind)，点击「试读一下」。每轮包含六种构图和一张普通柱状图。使用同一组量级并打乱日期和画法次序。可以选「销量最高」或「增量最大」。后者特意让销量最高日与增量最大日分开。图中保留日期，去掉数值、重点和答案。
 
 答题后另行记录是否愿意再看，可跳过。用时从内容绘制后开始，切到后台的时间会扣除。结果只留在当前窗口，可下载 JSON。参考[关于可视化记忆的研究介绍](https://seas.harvard.edu/news/what-makes-data-visualization-memorable)，本实验分开记录读对、用时和个人喜好。它不测试长期记忆。
 

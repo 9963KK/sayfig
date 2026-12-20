@@ -2,6 +2,7 @@ import { period, readFacts, type Facts } from './facts.js';
 import { isTotal, isRate, sequence, shareProblem } from './relations.js';
 import { validateSpec } from './tool.js';
 import { calculateMetric, requestedMetric, wantsRawTrend, wantsMinimum, intervalOf, changeFocus, emphasis, asksForDrop, type Analysis, type Metric, type Interval, type Focus } from './metrics.js';
+import { comparePeriods, periodSummary, type PeriodComparison } from './compare.js';
 import { rateFormatter } from './text.js';
 import type { BlockSpec } from './types.js';
 
@@ -22,6 +23,8 @@ type Source = 'data' | 'question' | 'answer' | 'none';
 export type Decision = { intent: Intent; source: Source; reason: string;
   analysis?: Analysis; /** May differ from analysis.metric for a combined question. */
   displayedMetric?: Metric; choices?: Metric[]; focus?: Focus;
+  /** Named together with a request for three separate maxima, on the same periods. */
+  comparison?: PeriodComparison;
   /** Highlighted indices into analysis.points, including ties and empty selections. */
   selected?: number[];
 } & (
@@ -131,6 +134,20 @@ function numeric(data:Facts, source:Source, requested:Intent|undefined, question
   const measure = data.measure ?? (isRate(question+'\n'+answer) && /[%％]/.test(unit) ? 'rate':undefined);
   const values = {items:series,...(unit?{unit}:{}),...(relation?{relation}:{}),...(measure?{measure}:{})};
   const metric = explicit ?? requestedMetric(question);
+  // A request for all three maxima is different from an unspecified kind
+  // of growth. Keep a single time axis and the evidence for all three.
+  if (metric==='ambiguous'&&!range&&['trend','compare'].includes(intent)&&
+      /(?:原始?值|原始数据|销量)\s*[、，,和与及]\s*增量\s*[、，,和与及]\s*(?:环比)?增长率/.test(question)&&
+      /(?:各自|分别|哪|最).{0,14}最[高大多]/.test(question)&&
+      !/还是|或者|二选一|同比|年化|仅看|不看|不要|最低|最少|最小/.test(question)) {
+    const comparison=comparePeriods(data);
+    if (!comparison.ok) return clarify(intent,source,comparison.reason);
+    const original=calculateMetric(data,'value');
+    if (!original.ok) return clarify(intent,source,original.reason);
+    const block={...values,type:'trend',relation:'ordered',measure:'value',focus:'none'};
+    return {...draw('trend',source,periodSummary(comparison),block),
+      analysis:original.analysis,displayedMetric:'value',comparison,focus:'none'};
+  }
   if (metric==='ambiguous') return {...clarify('compare',source,'要比较多了多少，还是相对上期增长了百分之几？'),
     choices:['delta','growthRate']};
   if (metric && metric!=='value') {
