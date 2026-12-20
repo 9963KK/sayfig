@@ -14,6 +14,18 @@
 
 In Sayfig, a picture takes shape as the AI answers. Drawing on painting and editorial design, we explore how the right composition can bring out both the meaning and the beauty in the information itself.
 
+## Where does the light return?
+
+> When she left, the light was still on. The rain stopped. She turned back and saw a single square of light in the window.
+
+The light returns in the last sentence. Read the passage aloud and you may notice something else. The middle sentence is much shorter. In the original Chinese, it takes just three characters.
+
+[![Windows light up in the first and last panels. Below, three fans open by one fold per character, eight, three and twelve.](docs/reading-guide.png)](https://9963kk.github.io/sayfig/features/#read-passage/echo-panels-pair)
+
+[Read the panels alongside the fans](https://9963kk.github.io/sayfig/features/#read-passage/echo-panels-pair) · [Find the word in a panel and a landscape](https://9963kk.github.io/sayfig/features/#read-passage/echo-panels-forms) · [How the drawing is chosen (中文)](docs/READING.zh-CN.md)
+
+Choose a fan to see the same sentence in the other drawing. Edit the middle sentence and both views change together. You can save the pair as a single PNG.
+
 ## One magazine, three ways to read it
 
 Where does a rejected draft go next? Which desk handles illustrations? Who works directly with the editor? A return lane, a branch and a link each tell a different story.
@@ -58,7 +70,7 @@ The [design notes](docs/COMPOSITION.zh-CN.md) explain what each mark encodes. Ru
 | “I need to present this analysis at a meeting.” | Turns the same content into a document, dashboard, magazine spread or slide deck without fetching the data again. |
 | “Turn six months of reading into a bouquet.” | A custom renderer draws one flower per month. Size encodes reading volume, with the exact page count underneath. |
 
-[Explore 23 built-in components](docs/FEATURES.zh-CN.md) · [Preview layouts and themes](https://9963kk.github.io/sayfig/features/) · [See how the flowers and mosaics are drawn](src/chat/graphics.mjs)
+[Explore 24 built-in components](docs/FEATURES.zh-CN.md) · [Preview layouts and themes](https://9963kk.github.io/sayfig/features/) · [See how the flowers and mosaics are drawn](src/chat/graphics.mjs)
 
 ## How much, how many more, or how fast?
 

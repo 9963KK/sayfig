@@ -1,4 +1,5 @@
 import { chartEmphasis } from './metrics.js';
+import { readingComponent } from './reading-figure.js';
 import { VISUALS } from './visuals.js';
 // 画布能用的组件。每个组件自己说清楚三件事：给模型的用法（usage）、最终参数的字段规则（schema）、怎么画（render）。
 // 加一个组件只需要在这里加一项：工具说明、校验、渲染都会自动跟上（样式在 styles.ts）。
@@ -192,6 +193,7 @@ export const COMPONENTS: GenComponent[] = [
       return `<button type="button" class="act"${l.site ? ` data-open="${c.esc(l.site)}"` : x.ask ? ` data-ask="${c.esc(x.ask)}"` : ''}>${c.esc(x.label ?? x.ask)}</button>`;
     }).join('')}</div>`,
   },
+  readingComponent,
   ...VISUALS,
 ];
 

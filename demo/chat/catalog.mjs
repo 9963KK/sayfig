@@ -6,7 +6,7 @@ import {dismissPicker} from './picker.mjs';
 
 // One instance per chat, kept alive so a reader can close the catalog and
 // come back to the same filter, example, scroll position and edited inputs.
-export function bindCatalog(apply,inspect,inspectGraph){
+export function bindCatalog(apply,inspect,inspectGraph,inspectMaterial){
   const dialog=document.querySelector('#feature-dialog');
   const content=dialog.querySelector('.dialog-content');
   let view,back;
@@ -46,9 +46,14 @@ export function bindCatalog(apply,inspect,inspectGraph){
       applyStyle:id=>complete(()=>graph.applyStyle(id))
     });
     const jump=dialog.querySelector('.jump-diagram');
-    jump.hidden=!graph;
-    jump.textContent=graph?'本轮'+kindNames[graph.kind]+'图 ↓':'';
-    jump.onclick=graph?()=>view.locate('#map-'+graph.kind,true):null;
+    const material=inspectMaterial?.();
+    view.setMaterial(material&&{
+      ...material,apply:view=>complete(()=>material.apply(view)),
+      save:(answer,q)=>complete(()=>material.save(answer,q))
+    });
+    jump.hidden=!graph&&!material;
+    jump.textContent=material?'本轮原文 ↓':graph?'本轮'+kindNames[graph.kind]+'图 ↓':'';
+    jump.onclick=material?()=>view.locate('#read-'+material.block.subject,true):graph?()=>view.locate('#map-'+graph.kind,true):null;
     const source=inspect();
     view.setCurrent(source&&{
       turn:source.turn,data:source.data,reading:source.reading,
@@ -76,8 +81,11 @@ export function bindCatalog(apply,inspect,inspectGraph){
       open(button);
     };
   }
-  return {clear(){
+  return {read(button){
+    open(button);
+    dialog.querySelector('.jump-diagram').click();
+  },clear(){
     dialog.querySelector('.jump-diagram').onclick=null;
-    view?.setCurrent(undefined,true);view?.setGraph();
+    view?.setCurrent(undefined,true);view?.setGraph();view?.setMaterial();
   }};
 }

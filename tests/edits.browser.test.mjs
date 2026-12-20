@@ -2236,3 +2236,383 @@ test('a dependency branch is readable in chat, the current drawing and the servi
   assert.ok(await section.evaluate(e=>e.scrollWidth<=e.clientWidth+1));
   assert.equal(questions.length,1);
 });
+
+test('source figures receive complete rows only, retain unaffected nodes and recover from cancelled updates',async t=>{
+  const p=await browser.newPage({reducedMotion:'reduce'});
+  t.after(()=>p.close());
+  p.on('pageerror',e=>errors.push(e.message));
+  await p.setContent('<article style="width:690px"></article>');
+  await p.addScriptTag({path:fileURLToPath(new URL('../dist/sayfig-chat.global.js',import.meta.url))});
+  const result=await p.evaluate(async()=>{
+    const changes=[];
+    const message=Sayfig.mountMessage(document.querySelector('article'),{onViewChange:(i,v)=>changes.push([i,v])});
+    const board=message.board,root=board.shadowRoot,stream=message.begin();
+    const state=()=>[root.querySelectorAll('.sf-reading [data-record]').length,board.dataset.lines??'',!!root.querySelector('figcaption strong')];
+    const states=[];
+    const feed=text=>{stream.write(text);stream.flush();states.push(state())};
+    feed('{"blocks":[{"type":"reading","id":"source","subject":"schedule","lens":"overlap","items":[{"text":"朗读 09:00-10:00"');
+    feed('}');
+    const first=root.querySelector('[data-record="0"]');
+    feed(',{"text":"创作 09:30-10:30 在书房，雨天取消"');
+    feed('},{"text":"手工 10:20-11:10 在礼堂，雨天照常"}]},{"type":"text","text":"说明保留。"}]}');
+    stream.finish();
+    states.push(state());
+    const stable=first===root.querySelector('[data-record="0"]');
+    const evidence=()=>[root.querySelector('output')?.textContent,
+      [...root.querySelectorAll('[data-linked]')].map(n=>n.dataset.record),
+      root.querySelector('[aria-pressed=true]')?.dataset.record];
+    const middle=root.querySelector('[data-record="1"]');
+    middle.focus();
+    middle.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true}));
+    const inspected=evidence();
+    middle.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}));
+    const dismissed=evidence();
+    first.click();
+    const direct=evidence();
+    const prose=root.querySelector('.text');
+    const before=JSON.stringify(message.snapshot);
+    const controls=board.querySelector('[data-reading-controls]').shadowRoot;
+    const selector=controls.querySelector('button[data-lens=rain]');
+    selector.focus();selector.click();
+    const focus=controls.activeElement?.dataset.lens;
+    message.setView('source',{reading:{form:'proof'}});
+    let rejected=0;
+    for(const [id,view] of [[0,{chart:'columns'}],[0,{style:'swiss'}],[0,{reading:{lens:'rhythm'}}],[1,{reading:{lens:'source'}}]]){
+      try{message.setView(id,view)}catch{rejected++}
+    }
+    const raw=before===JSON.stringify(message.snapshot);
+    const kept=prose===root.querySelector('.text');
+    const interim=message.begin();
+    interim.write('{"blocks":[{"type":"reading","subject":"voices","items":[{"text":"甲：好。"}');
+    interim.flush();states.push(state());
+    interim.retry();
+    const retry=root.querySelector('.sf-reading')?.dataset.form;
+    interim.cancel();
+    const restored=message.readings[0].form;
+    const png=await message.toPNG({block:'source',width:410,scale:1});
+    const bitmap=await createImageBitmap(png);
+    const dim=[bitmap.width,bitmap.height];
+    bitmap.close();
+    const canvas=board.snapshot.blocks[0];
+    message.destroy();
+    return {states,raw,stable,kept,focus,rejected,retry,restored,dim,changes,inspected,dismissed,direct,form:canvas.form};
+  });
+  assert.deepEqual(result.states,[[0,'',false],[1,'1',false],[1,'1',false],[3,'3',false],[3,'',true],[1,'1',false]]);
+  assert.ok(result.raw&&result.stable&&result.kept,JSON.stringify(result));
+  assert.equal(result.focus,'rain');
+  assert.match(result.inspected[0],/创作 09:30-10:30 在书房，雨天取消\n09:30–10:00 与朗读时间重叠。10:20–10:30 与手工时间重叠/);
+  assert.deepEqual(result.inspected.slice(1),[['0','2'],'1']);
+  assert.deepEqual(result.dismissed,['',[],undefined]);
+  assert.deepEqual(result.direct.slice(1),[['1'],'0']);
+  assert.equal(result.rejected,4);
+  assert.equal(result.retry,'proof');
+  assert.equal(result.restored,'proof');
+  assert.equal(result.form,'proof');
+  assert.equal(result.dim[0],410);
+  assert.ok(result.dim[1]>160);
+  assert.deepEqual(result.changes,[[0,{reading:{lens:'rain',form:'arcade'}}],[0,{reading:{lens:'rain',form:'proof'}}]]);
+});
+
+test('source geometry, tick marks, hatching and captions fit on phones and desktop',async t=>{
+  const p=await browser.newPage({reducedMotion:'reduce'});
+  t.after(()=>p.close());
+  p.on('pageerror',e=>errors.push(e.message));
+  const {materialPrompt,materials}=await import('../demo/catalog/readings.mjs');
+  await p.setContent('<article></article>');
+  await p.addScriptTag({path:fileURLToPath(new URL('../dist/sayfig-chat.global.js',import.meta.url))});
+  const result=await p.evaluate(async prompts=>{
+    const problems=[],host=document.querySelector('article');
+    await document.fonts.ready;
+    let n=0;
+    for(const q of prompts){
+      const decision=Sayfig.understand({question:q}),block=decision.block;
+      const m=Sayfig.mountMessage(host);
+      m.render({blocks:[block]});
+      for(const lens of decision.reading.lenses){
+        for(const form of Sayfig.planReading(block,{lens}).forms){
+          m.setView(0,{reading:{lens,form}});
+          for(const width of [291,344,519,780]){
+            host.style.width=width+'px';
+            n++;
+            const root=m.board.shadowRoot,fig=root.querySelector('.sf-reading');
+            const box=fig.getBoundingClientRect();
+            const fail=part=>problems.push([lens,form,width,part]);
+            if(fig.dataset.lens!==lens||fig.dataset.form!==form)fail('unexpected form');
+            if(host.scrollWidth>width+1||fig.scrollWidth>fig.clientWidth+1)fail('width');
+            for(const el of fig.querySelectorAll('[data-record],time,.rd-rail,[data-slot],[data-shared],svg,figcaption')){
+              const b=el.getBoundingClientRect();
+              if(!b.width&&!b.height)continue;
+              if(b.top<box.top-1||b.bottom>box.bottom+1||b.right>box.right+1||b.left<box.left-1)fail('outside '+el.nodeName);
+              if(el.closest('.rd-axis')&&el.tagName==='TIME'){
+                const text=document.createRange();
+                text.selectNodeContents(el);
+                if(text.getClientRects().length>1)fail('broken axis text');
+              }
+            }
+            const ranges=[...fig.querySelectorAll('.rd-rail [data-shared]')];
+            if(lens==='overlap'&&ranges.length!==2)fail('lost overlap');
+            if(lens==='overlap'&&ranges.length===2){
+              const a=ranges[0].getBoundingClientRect(),b=ranges[1].getBoundingClientRect();
+              if(Math.abs(form==='overprint'?a.x-b.x:a.y-b.y)>.51)fail('misaligned timing');
+            }
+            const caption=fig.querySelector('figcaption').getBoundingClientRect();
+            if([...fig.querySelectorAll('.rd-rail')].some(el=>el.getBoundingClientRect().bottom>caption.top))fail('caption collision');
+          }
+        }
+      }
+      m.destroy();
+    }
+    return {problems,n};
+  },Object.keys(materials).map(materialPrompt));
+  assert.deepEqual(result.problems,[]);
+  assert.ok(result.n>=128);
+});
+
+test('a reply opens its editable source inside the existing catalog, then retains edits as a separate, undoable turn',async t=>{
+  const {materials,materialPrompt}=await import('../demo/catalog/readings.mjs');
+  const original={blocks:[{type:'text',id:'caption',text:'这是模型保留的说明。'}]};
+  const {p,questions,submit,turns}=await joinedChat(t,[original]);
+  await p.goto(chatUrl);
+  await submit(materialPrompt('schedule'));
+  const first=p.locator('#messages .turn').first();
+  const prose=await first.locator('gen-board .text').elementHandle();
+  assert.equal(questions.length,1);
+  assert.equal(questions[0].reading,'source-v1');
+  assert.equal(questions[0].search,true);
+  assert.equal(await first.locator('[data-reading-controls]').count(),1);
+  assert.equal(await first.locator('gen-board [data-kind=chart]').count(),0);
+  await first.locator('button[data-lens=venue]').click();
+  await first.locator('button[data-form=timetable]').click();
+  assert.ok(await prose.evaluate(n=>n.isConnected));
+  assert.equal((await turns())[0].readings[0].form,'timetable');
+  assert.deepEqual((await turns())[0].page,original);
+  await submit(materials.schedule.example);
+  assert.equal((await turns()).length,2);
+  assert.equal(questions.length,1);
+  assert.equal((await turns())[1].reading,'apply');
+  await p.click('.undo-local');
+  assert.equal((await turns()).length,1);
+  await first.getByRole('button',{name:'试改原文'}).click();
+  const root=p.locator('#feature-dialog #read-schedule');
+  await root.getByRole('button',{name:'本轮原文'}).waitFor();
+  await root.locator('button[data-lens=rain]').click();
+  await root.getByRole('button',{name:'应用到本轮画布'}).click();
+  assert.equal(await first.locator('.sf-reading').getAttribute('data-form'),'arcade');
+  await first.getByRole('button',{name:'试改原文'}).click();
+  await root.getByRole('textbox',{name:'本地追问或修改'}).fill(materials.schedule.example);
+  await root.getByRole('button',{name:'在图上试'}).click();
+  await root.getByRole('button',{name:'作为新一轮保留'}).click();
+  assert.equal((await turns()).length,2);
+  assert.equal(questions.length,1);
+  await p.reload();
+  await p.locator('#saved button').first().click();
+  assert.equal(await p.locator('.sf-reading').count(),2);
+  await p.click('.undo-local');
+  assert.equal(await first.locator('.sf-reading').getAttribute('data-lens'),'rain');
+  await submit('请分析现在的天气。');
+  assert.equal(questions.length,2);
+  assert.equal(questions[1].reading,undefined);
+});
+
+test('showing the drawing first, inspecting the evidence and reopening a reference point stay inside the existing catalog',async t=>{
+  const {p,questions}=await joinedChat(t);
+  await p.setViewportSize({width:367,height:868});
+  await p.goto(chatUrl+'features/#read-passage/alt-rhythm-fans');
+  const row=p.locator('#read-passage');
+  const figure=row.locator('.sf-reading');
+  assert.equal(await figure.getAttribute('data-form'),'fans');
+  const count=await figure.locator('[data-leaf]').count();
+  await row.getByRole('button',{name:'先看图'}).click();
+  assert.equal(await figure.locator('figcaption strong').isVisible(),false);
+  assert.equal(await figure.locator('.rd-fans p').first().isVisible(),false);
+  assert.equal(await figure.locator('[data-leaf]').count(),count);
+  await row.locator('[data-emphasis=longest]').click();
+  assert.ok(await figure.locator('[data-record="3"]').getAttribute('data-hit')!==null);
+  await row.getByRole('button',{name:'揭开答案'}).click();
+  assert.ok(await figure.locator('figcaption strong').isVisible());
+  assert.match(await figure.locator('figcaption strong').innerText(),/^第 4 句最长/);
+  await row.locator('[data-reading-controls] summary').click();
+  assert.deepEqual(await row.locator('[data-reading-controls] dt').allTextContents(),['原文','重点','读图','构图']);
+  await row.locator('button[data-form=stamps]').click();
+  assert.ok(await row.locator('[data-reading-controls] dl').isVisible());
+  await row.locator('button[data-lens=echo]').click();
+  await row.locator('button[data-form=scroll]').click();
+  assert.equal(await row.locator('[data-occurrence]').count(),3);
+  await row.locator('svg [data-rail="3"]').click();
+  assert.match(await figure.locator('output').innerText(),/出现 2 次/);
+  await row.getByRole('button',{name:'先看图'}).click();
+  assert.equal(await figure.locator('output').innerText(),'');
+  assert.ok(await row.evaluate(r=>r.scrollWidth<=r.clientWidth+1));
+  await p.goto(chatUrl+'features/#read-directions/around-rose');
+  const reference=p.locator('#read-directions');
+  await reference.locator('button[data-anchor="书店"]').click();
+  assert.ok(p.url().endsWith('/around-rose-p1'),p.url());
+  await p.reload();
+  assert.equal(await reference.locator('button[data-anchor="书店"]').getAttribute('aria-pressed'),'true');
+  assert.equal(await reference.locator('.sf-reading [data-record]').count(),2);
+  await reference.locator('.sf-reading [data-record="0"]').press('Space');
+  assert.match(await reference.locator('.sf-reading output').innerText(),/书店在广场东侧。[\s\S]+广场在书店西侧/);
+  await reference.locator('button[data-form=signs]').click();
+  assert.equal(await reference.locator('.sf-reading output').innerText(),'');
+  assert.equal(questions.length,0);
+});
+
+test('an explicitly requested draft travels from the catalog to chat without claiming to be supplied evidence',async t=>{
+  const {creativePrompts}=await import('../demo/catalog/readings.mjs');
+  const draft={type:'reading',id:'draft',subject:'passage',lens:'echo',motif:'灯',origin:'draft',
+    items:['巷子里有灯。','晚风微凉。','我推开了门。','家里的灯刚好亮起。'].map(text=>({text}))};
+  const {p,questions,turns,submit}=await joinedChat(t,[{blocks:[draft]}]);
+  await p.goto(chatUrl+'features/#read-passage');
+  const section=p.locator('#read-passage');
+  await section.getByRole('button',{name:'让 AI 写一段'}).click();
+  await p.waitForSelector('#input');
+  assert.equal(await p.inputValue('#input'),creativePrompts['read-passage'].text);
+  assert.equal(questions.length,0);
+  assert.match(await p.locator('#local-mode').innerText(),/逐句创作/);
+  await p.click('#send');
+  await p.waitForSelector('.turn .message-actions');
+  assert.equal(questions.length,1);
+  assert.equal(questions[0].reading,'passage-v1');
+  assert.equal(questions[0].search,true);
+  const first=p.locator('.turn').first();
+  assert.match(await first.locator('.byline').innerText(),/AI 拟稿/);
+  const figure=p.locator('.turn .sf-reading').last();
+  assert.match(await figure.locator('figcaption').innerText(),/创作草稿/);
+  assert.equal(await figure.locator('[data-record]').count(),4);
+  await submit('把第二句改为「远处的灯也亮了。」');
+  assert.equal(questions.length,1);
+  assert.equal((await turns()).at(-1).page.blocks[0].origin,'draft');
+  assert.match(await figure.locator('figcaption').innerText(),/出现 3 次/);
+});
+
+test('an explicit writing request reserves empty places and keeps the first complete illustration still as the rest arrive',async t=>{
+  const p=await browser.newPage({reducedMotion:'reduce'});
+  t.after(()=>p.close());
+  p.on('pageerror',e=>errors.push(e.message));
+  await p.setContent('<article style="width:760px"></article>');
+  await p.addScriptTag({path:fileURLToPath(new URL('../dist/sayfig-chat.global.js',import.meta.url))});
+  const {creativePrompts}=await import('../demo/catalog/readings.mjs');
+  const result=await p.evaluate(question=>{
+    const m=Sayfig.mountMessage(document.querySelector('article'),{previewQuestion:true,context:{question}});
+    const board=m.board,root=board.shadowRoot;
+    const stream=m.begin();
+    const inspect=()=>[board.dataset.preview,board.dataset.expectedLines,board.dataset.lines,
+      root.querySelectorAll('.sf-reading [data-record]').length,root.querySelectorAll('.rd-writing i').length,!!root.querySelector('figcaption strong')];
+    const out=[inspect()];
+    const prefix='{"blocks":[{"type":"reading","subject":"passage","lens":"echo","motif":"灯","origin":"draft","items":[{"text":"灯，亮起来了。"';
+    stream.write(prefix);stream.flush();out.push(inspect());
+    const ghostWidth=root.querySelector('.rd-writing i').getBoundingClientRect().width;
+    stream.write('}');stream.flush();out.push(inspect());
+    const first=root.querySelector('[data-record="0"]');
+    const sizes=[ghostWidth,first.getBoundingClientRect().width];
+    for(const line of ['小巷很窄。','脚步声远了。','家里的灯还亮着。']){
+      stream.write(','+JSON.stringify({text:line}));stream.flush();
+      sizes.push(first.getBoundingClientRect().width);
+    }
+    stream.write(']}]}');stream.finish();out.push(inspect());
+    sizes.push(first.getBoundingClientRect().width);
+    const same=first===root.querySelector('[data-record="0"]');
+    m.destroy();
+    const retry=Sayfig.mountMessage(document.querySelector('article'),{previewQuestion:true,context:{question}});
+    const s=retry.begin();
+    s.write(prefix+'}');s.flush();
+    s.retry();
+    const n=retry.board.shadowRoot.querySelectorAll('.rd-writing i').length;
+    s.cancel();
+    const end=[retry.board.dataset.expectedLines,retry.board.shadowRoot.querySelector('.rd-writing')];
+    retry.destroy();
+    return {out,sizes,same,n,end};
+  },creativePrompts['read-passage'].text);
+  assert.deepEqual(result.out,[
+    ['writing','4',undefined,0,4,false],['writing','4',undefined,0,4,false],
+    ['response','4','1',1,0,false],[undefined,undefined,undefined,4,0,true]
+  ]);
+  assert.ok(result.same&&Math.max(...result.sizes)-Math.min(...result.sizes)<1,JSON.stringify(result));
+  assert.equal(result.n,4);
+  assert.deepEqual(result.end,[undefined,null]);
+});
+
+test('a paired reading links only corresponding source rows, streams together, exports both and sends no requests',async t=>{
+  const {p,questions}=await joinedChat(t);
+  await p.setViewportSize({width:1360,height:1050});
+  await p.goto(chatUrl+'features/#read-passage/echo-panels-pair');
+  const row=p.locator('#read-passage');
+  const figure=row.locator('.sf-reading');
+  const left=figure.first(),right=figure.nth(1);
+  const forms=()=>figure.evaluateAll(rows=>rows.map(el=>el.dataset.form));
+  const button=name=>row.getByRole('button',{name,exact:true});
+  await right.waitFor();
+  await p.evaluate(()=>document.fonts.ready);
+  assert.deepEqual(await forms(),['panels','fans']);
+  const heights=await figure.evaluateAll(rows=>rows.map(el=>[...el.querySelectorAll('[data-record]')].map(x=>x.getBoundingClientRect().y)));
+  assert.equal(heights[0].length,3);
+  assert.ok(heights[0].every((y,i)=>Math.abs(heights[1][i]-y)<1),JSON.stringify(heights));
+  const leaves=()=>right.locator('[data-record="1"] [data-leaf]').count();
+  const edit=row.getByRole('textbox',{name:'本地追问或修改'});
+  assert.equal(await leaves(),3);
+  await button('在图上试').click();
+  assert.deepEqual(await forms(),['panels','fans']);
+  assert.equal(await leaves(),7);
+  assert.equal(await left.locator('[data-word-mark]').count(),3);
+  assert.equal(await left.locator('[data-record="1"] [data-scene]').getAttribute('data-scene'),'rain');
+  await edit.fill('把第二句改为「她沿着湿漉漉的石板路慢慢地往前走，直到远处那盏小小的灯也渐渐亮了起来。」');
+  await button('在图上试').click();
+  assert.deepEqual(await forms(),['panels','stamps']);
+  assert.equal(await left.locator('[data-record="1"] [data-scene]').getAttribute('data-scene'),'lane');
+  assert.equal(await right.locator('[data-record="1"] [data-print]').count(),33);
+  const stamps=await figure.evaluateAll(rows=>rows.map(el=>[...el.querySelectorAll('[data-record]')].map(x=>x.getBoundingClientRect().y)));
+  assert.ok(stamps[0].every((y,i)=>Math.abs(stamps[1][i]-y)<1),JSON.stringify(stamps));
+  await button('撤销').click();
+  assert.deepEqual(await forms(),['panels','fans']);
+  assert.equal(await leaves(),7);
+  await button('撤销').click();
+  assert.equal(await leaves(),3);
+  await left.locator('[data-record="1"]').press('Enter');
+  for(const el of [left,right])assert.match(await el.locator('output').innerText(),/雨停了/);
+  await right.locator('[data-record="1"]').press('Escape');
+  assert.equal(await left.locator('output').innerText(),'');
+  await button('先看图').click();
+  assert.equal(await figure.locator('figcaption strong:visible').count(),0);
+  await button('揭开答案').click();
+  await button('同题换画法').click();
+  assert.ok(p.url().endsWith('/echo-panels-forms'),p.url());
+  assert.deepEqual(await forms(),['panels','scroll']);
+  await right.locator('svg [data-rail="2"]').click();
+  assert.match(await left.locator('output').innerText(),/回头看/);
+  await button('设为主图').click();
+  assert.deepEqual(await forms(),['scroll','panels']);
+  await button('逐行播放').click();
+  assert.equal(await button('下载双图').isDisabled(),true);
+  const counts=await figure.evaluateAll(rows=>rows.map(r=>r.querySelectorAll('[data-record]').length));
+  assert.ok(counts[0]>0&&counts[0]===counts[1]);
+  await button('停止播放').click();
+  assert.deepEqual(await forms(),['scroll','panels']);
+  assert.equal(await figure.locator('[data-record]').count(),6);
+  const download=p.waitForEvent('download');
+  await button('下载双图').click();
+  const file=await download;
+  assert.equal(file.suggestedFilename(),'sayfig-passage-pair.png');
+  const bytes=await readFile(await file.path());
+  assert.equal(bytes.readUInt32BE(16),1230);
+  assert.ok(bytes.readUInt32BE(20)>1000);
+  await row.getByText('查看或替换原文',{exact:true}).click();
+  await row.getByRole('textbox',{name:'原文内容'}).fill('她走进夜色。灯在巷口晃了晃。她又回过头。');
+  await button('按原文重画').click();
+  assert.deepEqual(await forms(),['scroll','panels']);
+  for(const el of [left,right])assert.match(await el.locator('figcaption strong').innerText(),/见第 2 句/);
+  assert.ok(!p.url().includes(encodeURIComponent('夜色')));
+  await button('撤销').click();
+  await button('换个重点').click();
+  await p.setViewportSize({width:353,height:869});
+  assert.ok(await row.evaluate(e=>e.scrollWidth<=e.clientWidth+1));
+  await button('收起对照').click();
+  assert.equal(await figure.count(),1);
+  await p.goto(chatUrl+'features/#read-directions/around-rose-p1-pair');
+  const both=p.locator('#read-directions .sf-reading');
+  await both.nth(1).locator('[data-record="0"]').click();
+  assert.match(await both.first().locator('output').innerText(),/方位反转|方向反转/);
+  await both.nth(1).locator('[data-record="2"]').click();
+  assert.equal(await both.first().locator('output').innerText(),'');
+  assert.ok((await both.nth(1).locator('output').innerText()).includes('河岸'));
+  assert.equal(questions.length,0);
+});

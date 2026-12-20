@@ -1,6 +1,7 @@
 // 画布的渲染引擎：拿到（可能还没生成完的）参数，按组件画出来，用 morph 只更新变化的部分。
 // 流式中：空的块显示骨架；正在写的那段文字末尾有一个光标；内容变长时跟着往下滚（访客往上翻过就不打扰）。
 // 新出现的块和条目播放出现动画（同一批依次错开）。
+import { bindReading } from './reading-evidence.js';
 import { createComposer, type Panel } from './layouts.js';
 import { bindBlock } from './data.js';
 import { morph } from './morph.js';
@@ -28,6 +29,7 @@ export function createEngine(root: HTMLElement, opts: EngineOptions = {}) {
   const heading = document.createElement('h2');
   heading.className = 'title';
   const composer = createComposer(root, heading);
+  bindReading(root);
 
   function paint(s: BoardSpec, isLive: boolean) {
     const panels: Panel[] = [];

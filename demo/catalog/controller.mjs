@@ -1,3 +1,5 @@
+import {creativePrompts} from './readings.mjs';
+import {mountReadingTrial} from './reading-trial.mjs';
 import {mountStructureTrial} from './structure-trial.mjs';
 import {mountMessage} from '../../dist/chat.js';
 import {sharedSeries,trialSeries} from './series.mjs';
@@ -11,7 +13,7 @@ import { illustration, mark } from './marks.mjs';
 export function mountCatalog(root, {useDraft}={}){
   const $=s=>root.querySelector(s);
   const embedded=root!==document;
-  let graph,example=sharedSeries(), sales=example, active, personal, trial, switcher, description;
+  let graph,material,example=sharedSeries(), sales=example, active, personal, trial, switcher, description;
   const site='https://9963kk.github.io/sayfig/features/';
   const share=(row,scene)=>'#'+row.id+(scene?'/'+scene:'');
   const repo = 'https://github.com/9963KK/sayfig/blob/main/';
@@ -22,7 +24,7 @@ export function mountCatalog(root, {useDraft}={}){
   const apiAnchors = {component:'内置组件', layout:'040-版式', theme:'030-风格和图表'};
   const all = sections.flatMap(section => section.rows);
   const count = kind => all.filter(row => row.kind === kind).length;
-  $('#intro').textContent = count('component')+' 种内置组件 · '+count('layout')+' 种版式 · '+count('theme')+' 套主题 · 6 种艺术构图';
+  $('#intro').textContent = count('component')+' 种内置组件 · '+count('layout')+' 种版式 · '+count('theme')+' 套主题 · 图表、关系与原文';
   $('#illustration').innerHTML = illustration();
 
   function add(parent,tag,text,cls) {
@@ -153,7 +155,8 @@ export function mountCatalog(root, {useDraft}={}){
   function preview(parent,row,entry) {
     const conversational=entry.section==='conversation';
     const structural=entry.section==='connections';
-    if(!conversational&&!structural)add(parent,'p',row.detail);
+    const fromWords=entry.section==='readings';
+    if(!conversational&&!structural&&!fromWords)add(parent,'p',row.detail);
     if(row.fields) {
       const fields=add(parent,'div',null,'fields');
       for(const field of row.fields) add(fields,'span',field);
@@ -174,6 +177,13 @@ export function mountCatalog(root, {useDraft}={}){
       });
       entry.trial=trial;
       stop=()=>trial?.pause?.();
+    }
+    if(fromWords){
+      const subject=row.id.slice(5);
+      entry.trial=mountReadingTrial(add(parent,'div',null,'try-here'),subject,{
+        current:material?.block.subject===subject?material:undefined,scene:entry.scene,onScene
+      });
+      stop=entry.trial.pause;
     }
     if(structural){
       const kind=row.id.slice(4);
@@ -204,12 +214,12 @@ export function mountCatalog(root, {useDraft}={}){
       if(attribute) add(parent,'code','<gen-board '+row.kind+'="'+row.id+'"></gen-board>');
       if(row.spec) snippet(parent,JSON.stringify(row.spec,null,2),' JSON');
     }
-    if(conversational||structural){
+    if(conversational||structural||fromWords){
       const actions=add(parent,'div',null,'handoff');
       const button=add(actions,'button','带入对话');
       const nextIndex=entry.group.rows.indexOf(row)+1;
       const nextRow=entry.group.rows[nextIndex];
-      if(nextRow&&!structural){
+      if(nextRow&&conversational){
         const next=add(actions,'button','接着试「'+nextRow.name+'」','continue');
         next.onclick=()=>{
           const carry=entry.trial?.shared===false;
@@ -245,13 +255,18 @@ export function mountCatalog(root, {useDraft}={}){
           if(error)hint.textContent=error;
         };
       }
+      const creative=fromWords&&creativePrompts[row.id];
+      if(creative){
+        const compose=add(actions,'button',creative.label,'continue');
+        compose.onclick=()=>{entry.stop?.();transfer({text:creative.text},creative.label)};
+      }
       const hint=add(actions,'span','带入后可编辑，确认发送才会提交。');
       hint.setAttribute('role','status');
-      button.onclick=async()=>{
-        const next=entry.trial?.draft();
+      button.onclick=()=>transfer(entry.trial?.draft(),row.name);
+      async function transfer(next,label){
         if(!next){hint.textContent='请先停止播放并检查输入的数据。';return}
         if(next.text.length>maxDraft){hint.textContent='内容较长，请将示例缩短到 '+maxDraft+' 个字符。';return}
-        const outcome=useDraft?.(next,row.name);
+        const outcome=useDraft?.(next,label);
         if(outcome===true)return;
         if(typeof outcome==='string'){hint.textContent=outcome;return}
         try{
@@ -388,7 +403,7 @@ export function mountCatalog(root, {useDraft}={}){
       query.value='';
       applyFilter();
     }
-    const changeScene=(scene||entry.section==='connections'&&!embedded)&&scene!==(entry.scene??'');
+    const changeScene=(scene||['connections','readings'].includes(entry.section)&&!embedded)&&scene!==(entry.scene??'');
     if(entry.trial&&(changeScene||personal&&!entry.trial.personal))releaseTrial(entry);
     if(scene)entry.scene=scene;
     entry.el.open=true;
@@ -424,6 +439,16 @@ export function mountCatalog(root, {useDraft}={}){
       next===trial?'四项沿用刚才的 '+next.items.length+' 期记录。试用不会改动对话原图。':group[0].group.note;
     for(const entry of group)if(entry.el.open)entry.stop=preview(entry.body,entry.row,entry);
   }
+  function setMaterial(source){
+    if(source?.view.turn===material?.view.turn&&JSON.stringify(source?.reading)===JSON.stringify(material?.reading))return;
+    const subjects=new Set([source?.block.subject,material?.block.subject]);
+    material=source;
+    for(const entry of entries){
+      if(entry.section!=='readings'||!subjects.has(entry.row.id.slice(5)))continue;
+      releaseTrial(entry);
+      if(entry.el.open)entry.stop=preview(entry.body,entry.row,entry);
+    }
+  }
   function setGraph(source){
     if(graph?.turn===source?.turn&&graph?.style===source?.style&&graph?.index===source?.index)return;
     const kinds=new Set([graph?.kind,source?.kind]);
@@ -447,5 +472,5 @@ export function mountCatalog(root, {useDraft}={}){
   }
   applyFilter();
   if(!embedded)locate();
-  return {locate,setCurrent,setGraph,pause(){for(const item of entries)item.stop?.()}};
+  return {locate,setCurrent,setGraph,setMaterial,pause(){for(const item of entries)item.stop?.()}};
 }

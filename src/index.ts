@@ -30,4 +30,14 @@ export { readStructure, structureLines, type Structure, type StructureKind, type
   type StructureNode, type Link, type Diagram } from './structure.js';
 export { structureNames, planStructure } from './structure-plan.js';
 export { planStructureEdit, type StructureEdit, type StructureEditPlan } from './structure-edit.js';
+export { readingEvidence, type ReadingEvidence } from './reading-evidence.js';
+export { readingView, explainReading, type ReadingRecommendation } from './reading-composition.js';
+export { revisionChain, type Revision } from './reading-revision.js';
+export { readDirection, directionsOf, type Directions, type Bearing, type Landmark } from './reading-direction.js';
+export { checkOptions, readAlternative, type Availability, type RequirementCheck, type CheckedAlternative } from './reading-options.js';
+export { planReading, alternateReading, readingForms, readingLenses, readEvent, readSpeech, sharedTimes,
+  type ReadingSubject, type ReadingLens, type LengthFocus, type ReadingForm, type ReadingView, type ReadingBlock,
+  type ReadingPlan, type ScheduleEvent, type SharedTime, type Speech } from './reading.js';
+export { materialBlock, readingFromQuestion, readingDraft, planReadingFollowUp, type MaterialInput,
+  type ReadingMatch, type ReadingFollowUp } from './material.js';
 export { planStructureQuery, type StructureTrace, type StructureQueryPlan } from './structure-query.js';

@@ -1,3 +1,5 @@
+import { readingFromQuestion, readingDraft, qualitativeQuestion } from './material.js';
+import { planReading, type ReadingSubject, type ReadingPlan } from './reading.js';
 import { period, readFacts, type Facts } from './facts.js';
 import { isTotal, isRate, sequence, shareProblem } from './relations.js';
 import { structureIntent } from './structure.js';
@@ -9,7 +11,7 @@ import { rateFormatter } from './text.js';
 import type { BlockSpec } from './types.js';
 
 export type { Facts, Observation } from './facts.js';
-export type Intent = 'trend' | 'compare' | 'share' | 'metrics' | 'progress' | 'flow' | 'tree' | 'network' | 'steps' | 'timeline' | 'text';
+export type Intent = ReadingSubject | 'trend' | 'compare' | 'share' | 'metrics' | 'progress' | 'flow' | 'tree' | 'network' | 'steps' | 'timeline' | 'text';
 export type InformationInput = {
   question: string;
   /** Completed plain text, never a partial delta. */
@@ -23,6 +25,7 @@ export type InformationInput = {
 };
 type Source = 'data' | 'question' | 'answer' | 'none';
 export type Decision = { intent: Intent; source: Source; reason: string;
+  reading?: ReadingPlan;
   analysis?: Analysis; /** May differ from analysis.metric for a combined question. */
   displayedMetric?: Metric; choices?: Metric[]; focus?: Focus;
   /** Named together with a request for three separate maxima, on the same periods. */
@@ -236,6 +239,15 @@ export function understand({question,answer='',data,metric,interval}:Information
   const requested = intentOf(question) ?? (metric || requestedMetric(question)?'compare':undefined);
   const text = (reason:string):Decision=>({action:'text',intent:'text',source:'none',reason});
   if (requested==='text') return text('这次需要直接给出文字或一个结果，保留原回答。');
+  if (!data && !metric && !interval) {
+    if(readingDraft(question))return text('等草稿逐条写出后，再按内容作图。');
+    const match=readingFromQuestion(question,answer);
+    if (match && (match.source==='question' || !/无法(?:核实|确认|确定|获取)|假设|虚构|模拟数据|仅为示例/.test(answer))) {
+      const {block,source}=match, reading=planReading(block)!;
+      return {action:'render',intent:block.subject,block,source,reading,selected:reading.selected,
+        reason:reading.summary||reading.guide};
+    }
+  }
   if (!data && /无法(?:核实|确认|确定|获取)|数据不(?:足|完整)|(?:仅为|以下为|假设|虚构)(?:示例|模拟|数据)|请(?:先)?(?:补充|提供)/.test(answer))
     return clarify(requested??'compare','none','回答提示信息尚未确认，请补充或核对数据。');
   if (data) return numeric(data,'data',requested,question,'',metric,interval);
@@ -276,6 +288,8 @@ export function understand({question,answer='',data,metric,interval}:Information
       return text('这些数值的用途不明确，保留原文。');
     return numeric(facts,q?'question':'answer',requested,question,answer,metric,interval);
   }
+  if (qualitativeQuestion(question) && !metric && !interval)
+    return text('保留原文中的语境和限定，等待能逐条核对的材料。');
   if (requested || visual.test(question))
     return clarify(requested??'compare','none','还缺少能直接绘制的记录，请提供名称、数值和单位。');
   return text('没有明确的比较、顺序或组成关系，直接阅读文字更清楚。');

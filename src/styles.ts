@@ -1,3 +1,7 @@
+import { revisionCSS } from './reading-revision-figure.js';
+import { directionCSS } from './reading-direction-figure.js';
+import { choiceCSS } from './reading-choice-figure.js';
+import { readingCSS } from './reading-styles.js';
 // <gen-board> 的样式：放在 Shadow DOM 里，和页面互不影响。
 // 颜色优先用页面的设计变量（--fg / --bg / --tile / --btn …，Shadow DOM 会继承），页面没有时用自带的浅色 / 深色默认值。
 export const CSS: string = /* css */ `
@@ -199,4 +203,5 @@ tbody tr.rt-enter { animation-name: in; }
   .stats {grid-template-columns: repeat(auto-fit,minmax(min(120px,100%),1fr))}
 }
 @media (prefers-reduced-motion: reduce) { .rt-enter, .tl::before, .bar s, .sk, .rt-caret::after, .dg-edge path, .tr-plot svg, .tr-pt { animation: none !important; } .dg-node { transition: none; } }
+${readingCSS + choiceCSS + directionCSS + revisionCSS}
 `;

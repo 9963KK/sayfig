@@ -5,9 +5,9 @@ const items=[12,18,9,23,15,28,21].map((value,i)=>({label:'周'+'一二三四五�
 const original={datasets:{ride:{items,unit:'km'}},blocks:[{id:'plot',type:'trend',dataRef:'ride'}]};
 test('visuals are part of both server and client contracts',()=>{
   assert.equal(CANVAS_THEMES.length,5);
-  assert.equal(new Set(COMPONENTS.map(x=>x.type)).size,23);
+  assert.equal(new Set(COMPONENTS.map(x=>x.type)).size,24);
   const show=makeGenTool();
-  for(const t of ['donut','segments','radar','columns','heatmap','progress','roadmap']){
+  for(const t of ['donut','segments','radar','columns','heatmap','progress','roadmap','reading']){
     assert.match(presenterPrompt(),new RegExp(t));
     assert.ok(show.inputSchema.properties.blocks.items.properties.type.enum.includes(t));
   }

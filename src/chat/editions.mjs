@@ -57,16 +57,20 @@ export function draw(board,spec,turn,final) {
   if(!final)board.flush();
   board.shadowRoot.querySelectorAll('.gb > .block').forEach((block,i)=>{
     const style=styles[i],plan=views[i]?.plan;
-    if(!style || !plan){
+    if(page.blocks[i]?.type==='reading'){
+      block.dataset.edition='reading';
+      delete block.dataset.artPreference;
+    }else if(!style || !plan){
       delete block.dataset.edition;
       delete block.dataset.artPreference;
       return;
+    }else{
+      const skin=plan.applied!=='original'?plan.applied:style==='original'||plan.mode==='fallback'?'auto':style;
+      if(block.dataset.edition!==skin)block.dataset.edition=skin;
+      block.dataset.artPreference=style;
+      if(!final&&plan.applied!=='original')enterMarks(board,block,i,skin);
+      if(final&&plan.structure)showStructureTrace(block,turn.traces?.[i]);
     }
-    const skin=plan.applied!=='original'?plan.applied:style==='original'||plan.mode==='fallback'?'auto':style;
-    if(block.dataset.edition!==skin)block.dataset.edition=skin;
-    block.dataset.artPreference=style;
-    if(!final&&plan.applied!=='original')enterMarks(board,block,i,skin);
-    if(final&&plan.structure)showStructureTrace(block,turn.traces?.[i]);
     if(final&&block.firstElementChild&&!block.querySelector('slot')){
       const slot=document.createElement('slot');
       slot.name='art-'+i;
@@ -151,13 +155,13 @@ export const editionCSS=structureCSS+`
   .block[data-edition=shanshui]{--edge:4px;--ground:#f6f1df;--print:#23504b}
   .block[data-edition=rhythm]{--ground:#fbf4de;--print:#244fa4}
   .block[data-edition=swiss]{--edge:0;--ground:#f7f6f1;--print:#d8331e}
-  .block[data-edition]:where(:not([data-edition=auto])){
+  .block[data-edition]:where(:not([data-edition=auto],[data-edition=reading])){
     --gb-accent:var(--print);--gb-ink:var(--print);--gb-tile:var(--ground);
     --serif:Georgia,"Songti SC","Noto Serif CJK SC",serif;
     padding:clamp(16px,3.4cqi,28px);border-radius:var(--edge,17px);background:var(--ground);
     color:#18231f;overflow:hidden
   }
-  .block[data-edition]:where(:not([data-edition=auto])):has(slot){padding-bottom:10px}
+  .block[data-edition]:where(:not([data-edition=auto],[data-edition=reading])):has(slot){padding-bottom:10px}
   .block[data-edition] slot{display:flex;justify-content:flex-end;gap:6px;flex-wrap:wrap;margin-top:9px}
   .block[data-type=trend] .trend,.block[data-type=columns] .visual{min-height:clamp(244px,36cqi,270px)}
   .block[data-type=trend] .tr-plot{height:clamp(184px,29cqi,220px);margin-top:14px}

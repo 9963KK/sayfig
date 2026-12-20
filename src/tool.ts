@@ -2,6 +2,7 @@
 // 流式过程中不校验（能画多少画多少）；参数完整后按每个组件的字段规则校验，有错就把具体哪一块哪个字段告诉模型，让它改了再画。
 import type { JSONSchema, ToolDef } from './schema.js';
 import { ToolError } from './schema.js';
+import { planReading } from './reading.js';
 import { diagramProblem } from './structure.js';
 import { validate } from './validate.js';
 import { bindBlock, datasetErrors, validName } from './data.js';
@@ -45,7 +46,8 @@ function fit(schema: JSONSchema | undefined, v: unknown, preserve = false): unkn
 /** 把一块按它的组件的字段规则修剪好（不认识的类型原样返回） */
 export function fitBlock(b: BlockSpec): BlockSpec {
   const comp = b && typeof b.type === 'string' ? REGISTRY.get(b.type) : undefined;
-  if (!comp) return b;
+  // Truncating a source clause could reverse a quoted condition or remove a cancellation.
+  if (!comp || b.type==='reading') return b;
   const { type, ...props } = b;
   const block:BlockSpec = { type, ...(fit(comp.schema, props) as object) };
   if (type && type!=='stats' && seriesTypes.has(type) && block.unit===undefined && Array.isArray(block.items)) {
@@ -77,6 +79,8 @@ export function validateBlock(b: BlockSpec, i: number, data?: BoardSpec['dataset
     if (comp.schema.properties?.id && id !== undefined) props.id = id;
     const errors = validate(comp.schema, props, path);
     if (!errors.length) {
+      if (bound.type==='reading' && !planReading(bound))
+        errors.push(path + ': check source rows, subject, lens, motif and form');
       const issue = diagramProblem(bound);
       if (issue) errors.push(path + ': ' + issue);
       const problem = seriesProblem(bound);

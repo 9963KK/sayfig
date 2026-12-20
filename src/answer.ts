@@ -1,3 +1,5 @@
+import { planReading } from './reading.js';
+import { readingFromQuestion, readingDraft, requestedForm } from './material.js';
 import { materializePage } from './data.js';
 import { period, readFacts, type Facts } from './facts.js';
 import { calculateMetric, requestedMetric, intervalOf, type Metric, type Interval } from './metrics.js';
@@ -19,7 +21,7 @@ export type AnswerPlan = {
   spec:BoardSpec;
   decision?:Decision;
   index?:number;
-  /** Shown to the reader if a provider contradicted explicitly supplied links. */
+  /** Shown to the reader if a provider contradicted supplied source material. */
   notice?:string;
 };
 
@@ -48,6 +50,7 @@ function asText(spec:BoardSpec,blocks:BlockSpec[]):BoardSpec {
   if (prose.length) return {blocks:prose};
   // When a provider ignored a text-only request, keep its numeric facts readable.
   const text=blocks.flatMap(b=>{
+    if(b.type==='reading')return planReading(b)?.lines??[];
     if(seriesTypes.has(b.type!))return b.items.map((x:Record<string,unknown>)=>x.label+' '+x.value+(x.unit??b.unit??''));
     const graph=readStructure(b);
     if(graph)return [...graph.nodes.map(n=>[n.group,n.label,n.note].filter(Boolean).join(' · ')),...structureLines(graph)];
@@ -94,9 +97,43 @@ export function planAnswer(spec:BoardSpec, context:AnswerContext, revised=false)
   const blocks=materializePage(spec).blocks??[];
   if (!blocks.length) return {spec};
   if (prefersText(question)) return {spec:asText(spec,blocks),decision:understand({question})};
+  if (!metric && !context.interval) {
+    const readers=blocks.flatMap((b,i)=>b.type==='reading'&&(!blockId||b.id===blockId)?[i]:[]);
+    // A host may return a reading alongside its prose, even if the question
+    // already supplied all the records. Use the input verbatim in this one
+    // slot. Do not rewrite history, merge two replies or undo an explicit patch.
+    if(!revised&&!blockId&&readers.length<=1&&readingFromQuestion(question)){
+      const decision=understand({question});
+      if(decision.action==='render'&&decision.reading){
+        if(!readers.length){
+          if(blocks.length>=10)return clarification(spec,'画布已满，请先拆分回答。');
+          return {spec:{...spec,blocks:[decision.block,...blocks]},index:0,decision};
+        }
+        const index=readers[0],given=blocks[index];
+        const block:BlockSpec={...decision.block,...(given.id?{id:given.id}:{})};
+        const changed=given.subject!==block.subject||
+          JSON.stringify(given.items?.map((item:{text:string})=>item.text))!==JSON.stringify(decision.reading.lines)||
+          JSON.stringify(given.requirements)!==JSON.stringify(block.requirements);
+        return {spec:{...spec,blocks:blocks.map((b,i)=>i===index?block:b)},index,decision:{...decision,block},
+          ...(changed?{notice:'回答里的材料和提问有出入。画布沿用你提供的原文，请对照核实。'}:{})};
+      }
+    }
+    if(readers.length===1){
+      const index=readers[0],input=blocks[index],reading=planReading(input);
+      if(reading){
+        const draft=!blockId&&!revised&&readingDraft(question)===reading.subject;
+        const form=draft&&requestedForm(question);
+        const block:BlockSpec=draft?{...input,origin:'draft',...(form&&reading.forms.includes(form)?{form}:{})}:input;
+        const projection=draft?{...spec,blocks:blocks.map((b,i)=>i===index?block:b)}:spec;
+        return {spec:projection,index,decision:{action:'render',block,reading:draft?planReading(block):reading,intent:reading.subject,
+          source:draft?'answer':'data',reason:reading.summary||reading.guide,selected:reading.selected}};
+      }
+    }
+  }
   if (blocks.every(b=>b.type==='text')) {
     const decision=understand({...context,answer:blocks.map(b=>b.text).join('\n')});
     if (decision.action!=='render') return {spec,decision};
+    if (decision.reading&&(blockId||revised)) return {spec};
     if (blocks.length>=10) return clarification(spec,'画布已满，请先拆分回答。');
     return {spec:{...spec,blocks:[...blocks,decision.block]},decision,index:blocks.length};
   }
@@ -188,6 +225,7 @@ export function questionPeriods({question:q,metric,blockId,interval}:AnswerConte
 export function questionPreview(context:AnswerContext) {
   if(context.blockId)return;
   const d=understand({question:context.question,metric:context.metric,interval:context.interval});
+  if(d.action==='render'&&d.source==='question'&&d.reading)return d.reading.form===d.reading.forms[0]?d.block:{...d.block,form:d.reading.form};
   if(d.action==='render'&&d.source==='question'&&structureTypes.has(d.block.type!))return d.block;
   if(d.action!=='render'||d.source!=='question'||d.intent==='metrics'||!seriesTypes.has(d.block.type!)||
     !Array.isArray(d.block.items)||d.block.items.length<2||d.block.relation==='metrics')return;
@@ -199,6 +237,16 @@ export function questionPreview(context:AnswerContext) {
  * echo arrives. Yield to the actual answer on disagreement or completion. */
 export function keepQuestionPreview(seed:BlockSpec,spec:BoardSpec):BoardSpec|undefined {
   const blocks=spec.blocks?.slice()??[];
+  if(seed.type==='reading'){
+    const readers=blocks.flatMap((b,i)=>b.type==='reading'?[i]:[]);
+    if(!readers.length&&blocks.length<10)return {...spec,blocks:[seed,...blocks]};
+    if(readers.length===1){
+      const i=readers[0];
+      blocks[i]={...seed,...(blocks[i].id?{id:blocks[i].id}:{})};
+      return {...spec,blocks};
+    }
+    return;
+  }
   if(structureTypes.has(seed.type!)){
     if(blocks.every(b=>b.type==='text'))return {blocks:[seed,...blocks]};
     const i=blocks.findIndex(b=>structureTypes.has(b.type!));

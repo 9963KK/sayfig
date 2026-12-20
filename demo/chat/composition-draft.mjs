@@ -1,4 +1,4 @@
-import {understand,planStructure} from '../../dist/chat.js';
+import {understand,readingFromQuestion,readingDraft,readingLenses,planStructure} from '../../dist/chat.js';
 import {prefersText} from '../../dist/understand.js';
 import {structureIntent} from '../../dist/structure.js';
 import {structures} from '../catalog/structures.mjs';
@@ -16,14 +16,22 @@ export function draftPicker(button,local,chart,art){
     if(last===question&&action===local.dataset.action&&style===undefined)return;
     last=question;
     local.dataset.action=action;
-    local.hidden=!action;
-    if(action){
+    const match=question&&!action&&!prefersText(question)?readingFromQuestion(question):undefined;
+    const draft=question&&!action&&!prefersText(question)?readingDraft(question):undefined;
+    const subject=draft??match?.block.subject??action.split('-')[1];
+    const reading=['schedule','voices','passage','options','directions','revisions'].includes(subject);
+    local.hidden=!action&&!reading;
+    if(reading){
+      const label=draft?(draft==='passage'?'逐句创作并绘制':'逐场拟定日程'):match?'按原文绘制 · '+(readingLenses[match.block.lens]??'时间重叠'):
+        action.startsWith('inspect')?'本机换读法':'本机改原文';
+      local.innerHTML=mark({id:'read-'+subject})+'<span>'+label+'</span>';
+    }else if(action){
       local.innerHTML=mark({id:'map-'+action.split('-')[1]})+'<span>'+
         (action.startsWith('inspect')?'沿图查找':'本机改图')+'</span>';
     }
     let plan,block;
     const intent=question&&!action?structureIntent(question):undefined;
-    if(!action&&question&&(intent||/→|↔|->|下辖|依赖|合作/.test(question))&&!prefersText(question)){
+    if(!reading&&!action&&question&&(intent||/→|↔|->|下辖|依赖|合作/.test(question))&&!prefersText(question)){
       const decision=understand({question});
       if(decision.action==='render'){
         block=decision.block;
@@ -38,7 +46,7 @@ export function draftPicker(button,local,chart,art){
         plan.reason='这里用杂志示例预览，生成时会按实际的'+plan.sample+'选择构图。';
       }
     }
-    chart.hidden=art.hidden=!!(plan||action);
+    chart.hidden=art.hidden=!!(plan||action||reading);
     button.hidden=!plan;
     if(plan){
       const preference=style??(kind===plan.structure?button.value:'auto');

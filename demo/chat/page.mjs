@@ -3,8 +3,11 @@ import {takeDraft} from '../catalog/handoff.mjs';
 import {structures} from '../catalog/structures.mjs';
 import {graphQuestions} from '../catalog/structure-questions.mjs';
 import {structureButton} from './structure-dialog.mjs';
-import {mountMessage,planFollowUp,planStructureEdit,planStructureQuery,readStructure,structureLines} from '../../dist/chat.js';
+import {materialPrompt} from '../catalog/readings.mjs';
+import {readingControls} from '../../dist/chat/reading-controls.js';
+import {mountMessage,readingView,readingFromQuestion,readingDraft,planReadingFollowUp,planFollowUp,planStructureEdit,planStructureQuery,readStructure,structureLines} from '../../dist/chat.js';
 import {isSeries,chartAt,chartOf,chartNames,chartOptions} from '../../dist/chat/charts.mjs';
+import {prefersText} from '../../dist/understand.js';
 import {consumeSSE,materializePage} from '../../dist/index.js';
 import {comparisonButton,comparisonData} from '../compare/dialog.mjs';
 import {readingFor} from '../composition/model.mjs';
@@ -29,7 +32,13 @@ const prompts=[
   ['trend','分析销售趋势','一家面包店一到六月分别卖出 126、165、148、192、205、236 个可颂。画出变化趋势，哪个月增长最多？'],
   ['map-flow','看稿件怎么走','我在筹办一本杂志，稿件先选题，再约稿和初审。初审通过就排版付印，没通过就退修，改完再回到初审。能把这个过程画清楚吗？'],
   ['map-tree','梳理编辑部层级',structures.tree.prompt],
-  ['map-network','谁和谁协作',structures.network.prompt]
+  ['map-network','谁和谁协作',structures.network.prompt],
+  ['read-schedule','书展撞场了吗',materialPrompt('schedule')],
+  ['read-passage','读一段短文',materialPrompt('passage')],
+  ['read-voices','找出发言前提',materialPrompt('voices')],
+  ['read-options','放映会选址',materialPrompt('options')],
+  ['read-directions','找书店的方位',materialPrompt('directions')],
+  ['read-revisions','核对开幕时间',materialPrompt('revisions')]
 ];
 
 let chats=[],current=null, pending=null, attachment=null, editing=null, notification;
@@ -66,8 +75,10 @@ for(const el of document.querySelectorAll('[data-icon]')) {
   el.insertAdjacentHTML('afterbegin',icon(el.dataset.icon));
   el.title=el.getAttribute('aria-label')??'';
 }
+const firstExamples=new Set(['flowers','map-flow','trend','read-schedule','read-passage','read-voices']);
 for(const [id,label,prompt] of prompts) {
   const el=add($('#prompts'),'button',label,'example');
+  el.hidden=!firstExamples.has(id);
   el.insertAdjacentHTML('afterbegin',mark({id}));
   el.title=prompt;
   el.onclick=()=>{
@@ -77,6 +88,12 @@ for(const [id,label,prompt] of prompts) {
     input.setSelectionRange(prompt.length,prompt.length);
   };
 }
+const refreshExamples=add($('#prompts'),'button','换一组问题','shuffle');
+refreshExamples.insertAdjacentHTML('afterbegin',icon('retry'));
+refreshExamples.type='button';
+refreshExamples.onclick=()=>{
+  for(const el of document.querySelectorAll('#prompts .example'))el.hidden=!el.hidden;
+};
 const online=location.protocol!=='file:';
 $('#notice').textContent='AI 会按需联网查询，请核对重要信息。请勿发送敏感内容。';
 if(!online) {
@@ -168,9 +185,10 @@ function historyList() {
 
 function refresh(style) {
   const text=attachment?'':input.value.trim();
-  const graph=!savedDraft&&!attachment&&text.length<=135&&currentStructure();
-  const op=text&&graph&&graphRequest(graph,text);
-  updateDraft(text,op&&['inspect','apply'].includes(op.action)?op.action+'-'+op.kind:'',style);
+  const graph=!savedDraft&&!attachment&&text.length<=135?currentStructure():undefined;
+  const reader=!savedDraft&&!attachment&&text.length<=280?currentReading():undefined;
+  const op=text&&(reader?reader.follow(text):graph&&graphRequest(graph,text));
+  updateDraft(text,op&&['inspect','apply'].includes(op.action)?op.action+'-'+(reader?reader.block.subject:op.kind):'',style);
   const action=pending?'stop':'send';
   if(send.dataset.action!==action){
     send.innerHTML=icon(action);
@@ -180,7 +198,8 @@ function refresh(style) {
   send.title=pending?'停止生成':editing?'重新发送':'发送消息';
   send.setAttribute('aria-label',send.title);
   const hint={flow:'追问去向，或调整流程…',tree:'查找归属，或移动成员…',network:'查找联系，或增删连线…'};
-  input.placeholder=hint[graph?.kind]??(current?'继续追问，或补充信息…':'问一个问题，或粘贴一段资料…');
+  const readingHint={revisions:'核对更正记录，或修改一条公告…',directions:'换个参照点，或修正一条方位…',options:'调整必须具备的条件，或核对待确认项…',schedule:'查重叠，或调整某场的时间…',passage:'换个词追踪，或改写其中一句…',voices:'查找前提，或修改一条发言…'};
+  input.placeholder=readingHint[reader?.block.subject]??hint[graph?.kind]??(current?'继续追问，或补充信息…':'问一个问题，或粘贴一段资料…');
   input.style.height='auto';
   input.style.height=input.scrollHeight+'px';
   $('#attach').hidden=!attachment;
@@ -225,7 +244,7 @@ function insertExample(next,name){
   return true;
 }
 $('#undo-draft').onclick=()=>{finishExample(true);input.focus()};
-const catalog=bindCatalog(insertExample,currentSeries,currentStructure);
+const catalog=bindCatalog(insertExample,currentSeries,currentStructure,currentReading);
 
 function draft() {
   return {text:input.value,file:attachment,style:choice.value,chart:chart.value,drawing:graphStyle.hidden?undefined:graphStyle.value};
@@ -370,12 +389,13 @@ function boardFor(turn,arriving=false) {
   const {text,file}=unpack(turn);
   // Local corrections already have an authoritative raw series. The edit
   // request is not a replacement dataset or an interval to calculate.
-  const prompt=turn.local?turn.structure?'':'比较各期记录':file?text+'\n'+file.text:text;
+  const prompt=turn.local?turn.structure||turn.reading?'':'比较各期记录':file?text+'\n'+file.text:text;
   const message=mountMessage(el,{
     context:turn.incomplete || turn.derived ? undefined : {question:prompt,metric:turn.metric},
     chart:turn.chart,style:turn.style,controls:false,previewQuestion:true,composition:{auto:!turn.incomplete},
     views:Array.from({length:(turn.page?.blocks.length??0)+1},(_,i)=>({
       ...(i===0&&turn.trace?{trace:turn.trace}:{}),
+      ...(turn.readings?.[i]?{reading:turn.readings[i]}:{}),
       ...(turn.charts?.[i]?{chart:turn.charts[i]}:{}),...(turn.artwork?.[i]?{style:turn.artwork[i]}:{})
     }))
   });
@@ -388,38 +408,52 @@ function visualControls(view) {
   view.styles=new Map();
   const plan=message.plan;
   const {blocks}=materializePage(plan.spec);
+  const readers=message.readings;
   let visual=false,matched=false;
   board.shadowRoot.querySelectorAll('.gb > .block').forEach((block,i)=>{
     const slot=block.querySelector('slot');
     if(!slot)return;
     visual=true;
-    const menuButton=()=>{
-      const select=add(board,'button');
-      select.slot=slot.name;
-      return select;
-    };
-    const change=(key,id)=>{
-      message.setView(i,key==='charts'?{chart:id}:{style:id});
-      setChoice(art,key==='artwork'?id:art.value);
-      turn[key]={...turn[key],[i]:id};
-      if(!reduced.matches)block.firstElementChild.animate([{opacity:.5},{opacity:1}],{duration:240,easing:'ease-out'});
-      store();
-    };
-    const options=chartOptions(blocks[i]);
-    const type=chartAt(turn,i);
-    if(blocks[i].type===turn.chart||options.includes(turn.chart))matched=true;
-    if(options.length)chartPicker(menuButton(),options.includes(type)?type:'auto','切换这张图的类型',id=>change('charts',id),options);
-    const art=menuButton();
-    picker(art,block.dataset.artPreference,'切换这张图的风格',id=>change('artwork',id),()=>message.compositions[i],blocks[i]);
-    view.styles.set(i,{button:art,select:id=>change('artwork',id)});
-    const source=structureSource(view,i);
-    if(source)structureButton(menuButton,source);
-    if(!turn.incomplete)comparisonButton(menuButton,blocks[i],i,plan,(result,data)=>{
-      const origin=current.turns.indexOf(turn)+1;
-      const from=turn===current.turns.at(-1)?'':'用第 '+origin+' 轮的图，';
-      const edits=result.edits.map(e=>e.label+'从 '+e.before+data.unit+' 改为 '+e.value+data.unit);
-      return appendLocal(view,i,result,from+edits.join('，')+'。');
-    });
+    if(readers[i]){
+      const reader=readingControls(i,readers[i],reading=>{
+        message.setView(i,{reading});
+        const current=message.readings[i];
+        reader.update(current);
+        turn.readings={...turn.readings,[i]:readingView(current)};
+        if(!reduced.matches)block.firstElementChild.animate([{opacity:.6},{opacity:1}],{duration:180,easing:'ease-out'});
+        store();
+      });
+      board.append(reader.element);
+      view.styles.set(i,{reader});
+    }else{
+      const menuButton=()=>{
+        const select=add(board,'button');
+        select.slot=slot.name;
+        return select;
+      };
+      const change=(key,id)=>{
+        message.setView(i,key==='charts'?{chart:id}:{style:id});
+        setChoice(art,key==='artwork'?id:art.value);
+        turn[key]={...turn[key],[i]:id};
+        if(!reduced.matches)block.firstElementChild.animate([{opacity:.5},{opacity:1}],{duration:240,easing:'ease-out'});
+        store();
+      };
+      const options=chartOptions(blocks[i]);
+      const type=chartAt(turn,i);
+      if(blocks[i].type===turn.chart||options.includes(turn.chart))matched=true;
+      if(options.length)chartPicker(menuButton(),options.includes(type)?type:'auto','切换这张图的类型',id=>change('charts',id),options);
+      const art=menuButton();
+      picker(art,block.dataset.artPreference,'切换这张图的风格',id=>change('artwork',id),()=>message.compositions[i],blocks[i]);
+      view.styles.set(i,{button:art,select:id=>change('artwork',id)});
+      const source=structureSource(view,i);
+      if(source)structureButton(menuButton,source);
+      if(!turn.incomplete)comparisonButton(menuButton,blocks[i],i,plan,(result,data)=>{
+        const origin=current.turns.indexOf(turn)+1;
+        const from=turn===current.turns.at(-1)?'':'用第 '+origin+' 轮的图，';
+        const edits=result.edits.map(e=>e.label+'从 '+e.before+data.unit+' 改为 '+e.value+data.unit);
+        return appendLocal(view,i,result,from+edits.join('，')+'。');
+      });
+    }
     const save=button(board,'download','下载 PNG 图片',async()=>{
       save.disabled=true;
       try{
@@ -443,7 +477,7 @@ function basis(view,container) {
   const toggle=choices || analysis && (analysis.computed || analysis.metric==='value' && analysis.input.length>1);
   const wasOpen=container.querySelector('details')?.open;
   container.replaceChildren();
-  if(!analysis && !choices && !extra && !turn.derived)return;
+  if(decision?.reading||!analysis && !choices && !extra && !turn.derived)return;
   const details=add(container,'details',null,'sources basis');
   details.open=wasOpen??!!(choices||comparison);
   const structure=readStructure(message.plan.spec.blocks?.[index]??(turn.derived?turn.page.blocks.at(-1):null));
@@ -486,7 +520,8 @@ function basis(view,container) {
 function controls(view) {
   const {turn,el,board,message,status,row}=view;
   row.classList.remove('busy');
-  status.textContent=turn.trace?'沿图查找':turn.structure?'本地编辑':turn.local?'本地试算':'';
+  status.textContent=turn.reading?turn.reading==='inspect'?'本机换读法':'已在本机修改':turn.trace?'沿图查找':turn.structure?'本地编辑':turn.local?'本地试算':'';
+  if(!turn.local&&message.readings.some(p=>p?.origin==='draft'))status.textContent='AI 拟稿';
   if(turn.local&&turn.edits?.length){
     const [edit]=turn.edits;
     status.textContent+=turn.edits.length===1?' · '+edit.label+' '+edit.before+' → '+edit.value:' · 已修改 '+turn.edits.length+' 期';
@@ -510,9 +545,12 @@ function controls(view) {
   if(turn.sources?.length)showSources(el,turn.sources);
   const bar=add(el,'div',null,'message-actions');
   copyAction(bar,'复制回答',()=>{
-    if(!message.compositions.some(c=>c?.structure))return board.shadowRoot.querySelector('.gb').innerText;
+    const readers=message.readings;
+    if(!readers.some(Boolean)&&!message.compositions.some(c=>c?.structure))return board.shadowRoot.querySelector('.gb').innerText;
     const elements=board.shadowRoot.querySelectorAll('.gb > .block');
     return materializePage(message.plan.spec).blocks.map((b,i)=>{
+      const p=readers[i];
+      if(p)return [p.question,p.summary,...p.lines].filter(Boolean).join('\n');
       const graph=readStructure(b,{question:turn.q});
       if(!graph)return elements[i]?.innerText;
       const names=graph.nodes.map(n=>[n.group,n.label,n.note].filter(Boolean).join(' · '));
@@ -536,6 +574,14 @@ function controls(view) {
 }
 
 function nextQuestion(view,bar){
+  if(!view.turn.incomplete&&view.message.readings.filter(Boolean).length===1){
+    const revise=add(bar,'button','试改原文','trace-question last-only');
+    revise.title='在功能清单里试改这份原文，确认后再保留';
+    revise.onclick=()=>{
+      if(current?.turns.at(-1)===view.turn&&!pending&&!editing)catalog.read(revise);
+    };
+    return;
+  }
   const list=view.message.compositions.flatMap((c,i)=>c?[i]:[]);
   if(list.length!==1||view.turn.trace)return;
   const source=structureSource(view,list[0]);
@@ -562,6 +608,10 @@ function appendLocal(view,index,result,q,preference){
   const style=result.viewStyle??(chosenStyle?preference.style:source.artwork?.[index]??source.style);
   const chartType=result.kind?'auto':preference?.chart && preference.chart!=='auto'?preference.chart:result.metric==='value'?chartAt(source,index):'auto';
   const turn={q,style,chart:chartType,local:true,page:result.spec,metric:result.metric,edits:result.edits};
+  if(result.spec?.blocks?.[0]?.type==='reading'){
+    turn.reading=result.action;
+    turn.chart=turn.style='auto';
+  }
   if(result.kind)turn.structure=result.kind;
   if(result.trace)turn.trace=result.trace;
   const next=boardFor(turn);
@@ -670,17 +720,42 @@ function currentStructure(){
   const candidates=view.message.compositions.flatMap((p,i)=>p?[i]:[]);
   if(candidates.length===1)return structureSource(view,candidates[0]);
 }
+function currentReading(){
+  if(pending||editing||!current)return;
+  const view=views.get(current.turns.at(-1));
+  if(!view||view.row!==messages.lastElementChild||view.turn.incomplete)return;
+  const candidates=view.message.readings.flatMap((p,index)=>p?[{p,index}]:[]);
+  if(candidates.length!==1)return;
+  const {p,index}=candidates[0];
+  const block=view.message.plan.spec.blocks[index];
+  const reading=readingView(p);
+  return {view,index,block,reading,
+    follow:q=>planReadingFollowUp(block,q,reading),
+    save:(result,text)=>appendLocal(view,index,result,text),
+    apply(next){
+      if(!view.row.isConnected||pending||editing)return '请返回这轮对话再应用。';
+      try{
+        view.message.setView(index,{reading:next});
+        const plan=view.message.readings[index];
+        view.styles.get(index)?.reader?.update(plan);
+        view.turn.readings={...view.turn.readings,[index]:readingView(plan)};
+        store();
+      }catch{return '当前原文无法使用这组读法。'}
+    }
+  };
+}
 function graphRequest(graph,q){
   const edit=planStructureEdit(graph.block,q);
   return edit.action==='pass'?planStructureQuery(graph.block,q):edit;
 }
 function tryFollowUp(turn){
   if(savedDraft||attachment)return false;
-  const graph=currentStructure();
-  const source=graph??currentSeries();
+  const reader=currentReading();
+  const graph=reader?undefined:currentStructure();
+  const source=reader??graph??currentSeries();
   if(!source)return false;
   const {data,view,index:i}=source;
-  const result=graph?graphRequest(graph,turn.q):planFollowUp(data,turn.q);
+  const result=reader?reader.follow(turn.q):graph?graphRequest(graph,turn.q):planFollowUp(data,turn.q);
   if(result.action==='pass')return false;
   const problem=result.action==='clarify'?result.reason:appendLocal(view,i,result,turn.q,turn);
   if(problem){
@@ -748,9 +823,9 @@ function receive({board,message,status,turn},abort) {
     frame=0;
     if(stream.closed)return;
     const block=board.shadowRoot.querySelector('.gb>.block:last-child');
-    const {preview,received,expected,nodes,edges}=board.dataset;
-    const progress=nodes?'已收到 '+nodes+' 个节点，'+edges+' 条连线':received?'已收到 '+received+(expected?' / '+expected+' 期':' 条记录'):'';
-    const label=preview==='periods'?'已排好日期，等待数据':
+    const {preview,received,expected,nodes,edges,lines,expectedLines}=board.dataset;
+    const progress=lines?'已收到 '+lines+(expectedLines?' / '+expectedLines:'')+' 条原文':nodes?'已收到 '+nodes+' 个节点，'+edges+' 条连线':received?'已收到 '+received+(expected?' / '+expected+' 期':' 条记录'):'';
+    const label=preview==='writing'?'按提问预留了 '+expectedLines+' 个位置':preview==='periods'?'已排好日期，等待数据':
       preview==='question'?'根据提问预览，'+(progress||'正在生成回答'):
       block?.dataset.type && block.dataset.type!=='text'?'正在绘制'+(progress?' · '+progress:''):
       progress?progress+'，正在写说明':'正在回答';
@@ -848,8 +923,12 @@ async function run(turn,previous) {
   const timer=setTimeout(()=>controller.abort(new Error('timeout')),90000);
   try{
     const receiver=receive(view,controller);
+    const supplied=unpack(turn);
+    const question=supplied.file?supplied.text+'\n'+supplied.file.text:supplied.text;
+    const draft=!supplied.file&&!prefersText(question)&&readingDraft(question);
+    const reading=draft?draft+'-v1':!prefersText(question)&&readingFromQuestion(question)?'source-v1':undefined;
     const r=await fetch(api,{method:'POST',headers:{'Content-Type':'application/json'},
-      credentials:'omit',signal:controller.signal,body:JSON.stringify({question:turn.q,style:chartOf(turn.chart),planning:'metrics-v1',structures:'links-v1',search:true,history})});
+      credentials:'omit',signal:controller.signal,body:JSON.stringify({question:turn.q,style:reading?'auto':chartOf(turn.chart),planning:'metrics-v1',structures:'links-v1',reading,search:true,history})});
     if(!r.ok)throw Error(String(r.status));
     const result=await consumeSSE(r,receiver,{onSearch(event){
       view.status.textContent=event.phase==='start'?'正在联网搜索':'已找到 '+event.count+' 条来源，正在整理';

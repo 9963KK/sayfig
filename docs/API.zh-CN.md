@@ -4,6 +4,15 @@
 
 让模型按顺序输出结构化 JSON。浏览器在 JSON 尚未完整时先显示已知字段，随后局部更新 DOM。使用 Web Component 和 Shadow DOM，支持原生页面与组件框架。服务端可单独使用主入口。
 
+## 从原文到画面
+
+`reading` 读入逐条原文，适合日程、短文、发言、按条件筛选、相对方位和公告更正。查看[读图指南与接入示例](READING.zh-CN.md)或在[功能清单](https://9963kk.github.io/sayfig/features/#read-passage)里试用。
+
+- `readingFromQuestion(question, answer?)` 识别受支持的中文提问。已知材料种类时可直接用 `materialBlock({subject,text})`。两者在无法核对时都会返回 `undefined`。
+- `planReading(block, view?, live?)` 给出可用重点、构图、选中行与依据。`readingView(plan)` 提取可恢复的选择。`explainReading(plan)` 给出原文概况、阅读问题、图例和推荐理由。`readingEvidence(plan, row)` 返回一条原文和与当前问题直接相关的行号。行号从 0 开始。
+- `planReadingFollowUp(block, question, view?)` 处理切换读法、指定条目替换、修改同名活动的时段等追问。宿主负责决定是否保存为新一轮。
+- 上述函数由 `sayfig` 和 `sayfig/chat` 同时导出。浏览器中可使用 `message.readings` 取每个区块的读法，调用 `message.setView(index, {reading:{lens, form}})` 切换一个区块。
+
 ## 流程、层级和关系
 
 `sayfig` 和 `sayfig/chat` 都导出以下函数。完整用法见[构图选择和接入示例](STRUCTURE.zh-CN.md)。
@@ -45,7 +54,7 @@ if (board.slideCount > 1) board.goToSlide(1); // 第二页，slideIndex 从 0 �
 
 ## 0.3.0 风格和图表
 
-组件库内置 23 种组件，主入口导出 `CANVAS_THEMES`。在 `gen-board` 上设置 `theme` 属性即可切换外观。山岚使用 `alpine`，纸刊使用 `folio`，极夜使用 `orbit`，竞速使用 `sport`。省略属性或指定 `classic` 沿用经典样式。主题独立于画布数据，无需重新请求模型。
+当前组件库内置 24 种组件，主入口导出 `CANVAS_THEMES`。在 `gen-board` 上设置 `theme` 属性即可切换外观。山岚使用 `alpine`，纸刊使用 `folio`，极夜使用 `orbit`，竞速使用 `sport`。省略属性或指定 `classic` 沿用经典样式。主题独立于画布数据，无需重新请求模型。
 
 ```js
 // 使用下面骑行周报示例中的 board 和 distance 区块
@@ -250,6 +259,7 @@ try {
 | timeline、steps | items，每项有 title、detail，时间线还要 when |
 | cards | items，每项有 title，可带 subtitle、body、tag、link |
 | diagram | nodes 与可选的 edges、direction 和分组。structure 取 flow、tree 或 network。节点的 via 可声明入边，directed 为 false 表示对等联系 |
+| reading | subject、items（每项含 text）。可选 lens、form、motif、emphasis、anchor。options 另需 requirements |
 | layers | layers，每层有 name、items |
 | svg | svg 和可选 caption，浏览器按基础图形和属性白名单过滤 |
 | quote | text、source、link |

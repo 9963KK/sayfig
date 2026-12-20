@@ -2,6 +2,10 @@
 
 ## 待发布
 
+- [从原文到画面](docs/READING.zh-CN.md)支持日程、短文、发言、硬性条件、相对方位和更正记录。画布按完整原文逐条刷新，支持切换重点与构图、点图核对、局部修改和下载。
+- 在功能清单里点「对照看」，可以用同一份原文换个问题，或为同一问题换一种画法。两图逐行同步，支持联动查看原句和下载双图。接入端可用 `alternateReading` 取得另一种读法。
+- 主入口和聊天入口新增 `reading` 组件及 `planReading`、`readingEvidence`、`explainReading`、`planReadingFollowUp` 等接口。聊天与功能清单可共用同一份原文。已有客户端无需更改请求格式。
+
 - [流程、层级与关系](docs/STRUCTURE.zh-CN.md)接入聊天和功能清单。根据问题和连接安排站点、水路、枝叶、嵌套色框、星座或织谱。保留不适合换画法的原图。
 - `diagram` 支持 `structure`、节点入边 `via` 和对等联系 `directed: false`。流式画布按完整的节点和连接刷新，并提供 `data-nodes` 和 `data-edges`。
 - 新增 `planStructureQuery`、`planStructureEdit` 等接口。支持高亮最短路径、展开整棵子树、追查间接依赖、插入步骤、调整多重归属和增删关系。可以下载单图、保留新一轮、回到上一轮。

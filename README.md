@@ -15,6 +15,18 @@
 
 在 Sayfig（说画）里，画面随着 AI 的回答一点点成形。我们从绘画和书刊设计中汲取灵感，试着为不同的内容找到恰当的构图，让画面的美感来自信息本身。
 
+## 「灯」在哪里亮了两次？
+
+> 她出门时，灯还亮着。雨停了。回头看，窗里只剩一小格灯光。
+
+读这三句时，你也许先注意到，开头的灯又在结尾亮了一次。再念一遍，中间那句「雨停了」读得特别快。同一段话里，藏着两种节奏。
+
+[![上图三格分镜，第一格与第三格有灯。下图三把折扇，分别展开八片、三片和十二片。](docs/reading-guide.png)](https://9963kk.github.io/sayfig/features/#read-passage/echo-panels-pair)
+
+[分镜与折扇对读](https://9963kk.github.io/sayfig/features/#read-passage/echo-panels-pair) · [同一个词，画成分镜和长卷](https://9963kk.github.io/sayfig/features/#read-passage/echo-panels-forms) · [看懂构图的依据](docs/READING.zh-CN.md)
+
+点「先看图」，试试只看扇面能不能找到最短的一句。点开一把扇子，对面的分镜也会选中同一句。再把「雨停了」改成「灯下的雨还没停。」看看第二格亮起的窗，和旁边多展开的几片扇面。
+
 ## 一本杂志，三种读法
 
 一篇稿件要走过几道关，插画归哪个组，编辑又在和谁合作？顺着一条线读，时而读到先后，时而找到归属。有时，只是看见两个人如何一起完成一件事。
@@ -65,7 +77,7 @@
 | 「把这份分析拿去开会讲。」 | 同一组内容可以排成文档、看板、杂志或逐页演示，切版式时保留数据。 |
 | 「我想把半年的阅读记录画成一束花。」 | 自定义组件可以把月份画成花朵，用花的大小表示阅读量，在花下标出准确页数。 |
 
-[查看 23 种内置组件](docs/FEATURES.zh-CN.md) · [预览版式和主题](https://9963kk.github.io/sayfig/features/) · [花束与几何拼图的绘制代码](src/chat/graphics.mjs)
+[查看 24 种内置组件](docs/FEATURES.zh-CN.md) · [预览版式和主题](https://9963kk.github.io/sayfig/features/) · [花束与几何拼图的绘制代码](src/chat/graphics.mjs)
 
 ## 同一组数据，换个问法呢？
 

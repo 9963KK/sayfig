@@ -31,6 +31,13 @@ export function illustration() {
     rect(427,61,34,50,red),'0 0 466 118');
 }
 const marks={
+  'read-revisions':()=>rect(5,7,38,31,black)+rect(7,15,34,21,'#faf8f1')+rect(5,5,38,10,red)+rect(11,2,4,9,black)+rect(33,2,4,9,black)+path('M14 25L21 31L33 19',green,3),
+  'read-directions':()=>dot(24,20,18,yellow)+path('M10 34L20 15L38 6L29 24Z',blue)+path('M10 34L20 15L29 24Z',red)+dot(24,20,3,black),
+  'read-options':()=>path('M3 34V18A10 10 0 0 1 23 18V34Z',green)+path('M27 34V18A9 9 0 0 1 45 18V34Z',red)+rect(24,21,23,5,black)+dot(13,17,5,yellow),
+  'read-schedule':()=>rect(4,6,25,8,blue)+rect(21,18,21,8,red)+rect(4,30,14,6,green)+rect(21,6,8,20,yellow),
+  'read-passage':()=>path('M24 35L3 17Q11 4 24 4Z',blue)+path('M24 35V4Q38 4 45 17Z',red)+dot(24,34,4,black),
+  'read-voices':()=>dot(14,10,8,blue)+path('M2 33Q12 6 26 33Z',blue)+dot(34,16,7,red)+path('M22 37Q33 10 46 37Z',green),
+  reading:()=>rect(4,4,12,30,blue)+rect(18,4,12,30,yellow)+rect(32,4,12,30,red)+dot(24,22,5,black),
   'map-flow':()=>path('M7 25H19L31 10H41M19 25L29 33H42',black,3)+dot(7,25,6,blue)+dot(19,25,4,black)+dot(40,10,6,green)+rect(35,28,10,10,red),
   'map-tree':()=>path('M24 9Q24 18 14 19T6 32M24 9Q24 18 33 19T41 32M24 9V33',green,2)+dot(24,9,7,red)+dot(6,32,5,blue)+dot(24,32,5,green)+dot(41,32,5,blue),
   'map-network':()=>path('M7 23L22 7L41 20L24 34L22 7',black,2)+dot(7,23,6,red)+dot(22,7,6,blue)+dot(41,20,6,green)+dot(24,34,6,yellow),

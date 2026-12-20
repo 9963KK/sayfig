@@ -1,0 +1,89 @@
+import { esc } from './text.js';
+import { intervalLabel, rainPlace, type ReadingPlan } from './reading.js';
+
+export type ReadingEvidence={row:number;line:string;detail:string;related:number[]};
+/** A trace is limited to the current question and the original row indices.
+ * In particular A overlaps B and B overlaps C does not connect A to C. */
+export function readingEvidence(p:ReadingPlan,row:number):ReadingEvidence|undefined{
+  if(!p.recommendation||p.lens==='source'||!Number.isInteger(row)||!p.lines[row])return;
+  const line=p.lines[row];
+  let detail='',related:number[]=[];
+  if(p.events){
+    const e=p.events[row];
+    if(p.lens==='rain'){
+      const place=rainPlace(e);
+      if(place)related=p.events.flatMap((a,i)=>rainPlace(a)===place?[i]:[]);
+      detail=place?'雨天地点为'+place+'。':e.rain==='cancel'?'原文明确写了取消。':
+        e.rain==='stay'?'活动照常，地点没有写明。':'无法从原文确认雨天安排。';
+    }else{
+      const shared=p.shared?.filter(s=>s.rows.includes(row))??[];
+      related=shared.flatMap(s=>s.rows);
+      detail=shared.map(s=>intervalLabel(s)+' 与'+s.rows.filter(i=>i!==row).map(i=>p.events![i].name).join('、')+
+        (s.place?'共用'+s.place:'时间重叠')).join('。');
+      if(!detail)detail=p.missing?.includes(row)?'缺少已确认的场地。':p.rain&&e.rain==='cancel'?'雨天已取消。':
+        p.lens==='overlap'?'与其他场次没有重叠。':'没有查到同时共用场地的记录。';
+    }
+  }else if(p.options){
+    const status={present:'有',absent:'明确缺少',unknown:'待确认'};
+    detail=p.options[row].checks.map(c=>c.term+' · '+status[c.state]+(c.quote?'（'+c.quote+'）':'')).join('，');
+  }else if(p.revisions){
+    const r=p.revisions[row];
+    related=row?[row-1]:[];
+    detail=(r.released?'通知发布于'+r.released+'。':'')+r.event+(r.replaces?'从'+r.replaces+'改为':'原定于')+r.when+'。';
+  }else if(p.directions){
+    const d=p.directions;
+    const m=p.lens==='around'?d.links.find(l=>l.row===row):d.landmarks[row];
+    if(!m)return;
+    const inverse=p.lens==='around'&&d.links.some(l=>l.row===row&&l.reversed);
+    detail=(inverse?'交换参照点，方向反转。':'')+m.place+'在'+m.reference+m.bearing+'侧。';
+  }else if(p.speeches){
+    const s=p.speeches[row];
+    related=p.speeches.flatMap((v,i)=>v.speaker===s.speaker?[i]:[]);
+    detail=s.condition?'明确提到的前提是「'+s.condition+'」。':'本条没有标出明确前提。';
+  }else if(p.lens==='echo'&&p.occurrences){
+    const n=p.occurrences[row].length;
+    if(n)related=p.selected;
+    const cue=p.scenes?.[row]?.word;
+    detail='这句中「'+p.motif+'」出现 '+n+' 次。'+(p.form==='scroll'?'这座山的高度对应 '+p.counts![row]+' 个字。':
+      cue?'画面取自原句里的「'+cue+'」。':'此处用抽象色块，不推测具体场景。');
+  }else if(p.counts){
+    detail='按字母、汉字和数字计，共 '+p.counts[row]+' 字。';
+  }
+  return {row,line,detail,related:[...new Set(related)].filter(i=>i!==row)};
+}
+
+export function record(p:ReadingPlan,i:number){
+  const base=`data-record="${i}"${p.selected.includes(i)?' data-hit=""':''}`;
+  const note=readingEvidence(p,i);
+  if(!note)return base;
+  const source=(p.origin==='draft'?'草稿第 ':'原文第 ')+(i+1)+' 条 · '+note.line;
+  return base+` role="button" tabindex="0" aria-pressed="false" aria-label="核对${esc(source)}" data-original="${esc(source)}" data-note="${esc(note.detail)}" data-related="${note.related.join(' ')}"`;
+}
+
+export function bindReading(root:HTMLElement){
+  function choose(e:Event){
+    const target=e.target as Element;
+    const figure=target?.closest<HTMLElement>('.sf-reading');
+    if(!figure)return;
+    const key=(e as KeyboardEvent).key;
+    if(key&&!['Enter',' ','Escape'].includes(key))return;
+    const rail=target.closest<HTMLElement>('[data-rail]')?.dataset.rail;
+    const rows=Array.from(figure.querySelectorAll<HTMLElement>('[data-record][tabindex]'));
+    const node=rail===undefined?target.closest<HTMLElement>('[data-record][tabindex]'):rows.find(r=>r.dataset.record===rail);
+    if(!node)return;
+    if(!key&&document.getSelection()?.toString())return;
+    if(key)e.preventDefault();
+    const on=key!=='Escape'&&node.ariaPressed!=='true';
+    const linked=on?node.dataset.related?.split(' '):undefined;
+    for(const row of rows){
+      row.ariaPressed=String(on&&row===node);
+      row.toggleAttribute('data-linked',!!linked?.includes(row.dataset.record!));
+    }
+    for(const bar of figure.querySelectorAll<HTMLElement>('[data-rail]'))
+      bar.toggleAttribute('data-linked',on&&(bar.dataset.rail===node.dataset.record||!!linked?.includes(bar.dataset.rail!)));
+    const output=figure.querySelector('output');
+    if(output)output.textContent=on?node.dataset.original+'\n'+node.dataset.note:'';
+  }
+  root.addEventListener('click',choose);
+  root.addEventListener('keydown',choose);
+}

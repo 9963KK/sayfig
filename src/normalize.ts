@@ -45,7 +45,7 @@ export function normalizeBlock(raw: unknown, partial = false): BlockSpec | null 
   // An open JSON string may still acquire more digits or a unit in the next chunk.
   if (!partial && Array.isArray(b.items)) b.items = b.items.map(fixNums);
   if (typeof b.type !== 'string' || !b.type) { const t = guessType(b); if (t) b.type = t; }
-  if (partial && structureTypes.has(b.type)) {
+  if (partial && (structureTypes.has(b.type)||b.type==='reading')) {
     // A half-written endpoint can already match a shorter id. Wait until
     // each structural row (including its direction, label and via) is closed.
     for (const key of ['nodes','edges','layers','items']) {

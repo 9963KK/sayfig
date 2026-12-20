@@ -3,13 +3,13 @@
 
 v0.4.0 · [在线体验](https://9963kk.github.io/sayfig/) · [交互清单](https://9963kk.github.io/sayfig/features/) · [项目首页](../README.md) · [API 手册](API.zh-CN.md) · [下载交互版与源码](https://github.com/9963KK/sayfig/archive/refs/heads/main.zip)
 
-在[对话](https://9963kk.github.io/sayfig/)中点「功能清单」，可以对照数值图，也可以沿稿件流程、编辑部层级和成员关系试读、改图和追问。也可以解压源码，离线打开 `demo/features.html`，搜索用途和接口、预览内置组件或复制画布 JSON。
+在[对话](https://9963kk.github.io/sayfig/)中点「功能清单」，可以比较数据、追踪关系，或把一段话换两种画法。试试[分镜与折扇对读](https://9963kk.github.io/sayfig/features/#read-passage/echo-panels-pair)，点一把扇子核对同一句话。[原文读图指南](READING.zh-CN.md)介绍了六类材料的读法。下载并解压源码后，还能离线打开 `demo/features.html` 预览组件和复制画布 JSON。
 
-[数值与时间 4](#数值与时间) · [流程、层级与关系 3](#流程层级与关系) · [艺术构图示例 3](#艺术构图示例) · [数据图表 8](#数据图表)
+[数值与时间 4](#数值与时间) · [流程、层级与关系 3](#流程层级与关系) · [从原文到画面 6](#从原文到画面) · [艺术构图示例 3](#艺术构图示例)
 
-[图文与交互 9](#图文与交互) · [结构与流程 6](#结构与流程) · [页面版式 4](#页面版式) · [外观主题 5](#外观主题)
+[数据图表 8](#数据图表) · [图文与交互 10](#图文与交互) · [结构与流程 6](#结构与流程) · [页面版式 4](#页面版式)
 
-[实时渲染 7](#实时渲染) · [数据与编辑 8](#数据与编辑) · [快照与历史 3](#快照与历史) · [模型与工具 7](#模型与工具) · [应用接入与扩展 8](#应用接入与扩展) · [使用范围](#使用范围)
+[外观主题 5](#外观主题) · [实时渲染 7](#实时渲染) · [数据与编辑 8](#数据与编辑) · [快照与历史 3](#快照与历史) · [模型与工具 7](#模型与工具) · [应用接入与扩展 8](#应用接入与扩展) · [使用范围](#使用范围)
 
 ## 数值与时间
 
@@ -39,6 +39,28 @@ v0.4.0 · [在线体验](https://9963kk.github.io/sayfig/) · [交互清单](htt
 
 - **[协作与依赖](../src/structure-network.ts)**　`diagram · network`　编辑收到谁的稿件，又和谁合作？　[在清单里试用](https://9963kk.github.io/sayfig/features/#map-network) · [服务依赖](https://9963kk.github.io/sayfig/features/#map-network/services)<br>
   有箭头的线表示方向，无箭头表示对等联系。星座连线适合沿线找人，关系织谱把多条联系逐行展开。可以沿服务依赖追问，分别查看直接依赖和经过多步的间接依赖。
+
+## 从原文到画面
+
+点「对照看」，让同一段原文同时长成两幅画。试着换个重点，或用两种画法回答同一个问题。点图可核对原句，还能逐行播放、带入对话或下载双图。
+
+- **[周三发的通知，周几开幕？](../src/reading-revision.ts)**　`revisionChain`　公告发布日期、原定日期和更正日期各有各的位置。　[在清单里试用](https://9963kk.github.io/sayfig/features/#read-revisions)<br>
+  撕页日历对照各版安排，红笔校勘标出更正前后。需要同一事件和明确的更正关系。单凭两种说法出现的顺序，无法判定哪个有效。
+
+- **[从书店看，广场在哪边？](../src/reading-direction.ts)**　`directionsOf`　先读每一对地点的方向。换个参照点，看看哪些方位可以反过来读。　[在清单里试用](https://9963kk.github.io/sayfig/features/#read-directions)<br>
+  罗盘只给出方向，不用长短暗示距离。路牌逐条列出原文位置关系，换参照点时只看直接写出的关系。路线、远近和步行时间需要补充资料。
+
+- **[放映会可以选哪一间？](../src/reading-options.ts)**　`checkOptions`　有投影、没有投影、没写投影设备，三个答案对应三种门。　[在清单里试用](https://9963kk.github.io/sayfig/features/#read-options)<br>
+  选项需要同时满足所有硬性条件。门廊保留每一个选项，矩阵按条件逐项核实。没有证据的地方标成待确认，不会被算成缺少。
+
+- **[下雨时，谁要换场地？](../src/reading.ts)**　`planReading`　读一张书展日程，分清时间重叠、地点变化和共用场地。　[在清单里试用](https://9963kk.github.io/sayfig/features/#read-schedule)<br>
+  横向套印或竖排时段保留每场的起止时间。拱门按雨天目的地分组。只有同一时间、同一地点才计为共用，人数和容量要另查。
+
+- **[一句话的长短](../src/reading-figure.ts)**　`materialBlock`　同一段短文，读句子的节奏，也找一盏灯在哪几句出现。　[在清单里试用](https://9963kk.github.io/sayfig/features/#read-passage)<br>
+  一字一印或一字一折，长短能直接比较。分镜和长卷按原词标记位置，字面重复不等于人物情绪。
+
+- **[谁的意见有前提？](../src/material.ts)**　`planReadingFollowUp`　读阅览室的三条发言，分开看愿望、顾虑和附条件的同意。　[在清单里试用](https://9963kk.github.io/sayfig/features/#read-voices)<br>
+  同一位发言人沿用同一剪影。页边批注只标出能在原话里找到的条件，保留发言顺序。能看出哪些话有前提，无法据此判定方案是否通过。
 
 ## 艺术构图示例
 
@@ -116,6 +138,10 @@ v0.4.0 · [在线体验](https://9963kk.github.io/sayfig/) · [交互清单](htt
 - **卡片列表**　`cards`　罗列项目、文章或参考资料，附上入口。<br>
   每张卡可加副标题、正文、标签和链接。站内路径交给应用处理，外部 HTTP(S) 链接在新标签页打开。<br>
   必填 items。items 1–8 项，每项需 title。
+
+- **原文与读法**　`reading`　按日程、短文、发言、选项、方位或更正记录逐条核对。<br>
+  subject 决定如何核对原文，lens 选择重点，form 选择支持这一重点的构图。这里展示节奏的折扇谱。<br>
+  必填 subject、items。可选 origin、lens、form、motif、anchor、emphasis、requirements。requirements 1–4 项。items 2–12 项，每项需 text。
 
 - **引文**　`quote`　保留原话，标明出处和原文链接。<br>
   适合摘录访谈或文章。引文最多 300 个字符，可附来源名称和链接。<br>

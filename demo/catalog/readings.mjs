@@ -1,0 +1,81 @@
+// Examples travel through the same prompt and local planner as a user's own text.
+export const materials={
+  revisions:{
+    name:'开幕日改期',
+    text:'旧公告写着周五开幕。\n周三发布的更正公告把开幕日改为周六。',
+    task:'现在该按哪一天安排？依据是哪一句？',example:'把第二条改成「更正公告把开幕日改为周日。」',hint:'先写原公告，再写同一件事的明确更正。若有多次更正，写明上一个日期和新日期。'
+  },
+  directions:{
+    name:'广场与书店',
+    text:'书店在广场东侧。\n戏院在书店北侧。\n河岸在广场西侧。',
+    task:'按方位标出这些地方，保留没告诉你的距离。',example:'以书店为参照，看周围的方位。',hint:'一行写一对地点和方位，例如「教室在食堂北侧」。只画方向。'
+  },
+  options:{
+    name:'放映会选址',
+    text:'甲馆：环境安静，但没有投影。\n乙馆：有投影和白板，临街。\n丙馆：有白板，投影待确认。',
+    requirements:['投影'],task:'放映会必须有投影，哪些场地可以直接确定？',example:'把条件改为投影和白板',hint:'每行写一个选项，用冒号隔开名称和说明。必须具备的条件用顿号隔开。'
+  },
+  schedule:{
+    name:'书展日程',
+    text:'旧书市集 14:00–16:00 在草坪，雨天移到长廊。\n版画课 15:30–16:30 在长廊，雨天照常。\n诗歌朗读 17:00–18:00 在草坪，雨天取消。',
+    task:'哪些活动的时间重叠？',example:'把版画课改到16:00–17:00',hint:'同一天，每行写活动名和起止时间。地点和雨天安排可省略。'
+  },
+  passage:{
+    name:'窗前的灯',
+    text:'她出门时，灯还亮着。雨停了。回头看，窗里只剩一小格灯光。',
+    task:'「灯」在哪几句出现？',example:'把第二句改成「灯下的雨还没停。」',hint:'粘贴两句以上的短文。按句号、问号、叹号或换行分句。'
+  },
+  voices:{
+    name:'阅览室夜读',
+    text:'居民：希望延长阅览室开放时间。\n值班员：担心夜间人手不足。\n馆长：只有志愿者到岗，才同意试行。',
+    task:'谁附带了条件？',example:'把第二条改为「如果有人替班，我可以值守。」',hint:'每行写一个发言人，用冒号隔开发言人与原话。'
+  }
+};
+export const samplesBySubject={
+  revisions:{name:'两次改期',text:'原公告：讲座定于6月9日。\n更正公告：讲座从6月9日改到6月11日。\n调整通知：讲座时间由6月11日改为6月19日。',example:'逐条核对更正记录。'},
+  directions:{name:'校园方向',text:'食堂在操场东北侧。\n书屋在食堂西南侧。\n图书馆在书屋北边。\n操场的西侧是花园。',example:'以食堂为中心，看方位。'},
+  options:{name:'展台报名',text:'东厅：有电源和展架。\n南厅：有电源，没有展架。\n西厅：有展架，供电情况未知。\n北厅：有电源，展架有限。',requirements:['电源','展架'],example:'把条件改为展架'},
+  schedule:{name:'剧场排练',text:'合唱 9:00–10:30 在小剧场，雨天照常。\n独奏 10:00–11:00 在天台，雨天转入小剧场。\n舞蹈 10:15–11:15 在排练厅。\n布景 11:15–12:00 在天台，雨天待定。',example:'把合唱改到9:00–10:00'},
+  passage:{name:'风走过小镇',text:'风穿过巷子。门开了。一声车铃散在桥头。又起风了，风吹得满树叶子翻白。',example:'把第二句改为「门被风吹开了。」'},
+  voices:{name:'公园提议',text:'居民：希望保留林下小路。\n园丁：如果不破坏树根，可以试铺木屑。\n志愿者：我们愿意维护小路。\n居民：担心施工会影响出行。',example:'把第三条改为「只要工具齐全，我们就参加。」'}
+};
+const readingTasks={
+  current:'更正后按哪天安排？',history:'请逐条核对更正记录。',bearings:'按方位展示每一对地点。',around:'换个参照点看方位。',eligible:'哪些选项满足全部条件？',gaps:'哪些条件还需要确认？',
+  originalVenue:'原计划中哪些活动共用场地？',overlap:'哪些活动的时间重叠？',rain:'如果下雨，哪些活动要改？',venue:'哪些活动同时共用场地？',
+  rhythm:'这段话的节奏有什么变化？',voices:'各方分别说了什么？',conditions:'谁附带了条件？'
+};
+export const materialPrompt=(subject)=>materials[subject].text+'\n'+materials[subject].task;
+
+const subjectLabels={revisions:'这组公告',directions:'这组方位',options:'这些选项',schedule:'这份日程',passage:'这段短文',voices:'这组发言'};
+
+// Make the proposed message readable before it is sent. Only the user's copy
+// of the draft contains edited content. Public links describe preset views.
+export function readingPrompt(p,forms){
+  const query=p.lens==='source'?'请核对'+subjectLabels[p.subject]+'原文。':
+    p.lens==='rhythm'&&p.emphasis?(p.emphasis==='longest'?'哪一句最长？':'哪一句最短？'):
+    p.lens==='around'?'以'+p.directions.anchor+'为参照，标出方位。':
+    p.lens==='echo'?'「'+p.motif+'」在哪几句出现？':
+    p.lens==='venue'&&p.rain?'下雨后，哪些活动同时共用场地？':readingTasks[p.lens];
+  const form=p.forms.length>1?'用'+forms[p.form]+'，':'';
+  const details=(p.requirements?'必须有'+p.requirements.join('、')+'，':'')+
+    (p.motif&&p.lens!=='echo'?'保留原词「'+p.motif+'」，':'');
+  return p.lines.join('\n')+'\n'+form+details+query;
+}
+
+export function readingScene(p,alternate){
+  const index=p.lens==='around'?p.directions.names.indexOf(p.directions.anchor):0;
+  return (alternate?'alt-':'')+p.lens.toLowerCase()+'-'+p.form+(index>0?'-p'+index:p.lens==='rhythm'&&p.emphasis?'-'+p.emphasis:'');
+}
+export function readingRoute(scene,p){
+  const [name,form,pin]=scene.replace(/^alt-/,'').split('-');
+  const lens=p.lenses.find(l=>l.toLowerCase()===name);
+  if(!lens||!form)return;
+  const anchor=lens==='around'&&/^p\d+$/.test(pin)?p.directions.names[Number(pin.slice(1))]:undefined;
+  const emphasis=lens==='rhythm'&&['longest','shortest'].includes(pin)?pin:undefined;
+  return {lens,form,...(anchor?{anchor}:{}),...(emphasis?{emphasis}:{})};
+}
+
+export const creativePrompts={
+  'read-passage':{label:'让 AI 写一段',text:'以回家的夜路为题写一段四句短文，句子长短有变化。让「灯」只出现在第一句和最后一句，用分镜标出它出现的位置。'},
+  'read-schedule':{label:'让 AI 拟日程',text:'给社区设计一份半天的旧书交换会日程，安排三场活动，第一场和第二场要有一段时间重叠。写明地点和雨天方案，画出哪些时段重叠。'}
+};

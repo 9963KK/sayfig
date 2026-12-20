@@ -1,0 +1,376 @@
+import { sceneCue, markFor, markNames, type SceneCue, type WordMark } from './reading-scenes.js';
+import { suggestReading, type ReadingRecommendation } from './reading-composition.js';
+import { revisionChain, type Revision } from './reading-revision.js';
+import { directionsOf, type Directions } from './reading-direction.js';
+import { checkOptions, type CheckedAlternative } from './reading-options.js';
+import type { BlockSpec } from './types.js';
+
+/** Canonical input stores source clauses, never a generated interpretation. */
+export const subjects = ['schedule','passage','voices','options','directions','revisions'] as const;
+export type ReadingSubject = typeof subjects[number];
+export const readingLenses = {
+  overlap:'时间重叠', rain:'雨天安排', venue:'共用场地',originalVenue:'原场地',
+  current:'更正结果',history:'逐条核对',bearings:'逐处看方位',around:'换参照点',eligible:'筛选条件', gaps:'待确认项', rhythm:'句子节奏', echo:'词语复现', voices:'各方原话', conditions:'附带条件', source:'原文'
+};
+export const readingForms = {
+  overprint:'双色套印', timetable:'并排时段', arcade:'剪纸拱廊', proof:'改版校样',
+  stamps:'一字一印', fans:'折扇谱', panels:'分镜', scroll:'写意长卷',
+  calendar:'撕页日历',redline:'红笔校勘',rose:'罗盘图',signs:'街角路牌',doors:'门廊剪纸',matrix:'条件矩阵',portraits:'剪影群像', notation:'页边批注', transcript:'文字'
+};
+export type ReadingLens = keyof typeof readingLenses;
+export type ReadingForm = keyof typeof readingForms;
+export type LengthFocus='shortest'|'longest';
+export type ReadingView = { lens?:ReadingLens; form?:ReadingForm; motif?:string; anchor?:string; emphasis?:LengthFocus };
+export type ReadingBlock = ReadingView & {
+  type:'reading'; id?:string; subject:ReadingSubject; items:{text:string}[]; requirements?:string[]; origin?:'draft';
+};
+export type ScheduleEvent = {
+  name:string; start:number; end:number; place?:string;
+  rain?:'stay'|'move'|'cancel'|'unknown'; destination?:string;
+};
+export type SharedTime = {start:number; end:number; rows:number[]; place?:string};
+export type Speech = {speaker:string; quote:string; condition?:string};
+export type ReadingPlan = {
+  subject:ReadingSubject; lines:string[]; lens:ReadingLens; lenses:ReadingLens[]; origin?:'draft';
+  form:ReadingForm; forms:ReadingForm[]; selected:number[];
+  /** A reading goal, its evidence and the visual rule are different decisions. */
+  question:string; summary:string; guide:string;
+  events?:ScheduleEvent[]; shared?:SharedTime[]; rain?:boolean; missing?:number[];
+  recommendation?:ReadingRecommendation;
+  revisions?:Revision[];
+  directions?:Directions;
+  options?:CheckedAlternative[];requirements?:string[];
+  speeches?:Speech[]; counts?:number[]; emphasis?:LengthFocus; motif?:string; occurrences?:number[][];
+  scenes?:SceneCue[]; symbol?:WordMark;
+};
+
+export const readingLimit = 12;
+export const lineLimit = 160;
+export const clockTime=(t:number)=>String(Math.floor(t/60)).padStart(2,'0')+':'+String(t%60).padStart(2,'0');
+export const intervalLabel=(t:{start:number;end:number})=>clockTime(t.start)+'–'+clockTime(t.end);
+
+export function minute(s:string){
+  const m=/^(\d{1,2})[:：]([0-5]\d)$/.exec(s);
+  if(!m)return;
+  const n=Number(m[1])*60+Number(m[2]);
+  if(n<=1440)return n;
+}
+
+// Single-day wall times. Never infer a date, travel time or an overnight span.
+const range=/(\d{1,2}[:：]\d\d)\s*(?:[-~～—–至到]|->)\s*(\d{1,2}[:：]\d\d)/u;
+const clean=(s:string)=>s.trim().replace(/^[，、,：:\s]+|[，、,：:\s]+$/gu,'');
+const shortName=(s:string)=>s.length>0&&s.length<=32&&!/[\r\n。；;<>?？]|[:：]\d|(?:星期|礼拜|周)[一二三四五六日天]|[年月日]\d|\d+[月日号]|(?:今|明|后|次|翌)天|隔日|跨天|凌晨|上午|下午|晚上|[0-9]\s*点/u.test(s);
+
+export function readEvent(line:string):ScheduleEvent|undefined{
+  if(typeof line!=='string'||line.length>lineLimit)return;
+  const s=line.trim().replace(/[。；;]$/u,'');
+  const m=range.exec(s);
+  if(!m||/\d$/.test(s.slice(0,m.index))||/^\d/.test(s.slice(m.index+m[0].length)))return;
+  const start=minute(m[1]),end=minute(m[2]);
+  if(start===undefined||end===undefined||start>=end)return;
+  const before=clean(s.slice(0,m.index)), after=clean(s.slice(m.index+m[0].length));
+  const parts=after.split(/(?:[，,、\s]*)(?:下雨(?:时|后)?|雨天|若遇雨|如遇雨|遇雨)(?:则|时)?\s*[:：]?\s*/u);
+  if(parts.length>2)return;
+  const main=clean(parts[0]);
+  let name=before,place='';
+  const fields=main.split(/(?:\s*[，,]\s*(?:地点[：:]?\s*|在)?|\s+在|(?<=\S)在|[（(]|[ \t]+[@＠])/u);
+  if(before){
+    place=clean(main.replace(/^(?:地点\s*[:：]?|[在于@＠])\s*/u,'').replace(/^[（(](.+)[）)]$/u,'$1'));
+  }else{
+    if(fields.length>2)return;
+    name=clean(fields[0]);place=clean((fields[1]??'').replace(/[）)]$/u,''));
+  }
+  if(!shortName(name)||/[,，]|[:：]|(?:取消|改为|推迟|延后|延期|待定|改到|暂定)/u.test(name)||
+    (place&&(!shortName(place)||/[，,、；;：:]|(?:取消|改为|延期|改到|或|待定|视情况)/u.test(place))))return;
+  const ev:ScheduleEvent={name,start,end,...(place?{place}:{})};
+  if(parts.length===1)return ev;
+  const rule=clean(parts[1]);
+  if(/^(?:照常(?:进行|举行)?|原地(?:照常)?|不变|不受影响|正常进行|场地不变)$/u.test(rule))ev.rain='stay';
+  else if(/^(?:取消|停办|暂停|不举行|不举办)$/u.test(rule))ev.rain='cancel';
+  else if(/^(?:待定|待确认|未定|另行通知|未知)$/u.test(rule))ev.rain='unknown';
+  else{
+    const dest=/^(?:移至|移到|移入|改至|改到|改在|转到|转至|转入|挪到|迁至|迁入|移往)\s*(.+)$/u.exec(rule)?.[1]?.trim();
+    if(!dest||!shortName(dest)||/[，,：:、]|(?:待定|可能|取消|另行|或者|或)/u.test(dest))return;
+    ev.rain='move';ev.destination=dest;
+  }
+  return ev;
+}
+
+export function rainPlace(event:ScheduleEvent) {
+  return event.rain==='stay'?event.place:event.rain==='move'?event.destination:undefined;
+}
+
+/** Constant-membership spans. Endpoints that merely touch do not overlap.
+ * Group by actual venue before slicing so unrelated events never split a span. */
+export function sharedTimes(events:ScheduleEvent[],venue?:'normal'|'rain'){
+  const groups=new Map<string,number[]>();
+  events.forEach((event,i)=>{
+    const place=!venue?'*':venue==='rain'?rainPlace(event):event.place;
+    if(!place)return;
+    if(!groups.has(place))groups.set(place,[]);
+    groups.get(place)!.push(i);
+  });
+  const spans:SharedTime[]=[];
+  for(const [place,indices] of groups){
+    const points=Array.from(new Set(indices.flatMap(i=>[events[i].start,events[i].end]))).sort((a,b)=>a-b);
+    for(let i=1;i<points.length;i++){
+      const start=points[i-1],end=points[i];
+      const rows=indices.filter(j=>events[j].start<=start&&events[j].end>=end);
+      if(rows.length>=2)spans.push({start,end,rows,...(venue?{place}:{})});
+    }
+  }
+  return spans.sort((a,b)=>a.start-b.start||a.end-b.end||a.rows[0]-b.rows[0]);
+}
+
+// Preserve speech as a quotation. Descriptive verbs never imply a vote.
+const verb=/^([\p{Script=Han}A-Za-z.\d·_-]{1,14}?)(希望|建议|担忧|担心|支持|反对|表示|提出|同意|主张|强调|指出|提醒|要求|承诺|质疑|计划|不同意|不支持|不反对|未同意|没有反对|赞成|不赞成|提议|明确反对|愿意|坚持|想要|认为)(.+)$/u;
+const directSpeaker=/^([^。！？!?；;:：\n，,]{1,18})\s*[:：]\s*(.+)$/u;
+export const hasSpeakerLabel=(text:string)=>directSpeaker.test(text)&&!/^[^:：]*\d[:：]\d\d/u.test(text);
+// A temporal noun or a limiting quantity is not a prerequisite. For
+// ambiguous particles, require the second half of the construction.
+function speechCondition(quote:string){
+  const intro=/(?:如果|除非|倘若|前提是|(?<![仿宛犹倘恍])若(?!干|无其事|有若无|隐若现)|一旦|只有|只要|(?<![应适相正妥担充])当(?!前|时|下|然|地|务|初|场|天|年|月|局|中|代|作|成|心|家))[^，,。！？；\n]{1,48}?(?=[，,。；！？」”]|才|则|就|否则|$)|在[^，。！？；\n]{1,36}?(?:的情况下|的前提下|(?<![小当同计])时(?=[，。；]|才|再|可|将|愿|试行|启动|允许|开放|考虑|生效|$)|后(?=才))/gu;
+  for(const hit of quote.matchAll(intro)){
+    const phrase=hit[0];
+    const next=quote.slice(hit.index!+phrase.length).split(/[。！？；\n]/u,1)[0];
+    if(phrase.startsWith('当')&&!/(?:时|之后|以后|的情况下)$/u.test(phrase)&&!/(?:才|就|则)/u.test(next))continue;
+    if(phrase.startsWith('只有')&&!/才/u.test(next))continue;
+    if(phrase.startsWith('只要')&&!/(?:就|则|便|即可|可以|能够|愿意|会|才)/u.test(next)&&
+       (!/^[，,]\s*\S/u.test(next)||/^只要[一二两三四五六七八九十几\d]/u.test(phrase)))continue;
+    return phrase;
+  }
+}
+export function readSpeech(line:string):Speech|undefined{
+  if(typeof line!=='string'||line.length>lineLimit)return;
+  const s=line.trim();
+  const direct=hasSpeakerLabel(s)?directSpeaker.exec(s):null;
+  const match=direct??verb.exec(s);
+  if(!match)return;
+  const quote=(direct?match[2]:match[2]+match[3]).trim();
+  const speaker=direct&&/^[“「『"]/u.test(quote)?match[1].trim().replace(/(?<=.)(?:回答道|说道|问道|说)$/u,''):match[1].trim();
+  if(!speaker||!quote||/^(?:方案|观点|流程|条件|备注|说明|材料|以下|时间|地点|标题|原文|注意|首先|其次|如果|请|怎么|如何|是否|这段|例如|请问|你|最后)|[，,？?]|(?:已经|正在|非常|很|可能|也|却|尚未|没有|并不|并非|并未|仍|还|不|只|最|未|没|都|明确|无法|不再|想|一再|强烈|坚决|可以|曾|的)$/u.test(speaker)||
+    !/[\p{L}\p{N}]/u.test(quote))return;
+  const condition=speechCondition(quote);
+  return {speaker,quote,...(condition?{condition}:{})};
+}
+
+export const isGlyph=(ch:string)=>/[\p{L}\p{N}]/u.test(ch);
+export const countLetters=(line:string)=>Array.from(line).filter(isGlyph).length;
+const rowLabels=(rows:number[])=>rows.map(i=>i+1).join('、');
+const questions:Record<ReadingLens,string>={
+  originalVenue:'原计划中，哪些活动会同时使用同一场地？',overlap:'哪些活动时间重叠？',rain:'下雨时，哪些安排有变化？',venue:'哪些活动会同时使用同一场地？',
+  current:'更正后按哪一天或几点安排？',history:'哪一条更正了原安排？',
+  bearings:'各个地点相对谁，在哪一侧？',around:'从这里看，哪些方位有直接依据？',
+  eligible:'哪些选项已满足全部条件？',gaps:'哪些条件还需要确认？',
+  rhythm:'哪一句收短了，哪一句展开了？',echo:'同一个词出现在哪里？',
+  voices:'各方分别说了什么？',conditions:'哪些话带有前提？',source:'原文写了什么？'
+};
+const guides:Record<ReadingForm,string>={
+  overprint:'同一时轴上，斜纹标出两场或多场活动的共同时间。',timetable:'沿竖直刻度比较开始和结束时间。',
+  arcade:'相同场地的活动排在同一组拱门里，取消和未定另列。',proof:'左侧为原场地，右侧为明确写出的雨天调整。',
+  stamps:'每个字母、数字或汉字对应一印，标点与空格不计。',fans:'每字一片，所有折扇的半径与单片角度相同。',
+  panels:'按句分镜，花的位置对应原词所在的句子。',scroll:'沿长卷读原句，有花的地方是原词所在句。山水为写意。',
+  calendar:'每页是一版安排。事件日期写在页中，公告的发布时间另注。',redline:'划掉被更正的安排，圈出最后一条明确更正。保留各版原文。',
+  rose:'有颜色的指针只表示方向。半径相同，实际距离未知。',signs:'每块路牌只保留一对地点的方向关系。距离和通行路线未知。',
+  doors:'敞开代表全部满足，横闩代表明确缺项，虚线代表仍需确认。',matrix:'每项条件单独核对。勾表示有，横线表示明确缺少，问号表示待确认。',
+  portraits:'同一位发言人使用同一剪影，原话并排保留。',notation:'高亮原文中的条件词句，保留上下文。',
+  transcript:'沿原文逐句核对。'
+};
+const choices:Record<ReadingLens,ReadingForm[]>={
+  originalVenue:['overprint','timetable'],overlap:['overprint','timetable'],rain:['arcade','proof'],venue:['overprint','timetable'],
+  rhythm:['stamps','fans'],echo:['panels','scroll'],voices:['portraits','notation'],
+  current:['calendar','redline'],history:['redline','calendar'],
+  bearings:['rose','signs'],around:['rose','signs'],
+  eligible:['doors','matrix'],gaps:['matrix','doors'],
+  conditions:['notation','portraits'],source:['transcript']
+};
+
+export function validMotif(word:unknown):word is string {
+  return typeof word==='string'&&/^[\p{L}\p{N}·-]{1,12}$/u.test(word)&&isGlyph(word);
+}
+export function positions(line:string,word:string){
+  const out:number[]=[];
+  if(!word)return out;
+  for(let i=line.indexOf(word);i>=0;i=line.indexOf(word,i+word.length))out.push(i);
+  return out;
+}
+
+export function planReading(block:BlockSpec,view:ReadingView={},live=false):ReadingPlan|undefined{
+  if(block?.type!=='reading'||!subjects.includes(block.subject)||!Array.isArray(block.items))return;
+  const subject=block.subject as ReadingSubject, items=block.items;
+  if(block.origin!==undefined&&block.origin!=='draft')return;
+  if(items.length>readingLimit||items.length<(live?1:2))return;
+  const lines:string[]=[];
+  for(const item of items){
+    if(!item||typeof item.text!=='string'||!item.text.trim()||item.text.length>lineLimit||/[\x00-\x08\x0b-\x1f]/u.test(item.text))return;
+    lines.push(item.text);
+  }
+  if(subject!=='options'&&block.requirements!==undefined)return;
+  const anchor=view.anchor??block.anchor;
+  if(anchor!==undefined&&subject!=='directions')return;
+  const motif=view.motif??block.motif;
+  if(motif!==undefined&&(subject!=='passage'||!validMotif(motif)))return;
+  const emphasis=view.emphasis??block.emphasis;
+  if(emphasis!==undefined&&(subject!=='passage'||!['shortest','longest'].includes(emphasis)))return;
+  const target:ReadingLens|undefined=view.lens??block.lens;
+  let lenses:ReadingLens[], selected:number[]=[],summary='';
+  const facts:Partial<ReadingPlan>={};
+  if(subject==='schedule'){
+    const events:ScheduleEvent[]=[];
+    for(const text of lines){
+      const e=readEvent(text);
+      if(!e||events.some(x=>x.name===e.name))return;
+      events.push(e);
+    }
+    const rain=events.some(e=>e.rain!==undefined);
+    const place=events.some(e=>e.place||e.destination);
+    facts.events=events;
+    lenses=['overlap'];
+    if(rain||live&&target==='rain')lenses.push('rain');
+    if(place||live&&target==='venue')lenses.push('venue');
+    if(events.some(e=>e.place)&&rain||live&&target==='originalVenue'||target==='originalVenue'&&place)lenses.push('originalVenue');
+    if(target==='rain'){
+      selected=events.flatMap((e,i)=>e.rain==='cancel'||e.rain==='move'?[i]:[]);
+      const unknown=events.filter(e=>!e.rain||e.rain==='unknown').length;
+      const moved=events.filter(e=>e.rain==='move').length,cancel=events.filter(e=>e.rain==='cancel').length;
+      summary=[moved+' 场换地点',cancel+' 场取消',unknown?unknown+' 场安排未确认':''].filter(Boolean).join('，')+'。';
+    }else if(target!=='source'){
+      const byPlace=target==='venue'||target==='originalVenue',wet=rain&&target==='venue';
+      const spans=sharedTimes(events,byPlace?(wet?'rain':'normal'):undefined);
+      facts.shared=spans;
+      selected=[...new Set(spans.flatMap(span=>span.rows))].sort((a,b)=>a-b);
+      if(byPlace){
+        facts.rain=wet;
+        facts.missing=events.flatMap((e,i)=>(wet?e.rain!=='cancel'&&!rainPlace(e):!e.place)?[i]:[]);
+        summary=(wet?'按已确认的雨天安排，':'按原定场地，')+
+          (spans.length?spans.length+' 段时间有活动共用场地。':'未发现同时共用场地的活动。')+
+          (facts.missing.length?'另有 '+facts.missing.length+' 场的地点待确认。':'')+
+          '是否容得下，还要核实同时在场人数和场地容量。';
+      }else{
+        const duration=spans.reduce((n,s)=>n+s.end-s.start,0);
+        summary=duration?'原日程有 '+duration+' 分钟重叠。':'原日程中的活动没有重叠。';
+      }
+    }
+  }else if(subject==='revisions'){
+    const revisions=revisionChain(lines);
+    if(!revisions)return;
+    lenses=['current','history'];
+    facts.revisions=revisions;
+    const item=revisions.at(-1)!;
+    selected=target==='history'?revisions.flatMap((_,i)=>i?[i]:[]):[lines.length-1];
+    summary=target==='history'?'从'+revisions[0].when+'更正到'+item.when+'，共 '+(lines.length-1)+' 次更正。':
+      '按第 '+lines.length+' 条更正，'+item.event+'改为'+item.when+'。';
+  }else if(subject==='directions'){
+    const directions=directionsOf(lines,anchor,live);
+    if(!directions)return;
+    facts.directions=directions;
+    lenses=['bearings','around'];
+    if(target==='around'){
+      selected=directions.links.map(l=>l.row);
+      summary='与'+directions.anchor+'直接相关的方位有 '+selected.length+' 条。'+
+        (directions.links.some(l=>l.reversed)?'标为「反向读」的条目交换了参照点和方位。':'');
+    }else summary='原文给出 '+directions.names.length+' 个地点和 '+lines.length+' 条方位关系。';
+  }else if(subject==='options'){
+    const options=checkOptions(lines,block.requirements);
+    if(!options)return;
+    facts.options=options;
+    facts.requirements=[...block.requirements];
+    lenses=['eligible','gaps'];
+    const gaps=target==='gaps';
+    selected=options.flatMap((row,i)=>(gaps?row.checks.some(x=>x.state==='unknown'):row.state==='present')?[i]:[]);
+    const names=selected.map(i=>options[i].name).join('、');
+    summary=gaps?(names?names+'有待确认项。':'各项条件在原文中都有明确说明。'):
+      (names?names+'已满足全部条件。':'暂时没有可以确认满足全部条件的选项。');
+    if(options.some(row=>row.checks.some(x=>x.state==='unknown')))summary+='原文未说明或说法不一的项目需再核实。';
+  }else if(subject==='passage'){
+    const counts=lines.map(countLetters);
+    if(counts.some(x=>x===0))return;
+    facts.counts=counts;
+    if(emphasis)facts.emphasis=emphasis;
+    lenses=['rhythm'];
+    if(motif){
+      facts.motif=motif;
+      facts.occurrences=lines.map(line=>positions(line,motif));
+      if(!live&&!facts.occurrences.some(indices=>indices.length))return;
+      lenses.push('echo');
+    }
+    if(target==='echo'&&facts.occurrences){
+      facts.scenes=lines.map(sceneCue);
+      facts.symbol=markFor(motif!);
+      selected=facts.occurrences.flatMap((indices,i)=>indices.length?[i]:[]);
+      const n=facts.occurrences.reduce((s,l)=>s+l.length,0);
+      summary='「'+motif+'」出现 '+n+' 次，见第 '+rowLabels(selected)+' 句。';
+    }else{
+      const min=Math.min(...counts),max=Math.max(...counts);
+      const shortest=counts.flatMap((count,i)=>count===min?[i]:[]);
+      const longest=counts.flatMap((count,i)=>count===max?[i]:[]);
+      selected=emphasis==='longest'?longest:shortest;
+      const brief='第 '+rowLabels(shortest)+' 句最短，'+min+' 字。';
+      const extended='第 '+rowLabels(longest)+' 句最长，'+max+' 字。';
+      summary=min===max?'每句都是 '+min+' 字。':emphasis==='longest'?extended+brief:brief+extended;
+    }
+  }else{
+    const speeches:Speech[]=[];
+    for(const text of lines){
+      const speech=readSpeech(text);
+      if(!speech)return;
+      speeches.push(speech);
+    }
+    facts.speeches=speeches;
+    const conditional=speeches.flatMap((s,i)=>s.condition?[i]:[]);
+    lenses=['voices'];
+    if(conditional.length||live&&target==='conditions')lenses.push('conditions');
+    if(target==='conditions'){
+      selected=conditional;
+      summary='第 '+rowLabels(selected)+' 条发言带有条件。条件是否满足，需要另行核实。';
+    }else summary=new Set(speeches.map(s=>s.speaker)).size+' 位发言人，保留其原话与限定。';
+  }
+  lenses.push('source');
+  const lens=target??lenses[0];
+  if(!lenses.includes(lens))return;
+  if(lens==='source'){summary=''; selected=[]}
+  const forms=choices[lens].filter(form=>{
+    if(form==='fans')return Math.max(...facts.counts!)<=32;
+    if(form==='scroll')return lines.length<=8;
+    return true;
+  });
+  const preferred:ReadingForm|undefined=view.form??(view.lens!==undefined&&view.lens!==block.lens?undefined:block.form);
+  if(preferred!==undefined&&!forms.includes(preferred)&&!live)return;
+  const recommendation=live?undefined:suggestReading(lens,facts,lines,forms);
+  const form=preferred&&forms.includes(preferred)?preferred:recommendation?.form??forms[0];
+  let guide=guides[form];
+  if(lens==='voices'&&form==='notation')guide='按发言顺序读原话，右侧注明是否找到明确前提。';
+  if(lens==='conditions'&&form==='portraits')guide='剪影对应发言人。带折角的发言含有明确前提，原话中用黄色标出。';
+  if(lens==='rain'&&form==='arcade')guide='同一组拱门通往同一地点。箭头表示移入，斜线表示取消，灰底表示待确认。';
+  if(lens==='echo'){
+    const symbol=markNames[facts.symbol!];
+    guide=(form==='scroll'?'从左到右，每个山尖对应一句，高度与字数成正比。':'一格一句，场景为写意。')+symbol+'标出含「'+motif+'」的句子。';
+    if(facts.occurrences!.some(indices=>indices.length>1))
+      guide+='小点按字排列，菱形标出原词的起点。';
+  }
+  const question=lens==='echo'?'「'+motif+'」在哪几句出现？':lens==='rhythm'&&emphasis?(emphasis==='longest'?'哪一句最长？':'哪一句最短？'):
+    lens==='current'&&facts.revisions?facts.revisions[0].event+'时间改到什么时候了？':questions[lens];
+  return {...facts,...(block.origin?{origin:block.origin}:{}),subject,lines,lens,lenses,form,forms,question,recommendation,guide,
+    summary:live?'':summary,selected:live?[]:selected};
+}
+
+/** Compare the same facts. A form comparison changes only the encoding.
+ * A lens comparison keeps the original records, including missing evidence. */
+export function alternateReading(block:BlockSpec,change:'lens'|'form',view:ReadingView={}):ReadingPlan|undefined{
+  const p=planReading(block,view);
+  if(!p||p.lens==='source')return;
+  const common={motif:p.motif,anchor:p.directions?.anchor,emphasis:p.emphasis};
+  if(change==='form'){
+    const form=p.forms.find(f=>f!==p.form);
+    return form?planReading(block,{...common,lens:p.lens,form}):undefined;
+  }
+  if(change!=='lens')return;
+  const pairs:Partial<Record<ReadingLens,ReadingLens>>={
+    overlap:'rain',rain:'overlap',venue:'originalVenue',originalVenue:'venue'
+  };
+  const wanted=pairs[p.lens];
+  const lens=wanted&&p.lenses.includes(wanted)?wanted:p.lenses.find(l=>l!==p.lens&&l!=='source');
+  // Build a fresh view so an explicitly selected form can't leak across questions.
+  const {form,...source}=block;
+  return lens?planReading(source,{...common,lens}):undefined;
+}

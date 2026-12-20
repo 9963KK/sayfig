@@ -218,6 +218,9 @@ textarea::placeholder{color:#83837e}
 .picker-button[data-kind=style]:not([value=auto])>svg:first-child{width:30px;height:18px}
 .fresh #prompts{display:grid;grid-template-columns:repeat(3,max-content);gap:10px;justify-content:center;margin:23px 0 0}
 #prompts .example{justify-content:center}
+#prompts .shuffle{display:inline-flex;align-items:center;grid-column:1/-1;justify-self:center;gap:6px;color:var(--muted);font-size:13px;padding:5px 12px;border-radius:16px}
+#prompts .shuffle:hover{background:var(--tile);color:var(--ink)}
+#prompts .shuffle svg{width:15px;height:15px}
 #structure-dialog{width:min(860px,95vw)}
 #picker[data-structure=true] [data-value=auto] .swatch svg{max-width:95%}
 #picker[data-structure=true] button[data-value=original]:nth-child(odd){grid-column:1/-1;grid-template-columns:24px 1fr 16px;gap:9px}
@@ -227,7 +230,7 @@ textarea::placeholder{color:#83837e}
 .example:hover{background:white;box-shadow:0 3px 10px #2525220a;transform:translateY(-2px)}
 .example:hover svg{transform:scale(1.12)}
 #notice{text-align:center;line-height:1.6;color:var(--muted);margin-top:9px;font-size:12px}
-.fresh #notice{margin-top:20px}
+.fresh #notice{margin-top:13px}
 #jump{position:absolute;top:-44px;right:max(8px,calc((100% - var(--width)) / 2 - 46px));border-radius:50%;background:white;border:1px solid var(--line);box-shadow:0 2px 6px #0001;animation:appear .16s var(--ease)}
 #toast{position:absolute;z-index:4;bottom:22px;width:max-content;max-width:90%;left:50%;translate:-50% 0;background:var(--ink);color:white;padding:10px 16px;border-radius:12px;font-size:14px;pointer-events:none;animation:arrive .16s var(--ease)}
 #deletion{width:min(370px,92vw);padding:24px}

@@ -29,12 +29,30 @@ const linkInstructions=`
 组织、分类和目录用 "structure":"tree"，由上级连向下级。最先给出根节点，后续成员各有一个来源，例如 {"id":"b","label":"视觉组","via":[{"from":"a"}]}。不在同级间连线。多重归属或循环改用 network，别删边。
 协作、依赖、人物关系用 "structure":"network"。明确有方向的关系从发起者指向接收者，写关系动词。对等的合作、朋友等联系必须写 "directed":false，只连一次。例如 {"type":"diagram","id":"team","structure":"network","nodes":[{"id":"a","label":"作者"},{"id":"b","label":"编辑","via":[{"from":"a","label":"投稿"}]},{"id":"c","label":"插画师","via":[{"from":"b","label":"合作","directed":false}]}]}。不要把协作编成先后、上下级或影响强弱。追问以最近一版关系为准。`;
 
+// A newer client has already built a figure from the reader's own source
+// clauses. Do not echo the same material as a second model-generated diagram.
+const sourceInstructions=`
+本轮客户端会按用户提供的原文绘制画面。只输出含 text 块的 JSON，在文字里直接回答用户的问题，说明最相关的原文依据，不要复述整张图，也不要输出额外的图表或时间线。
+只依用户给出的原文分析。时间重叠不代表场地冲突，未给出人数与容量时不能断言场地够用。只比较已给出的条件，资料未写不等于不满足。原话里的担心不等于反对，提议不等于已经执行。区分发布日期和活动安排，不推算未说明的距离或因果。若当前要求无法由原文证实，说清还缺什么。用户明确要查外部信息时可搜索，分开说明查询结果和原文。`;
+
+// These instructions require an explicit creative request from a supporting
+// client. They never apply to ordinary searches or an existing source.
+const writingInstructions=`
+本轮用户希望你创作短文并在写作时作画。此客户端支持按句绘制 reading。只有在确实需要原创并作图时使用。先输出一个 reading 块，把每一句分别写入一条 text，原句要有标点。先依次写 type、id、origin、subject、lens 和需要的 motif，最后逐条写 items。2 到 8 句，严格遵守用户指定的句数、原词和出现位置。不要照抄格式示例。
+格式为 {"blocks":[{"type":"reading","id":"draft","origin":"draft","subject":"passage","lens":"echo","motif":"风","items":[{"text":"风吹过巷口。"},{"text":"远处传来车铃。"}]}]}。分镜、长卷或追踪词语用 echo，motif 是文中确实出现的原词，不含引号和标点。关注句长或节奏用 rhythm，不填 motif。不要另写 form，客户端会按提问选画法。无需额外复述正文或编造出处。不能创作时用普通 text 说明。`;
+
+const proposalInstructions=`
+本轮用户希望你拟一份活动日程并作画。当前客户端支持逐场绘制 reading。仅对用户明确要求你新拟的、同一天的示例方案使用，真实活动查询不能用草案替代。先输出 reading 块，依次写 type、id、origin、subject、lens、items。每场一项，2 到 8 场，活动名字唯一简短，每项只写「活动名 HH:mm-HH:mm 在地点，雨天照常。」。雨天也可以写「雨天取消。」或「雨天改到地点。」。如果不涉及雨天，可省略逗号和雨天规则。不要写日期、序号、地点括号或附注，不要照抄格式示例。
+格式为 {"blocks":[{"type":"reading","id":"draft","origin":"draft","subject":"schedule","lens":"overlap","items":[{"text":"开场 09:00-09:30 在草地，雨天改到大厅。"},{"text":"展览 09:15-10:30 在大厅，雨天照常。"}]},{"type":"text","text":"这是拟议日程，实际场地和人数还需要确认。"}]}。查时段重叠用 overlap，查原定场地冲突用 originalVenue，雨案用 rain，雨天共用场地用 venue。无特殊要求时避免场地冲突。必须注明为草案。只有说明必要时另写简短 text，不复述日程。`;
+
 export function requestMessages(body){
   if(typeof body?.question!=='string' || !body.question.trim() || body.question.length>6000 ||
     !styles.includes(body.style) || !Array.isArray(body.history) || body.history.length>6 ||
     (body.search!==undefined&&typeof body.search!=='boolean')) return;
   const messages=[{role:'system',content:instructions+(body.planning==='metrics-v1'?metricInstructions:'')+
-    (body.structures==='links-v1'?linkInstructions:'')}];
+    (body.structures==='links-v1'?linkInstructions:'')+
+    (body.reading==='source-v1'?sourceInstructions:body.reading==='passage-v1'?writingInstructions:
+      body.reading==='schedule-v1'?proposalInstructions:'')}];
   for(const turn of body.history) {
     if(typeof turn?.q!=='string'||typeof turn.a!=='string') return;
     messages.push({role:'user',content:turn.q.slice(0,1500)},{role:'assistant',content:turn.a.slice(0,2200)});

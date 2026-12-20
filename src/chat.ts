@@ -1,3 +1,7 @@
+import { plannedRows, emptyReading } from './chat/reading-preview.js';
+import { readingView } from './reading-composition.js';
+import { planReading, type ReadingView, type ReadingPlan } from './reading.js';
+import { readingControls } from './chat/reading-controls.js';
 import { GenBoard, type ImageOptions, type DownloadOptions } from './element.js';
 import { resolvePage, type PageResult } from './page.js';
 import { materializePage } from './data.js';
@@ -25,7 +29,7 @@ export { planAnswer, type AnswerContext, type AnswerPlan };
 export type { ImageOptions, DownloadOptions, BoardSpec, PageInput, PageResult, BoardStream };
 export type ChartType = keyof typeof chartNames;
 export type ArtStyle = keyof typeof editions;
-export interface ChartView { chart?: ChartType; style?: ArtStyle; trace?: StructureTrace }
+export interface ChartView { chart?: ChartType; style?: ArtStyle; trace?: StructureTrace; reading?: ReadingView }
 export interface MessageOptions extends ChartView {
   /** Opt in to choosing a composition automatically. Manual styles always use the same checks. */
   composition?: Pick<CompositionOptions,'task'|'whole'> & {
@@ -65,6 +69,8 @@ export interface ChatMessage {
   readonly plan: AnswerPlan | null;
   /** Index-aligned with plan.spec.blocks, null for plain text. Committed decisions only. */
   readonly compositions: (CompositionPlan|null)[];
+  /** Index-aligned, including the applied focus and form. No provisional conclusions. */
+  readonly readings: (ReadingPlan|null)[];
   setMetric(metric?:Metric): void;
   render(input: PageInput): PageResult | null;
   begin(options?: MessageStreamOptions): BoardStream;
@@ -89,7 +95,7 @@ function describeStyles(select:HTMLSelectElement,plan:CompositionPlan|null) {
 }
 
 function toolbar(board:GenBoard, index:number, types:string[], view:ChartView, plan:CompositionPlan|null,
-  change:(v:ChartView)=>void, error?:(e:unknown)=>void){
+  change:(v:ChartView)=>void, error?:(e:unknown)=>void, reading=false){
   const container=document.createElement('span');
   container.slot='art-'+index;
   const shadow=container.attachShadow({mode:'open'});
@@ -112,7 +118,7 @@ function toolbar(board:GenBoard, index:number, types:string[], view:ChartView, p
   }
   if(types.length)menu('图表类型',types,chartNames,view.chart??'auto',id=>change({chart:id as ChartType}));
   const ids=plan?.structure?['auto',...plan.candidates.map(c=>c.style),'original']:editionIds;
-  describeStyles(menu('艺术风格',ids,editions,view.style??'auto',id=>change({style:id as ArtStyle})),plan);
+  if(!reading)describeStyles(menu('艺术风格',ids,editions,view.style??'auto',id=>change({style:id as ArtStyle})),plan);
   const save=document.createElement('button');
   save.type='button';
   save.textContent='↓ PNG';
@@ -144,24 +150,39 @@ export function mountMessage(host:HTMLElement,options:MessageOptions={}):ChatMes
   let views=structuredClone(options.views??[]);
   let plan:AnswerPlan|null=null;
   let compositions:(CompositionPlan|null)[]=[];
+  let readings:(ReadingPlan|null)[]=[];
+  const readers=new Map<number,ReturnType<typeof readingControls>>();
   let context=options.context && {...options.context};
   let edited=false, incomplete=false;
   const defaults={chart:options.chart??'auto',style:options.style??'auto'};
   const ensure=()=>{if(disposed)throw Error('This message was destroyed')};
   function paint(spec:BoardSpec,final:boolean,dates?:string[]){
-    const result=draw(board,spec,{...defaults,charts:views.map(v=>v?.chart),artwork:views.map(v=>v?.style),traces:views.map(v=>v?.trace),
+    const source=final&&spec.blocks?.some(b=>b.type==='reading')?materializePage(spec):spec;
+    const plans=(source.blocks??[]).map((block,i)=>final&&block.type==='reading'?
+      planReading(block,views[i]?.reading??options.reading)??planReading(block)??null:null);
+    const visible=plans.some(Boolean)?{...source,blocks:source.blocks!.map((block,i)=>{
+      const p=plans[i];
+      return p?{...block,...readingView(p)}:block;
+    })}:source;
+    const result=draw(board,visible,{...defaults,charts:views.map(v=>v?.chart),artwork:views.map(v=>v?.style),traces:views.map(v=>v?.trace),
       composition:{...options.composition,compact:board.clientWidth>0&&board.clientWidth<530},dates,question:context?.question,decision:final?plan?.decision:undefined,
       target:final?plan?.index:undefined},final);
-    if(final)compositions=result;
+    if(final){compositions=result;readings=plans}
   }
   function controls(){
     if(options.controls===false)return;
+    readers.clear();
     board.replaceChildren();
     if(!plan)return;
     const blocks=materializePage(plan.spec).blocks!;
     board.shadowRoot!.querySelectorAll('.gb > .block').forEach((block,i)=>{
       if(!block.querySelector('slot'))return;
-      const menu=toolbar(board,i,chartOptions(blocks[i]),{...defaults,...views[i]},compositions[i],v=>setView(i,v),options.onError);
+      const reading=readings[i];
+      if(reading){
+        const ui=readingControls(i,reading,r=>setView(i,{reading:r}));
+        readers.set(i,ui);board.append(ui.element);
+      }
+      const menu=toolbar(board,i,chartOptions(blocks[i]),{...defaults,...views[i]},compositions[i],v=>setView(i,v),options.onError,!!reading);
       board.append(menu);
     });
   }
@@ -174,10 +195,20 @@ export function mountMessage(host:HTMLElement,options:MessageOptions={}):ChatMes
     if(!Number.isInteger(index)||!section?.hasAttribute('data-edition'))throw new RangeError('Unknown visual block');
     if(view.style!==undefined&&!editionIds.includes(view.style))throw new RangeError('Unknown art style');
     if(view.chart!==undefined&&view.chart!=='auto'&&!chartOptions(blocks[index]).includes(view.chart))throw new RangeError('Incompatible chart');
+    const current=readings[index];
+    if(current){
+      if(!view.reading||view.style||view.chart||view.trace)throw new RangeError('Use a reading lens or form for this block');
+      const {lens=current.lens,motif=current.motif,anchor=current.directions?.anchor,emphasis=current.emphasis}=view.reading;
+      const form=view.reading.form??(lens===current.lens?current.form:undefined);
+      const next=planReading(blocks[index],{lens,motif,form,anchor,emphasis});
+      if(!next)throw new RangeError('Incompatible reading');
+      view={reading:readingView(next)};
+    }else if(view.reading)throw new RangeError('This block has no source rows');
     const previous=views[index];
     views[index]={...previous,...view};
     try{paint(plan.spec,true)}catch(e){views[index]=previous;throw e}
-    if(options.controls!==false){
+    if(readings[index])readers.get(index)?.update(readings[index]!);
+    else if(options.controls!==false){
       const selects=board.querySelector('[slot="art-'+index+'"]')?.shadowRoot?.querySelectorAll('select');
       const state={...defaults,...views[index]};
       if(selects?.length){
@@ -186,7 +217,7 @@ export function mountMessage(host:HTMLElement,options:MessageOptions={}):ChatMes
         describeStyles(selects[selects.length-1],compositions[index]);
       }
     }
-    options.onViewChange?.(index,{...views[index]});
+    options.onViewChange?.(index,structuredClone(views[index]));
   }
   function commit(result:PageResult|null, replan=false){
     const old={page,plan,views,edited,incomplete};
@@ -205,6 +236,7 @@ export function mountMessage(host:HTMLElement,options:MessageOptions={}):ChatMes
           const saved=at<0?{}:old.views[at]??{};
           // A trace is positional within one exact set of links. A patch
           // can preserve all node ids while changing what edge 0 means.
+          if(saved.reading&&JSON.stringify(previous[at])!==JSON.stringify(block))return {};
           if(saved.trace&&JSON.stringify(previous[at])!==JSON.stringify(block)){
             const {trace,...preferences}=saved;
             return preferences;
@@ -232,7 +264,12 @@ export function mountMessage(host:HTMLElement,options:MessageOptions={}):ChatMes
     const seed=options.previewQuestion&&context&&!page?questionPreview(context):undefined;
     const dates=!seed&&['auto','trend','columns'].includes(defaults.chart)&&!prefersText(context?.question??'')?
       knownPeriods(opts.periods)??(options.previewQuestion&&context&&!page?questionPeriods(context):undefined):undefined;
+    const writing=options.previewQuestion&&context&&!page&&!seed&&!dates&&!prefersText(context.question)?plannedRows(context.question):undefined;
     let axis:HTMLElement|undefined;
+    function clearWriting(){
+      delete board.dataset.expectedLines;
+      board.style.removeProperty('--rd-slots');
+    }
     const clearAxis=()=>{axis?.remove();axis=undefined};
     let provisional=seed;
     // Count the provider's numeric prefix, not the question preview, a local
@@ -243,6 +280,15 @@ export function mountMessage(host:HTMLElement,options:MessageOptions={}):ChatMes
       delete board.dataset.expected;
       delete board.dataset.nodes;
       delete board.dataset.edges;
+      delete board.dataset.lines;
+      const sources=spec?.blocks?.filter(b=>b.type==='reading');
+      if(sources?.length===1){
+        const reading=planReading(sources[0],{},true);
+        if(reading){
+          board.dataset.lines=String(reading.lines.length);
+          if(writing&&(writing.subject!==reading.subject||writing.count<reading.lines.length))clearWriting();
+        }
+      }
       const graphs=spec?.blocks?.flatMap(b=>readStructure(b,{question:context?.question,live:true})??[]);
       if(graphs?.length===1){
         board.dataset.nodes=String(graphs[0].nodes.length);
@@ -267,6 +313,13 @@ export function mountMessage(host:HTMLElement,options:MessageOptions={}):ChatMes
       if(seed){
         board.dataset.preview='question';
         paint({blocks:[seed]},false);
+      }else if(writing){
+        board.reset();
+        board.dataset.preview='writing';
+        board.dataset.expectedLines=String(writing.count);
+        board.style.setProperty('--rd-slots',String(writing.count));
+        axis=emptyReading(writing);
+        board.shadowRoot!.prepend(axis);
       }else if(dates){
         board.reset();
         axis=document.createElement('figure');
@@ -289,9 +342,11 @@ export function mountMessage(host:HTMLElement,options:MessageOptions={}):ChatMes
         provisional=undefined;
         if(axis){
           const ready=next.blocks?.some(b=>b.type==='text'?!!b.text:
+            writing&&b.type==='reading'?!!board.dataset.lines:
             !['trend','columns','chart','stats'].includes(b.type??'')?!!b.type:
               Array.isArray(b.items)&&b.items.some(x=>x?.label&&Number.isFinite(x.value)));
           if(!ready)return;
+          if(writing&&!board.dataset.lines)clearWriting();
           clearAxis();
         }
         board.dataset.preview='response';
@@ -300,11 +355,11 @@ export function mountMessage(host:HTMLElement,options:MessageOptions={}):ChatMes
       retry(){
         progress();
         delete board.dataset.preview;
-        if(seed||dates)startPreview();
+        if(seed||dates||writing)startPreview();
         else if(plan)paint(plan.spec,true);
         else board.reset();
       },
-      close:result=>{active=undefined;clearAxis();progress();delete board.dataset.preview;if(!disposed)commit(result)}
+      close:result=>{active=undefined;clearAxis();if(writing)clearWriting();progress();delete board.dataset.preview;if(!disposed)commit(result)}
     },opts);
     if(!stream.closed){
       active=stream;
@@ -325,6 +380,7 @@ export function mountMessage(host:HTMLElement,options:MessageOptions={}):ChatMes
     get snapshot(){return structuredClone(page)},
     get plan(){return structuredClone(plan)},
     get compositions(){return structuredClone(compositions)},
+    get readings(){return structuredClone(readings)},
     setMetric(metric){
       ensure();
       if(active || !page || !context || incomplete)throw Error('A completed answer with context is required');
@@ -350,6 +406,8 @@ export function mountMessage(host:HTMLElement,options:MessageOptions={}):ChatMes
       page=null;
       plan=null;
       compositions=[];
+      readings=[];
+      readers.clear();
     }
   };
 }
@@ -365,4 +423,14 @@ export { readStructure, structureLines, type Structure, type StructureKind, type
   type StructureNode, type Link, type Diagram } from './structure.js';
 export { structureNames, planStructure } from './structure-plan.js';
 export { planStructureEdit, type StructureEdit, type StructureEditPlan } from './structure-edit.js';
+export { readingEvidence, type ReadingEvidence } from './reading-evidence.js';
+export { readingView, explainReading, type ReadingRecommendation } from './reading-composition.js';
+export { revisionChain, type Revision } from './reading-revision.js';
+export { readDirection, directionsOf, type Directions, type Bearing, type Landmark } from './reading-direction.js';
+export { checkOptions, readAlternative, type Availability, type RequirementCheck, type CheckedAlternative } from './reading-options.js';
+export { planReading, alternateReading, readingForms, readingLenses, readEvent, readSpeech, sharedTimes,
+  type ReadingSubject, type ReadingLens, type LengthFocus, type ReadingForm, type ReadingView, type ReadingBlock,
+  type ReadingPlan, type ScheduleEvent, type SharedTime, type Speech } from './reading.js';
+export { materialBlock, readingFromQuestion, readingDraft, planReadingFollowUp, type MaterialInput,
+  type ReadingMatch, type ReadingFollowUp } from './material.js';
 export { planStructureQuery, type StructureTrace, type StructureQueryPlan } from './structure-query.js';
