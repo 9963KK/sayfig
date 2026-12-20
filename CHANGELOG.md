@@ -2,6 +2,9 @@
 
 ## 待发布
 
+- 新增[一图三问](https://9963kk.github.io/sayfig/compare/)和聊天中的本地对照图。通过 `comparePeriods`、`compareBases`、`periodFigure`、`mountComparison` 可比较原值、增量和增长率，查看计算依据并下载 PNG。
+- 提问里只有日期区间和明确的作图意图时，`previewQuestion` 可先展示日期。山水图按确认的记录逐期填入点位。
+
 - 新增 [构图实验室](https://9963kk.github.io/sayfig/composition/) 和 `planComposition`。同一组数据可并排比较六种构图、隐去数字、逐条播放并下载单张 PNG。加入正负织带、精确点位和两种读图试题。
 - 对话端可开启 `composition.auto` 和 `previewQuestion`。完整的提问数据可在请求发出前预览。模型回复按帧更新，去掉 JSON 逐字等待，保留真实联网进度。
 

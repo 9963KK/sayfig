@@ -18,6 +18,7 @@ for (const [template, entry, output] of [
   ['catalog/page.html', 'catalog/page.mjs', 'features.html'],
   ['understand/page.html', 'understand/page.mjs', 'understand.html'],
   ['composition/page.html', 'composition/page.mjs', 'composition.html'],
+  ['compare/page.html', 'compare/page.mjs', 'compare.html'],
   ['chat/page.html', 'chat/page.mjs', 'chat.html']
 ]) {
   const result = await build({
@@ -32,7 +33,7 @@ for (const [template, entry, output] of [
     .replaceAll('{{WORDMARK}}', () => wordmark)
     .replace('/*script*/', () => result.outputFiles[0].text.replace(/<\/script/gi,'<\\/script'));
   await writeFile(file(output), html);
-  if(process.argv.includes('--pages') && ['chat.html','features.html','understand.html','composition.html'].includes(output)) {
+  if(process.argv.includes('--pages') && ['chat.html','features.html','understand.html','composition.html','compare.html'].includes(output)) {
     const home=output==='chat.html';
     const target=home?'../_site/':'../_site/'+output.replace('.html','/');
     await mkdir(file(target),{recursive:true});

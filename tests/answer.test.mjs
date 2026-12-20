@@ -175,3 +175,14 @@ test('an input preview requires unambiguous, complete user records and no provis
     '查一下杭州天气。','周一 12 本，周二 10 元。画趋势。'
   ])assert.equal(questionPreview({question}),undefined,question);
 });
+
+test('an explicitly requested time window can be prepared without guessing dates or missing observations',async()=>{
+  const {questionPeriods}=await import('../dist/answer.js');
+  const dates=question=>questionPeriods({question});
+  assert.deepEqual(dates('周一到周日画销量走势'),['周一','周二','周三','周四','周五','周六','周日']);
+  assert.deepEqual(dates('请画2月到六月的趋势'),['2月','3月','4月','5月','6月']);
+  assert.deepEqual(dates('Q1–Q4 走势'),['Q1','Q2','Q3','Q4']);
+  for(const q of ['画一周的走势','从周四到周二的趋势','从11月至2月的趋势','Q1至Q3的增长率趋势',
+    '只要文字，周一到周日的走势','1月至4月和7月至9月的走势','给我写一首周一到周日的诗',
+    '一到六月分别卖出 10、12 个，画趋势'])assert.equal(dates(q),undefined,q);
+});

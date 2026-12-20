@@ -46,7 +46,10 @@ export function draw(board,spec,turn,final) {
     if(turn.decision?.action==='clarify')opts.auto=false;
     const focus=target&&turn.decision?.focus;
     const source=focus&&!b.focus&&!b.focusRows?{...b,focus}:b;
-    return projectVisual(source,styles[i],chartAt(turn,i),final,opts);
+    const projection=projectVisual(source,styles[i],chartAt(turn,i),final,opts);
+    if(!final&&target&&turn.dates&&projection.plan.applied==='shanshui')
+      projection.block={...projection.block,dates:turn.dates};
+    return projection;
   });
   board.update({...page,blocks:views.map(v=>v.block)},{final});
   if(!final)board.flush();
@@ -112,7 +115,9 @@ registerComponent({
     const hint=id==='rhythm'&&encoding==='rings'&&showValues?
       '一整圈表示 '+ctx.fmt(ringStep(peak))+ctx.esc(p.unit)+'，外圈转过的角度表示余量。':choice?.reason;
     const title=p.title?'<strong>'+ctx.esc(p.title)+'</strong>':'';
-    const art=draw?paintArt(id,items,{selected,ctx,encoding,share:plan.showShares,showValues}):'';
+    const dates=ctx.live&&Array.isArray(p.dates)&&p.dates.length<=12&&items.length<=p.dates.length&&
+      items.every((d,i)=>d.label===p.dates[i])?p.dates:undefined;
+    const art=draw?paintArt(id,items,{selected,ctx,encoding,share:plan.showShares,showValues,dates}):'';
     const guide=ctx.live?'数据仍在更新':plan.applied!=='original'?ctx.esc(hint):'';
     const note=showValues&&p.note&&!ctx.live?'<figcaption class="art-note">'+ctx.esc(p.note)+'</figcaption>':'';
     return '<figure class="edition ui'+(id==='swiss'&&draw?' press-poster':'')+'">'+title+art+
@@ -122,6 +127,9 @@ registerComponent({
 });
 
 export const editionCSS=`
+  .date-preview{margin:0;color:#536055;padding:clamp(12px,3.6cqi,26px);background:#f6f1df;border-radius:4px}
+  .date-preview svg{width:100%;display:block;height:auto}
+  .date-preview figcaption{margin-top:12px;font-size:13px;text-align:center}
   .block[data-edition=weave]{--ground:#faf3e3;--print:#205459;--edge:0}
   .block[data-edition=weave] .stick{border-radius:0;background:repeating-linear-gradient(45deg,#235954 0 6px,#40867e 6px 8px)}
   .block[data-edition=weave] .stick.max{background:#ad442c}

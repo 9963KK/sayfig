@@ -123,6 +123,20 @@ export function planAnswer(spec:BoardSpec, context:AnswerContext, revised=false)
   return {spec,decision,index};
 }
 
+/** A date scaffold is explicit evidence about order, never a series of zeroes. */
+export function questionPeriods({question:q,metric,blockId,interval}:AnswerContext):string[]|undefined {
+  if(blockId||interval||metric&&metric!=='value'||prefersText(q)||readFacts(q)!==undefined||
+    !/趋势|走势|折线图|柱[状形]图|时间序列|按[周月日季].{0,6}画/.test(q)||
+    /占比|步骤|流程|时间线|预测区间|百分比|增长率|增量|[、，,]\s*[+\-]?\d/.test(q))return;
+  const matches=[...q.matchAll(/(?:周|星期)([一二三四五六日天])\s*(?:到|至|–|~|～|-)\s*(?:周|星期)([一二三四五六日天])|(?<![\d一二三四五六七八九十])([\d一二三四五六七八九十]{1,2})月?\s*(?:到|至|–|~|～|-)\s*([\d一二三四五六七八九十]{1,2})月|Q([1-4])\s*(?:到|至|–|~|～|-)\s*Q([1-4])/gi)];
+  if(matches.length!==1)return;
+  const [,a,b,c,d,e,f]=matches[0];
+  const label=(i:number)=>a?'周'+'一二三四五六日'[i-1]:c?i+'月':'Q'+i;
+  const start=period(a?'周'+a:c?c+'月':'Q'+e)?.[1],end=period(a?'周'+b:c?d+'月':'Q'+f)?.[1];
+  if(!start||!end||end<=start||end-start>11)return;
+  return Array.from({length:end-start+1},(_,i)=>label(start+i));
+}
+
 /** A provisional drawing of facts explicitly supplied by the user. Kept out of
  * the model transcript and the committed page, even on retry or cancellation. */
 export function questionPreview(context:AnswerContext) {

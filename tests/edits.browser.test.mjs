@@ -299,7 +299,18 @@ test('the offline feature list filters, previews, streams and opens individual e
     assert.equal(await p.locator('#route [data-km]').count(),126);
     await p.locator('#route input').press('Home');
     assert.equal(await p.locator('#route [data-km]').count(),12);
-    await p.selectOption('#category','all');
+    await search.fill('mountComparison');
+    assert.equal(await visible.count(),0);
+    assert.match(await p.textContent('#empty .help'),/其他分类中有 1 项/);
+    assert.equal(await p.textContent('#empty button'),'查看全部匹配项');
+    await p.click('#empty button');
+    assert.equal(await search.inputValue(),'mountComparison');
+    assert.equal(await p.inputValue('#category'),'all');
+    assert.equal(await visible.getAttribute('id'),'period-comparison');
+    await p.click('#period-comparison > summary');
+    assert.equal(await p.locator('#period-comparison a').filter({hasText:'打开示例'}).getAttribute('href'),'compare.html');
+    assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+    await search.fill('');
     await p.goto(url.href+'#trend');
     await p.waitForSelector('#trend[open] .tr-pt.peak b');
     assert.ok(await p.locator('#trend .tr-pt.peak b').evaluate(label=>
@@ -1101,6 +1112,27 @@ test('real chat previews a question ahead of headers and paints complete streame
     assert.ok(await first.evaluate(n=>n.isConnected));
     assert.equal(await p.locator('gen-board[data-preview]').count(),0);
     assert.equal(await p.locator('gen-board .text').textContent(),'还在写。');
+    const saved=await p.evaluate(()=>localStorage.getItem('sayfig.chat.v1'));
+    await p.evaluate(()=>{window.fetch=()=>{throw Error('Comparison requested another answer')}});
+    await p.click('.open-compare',{timeout:3000});
+    const modal=p.locator('#period-dialog');
+    assert.equal(await modal.locator('[data-band]').count(),3);
+    await modal.locator('[data-hit="3"]').click();
+    assert.match(await modal.locator('p').textContent(),/44 ÷ 148 ≈ 29.73%/);
+    await modal.locator('.hide-values').click();
+    assert.equal(await modal.locator('[data-highest]').count(),0);
+    assert.doesNotMatch(await modal.innerText(),/126|165|236|29.73/);
+    await modal.locator('.hide-values').click();
+    await p.setViewportSize({width:390,height:844});
+    await p.waitForFunction(()=>document.querySelector('#period-dialog [data-period-view] svg').viewBox.baseVal.width<600);
+    assert.equal(await modal.locator('[data-highest]').count(),3);
+    const dl=p.waitForEvent('download',{timeout:10000});
+    await modal.locator('.save-periods').click();
+    assert.equal((await dl).suggestedFilename(),'Sayfig-comparison.png');
+    await p.keyboard.press('Escape');
+    await modal.waitFor({state:'detached',timeout:3000});
+    assert.equal(await p.evaluate(()=>localStorage.getItem('sayfig.chat.v1')),saved);
+    assert.ok(await first.evaluate(n=>n.isConnected));
     assert.equal(await p.locator('.save-image').count(),1);
     assert.equal(await p.locator('gen-board .edition svg [data-row]').count(),6);
     assert.equal(await p.evaluate(()=>JSON.parse(localStorage.getItem('sayfig.chat.v1'))[0].turns.length),1);
@@ -1181,5 +1213,181 @@ test('an incoming drawing stays in view through the last text and jump resumes f
     await rendered();await nearEnd();
     await finish();await nearEnd();
     assert.equal(await p.locator('.turn:last-child .edition svg').count(),0);
+  }finally{await p.close()}
+});
+
+test('explicit date guides reserve positions only, survive retries and yield to actual observations',async()=>{
+  const p=await browser.newPage({viewport:{width:1040,height:872},reducedMotion:'reduce'});
+  p.on('pageerror',e=>errors.push(e.message));
+  try{
+    await p.setContent('<article></article>');
+    await p.addScriptTag({path:fileURLToPath(new URL('../dist/sayfig-chat.global.js',import.meta.url))});
+    const result=await p.evaluate(()=>{
+      const m=Sayfig.mountMessage(document.querySelector('article'),{
+        context:{question:'请画周一到周日的销量走势'},composition:{auto:true},previewQuestion:true
+      });
+      const root=m.board.shadowRoot;
+      const state=()=>({
+        preview:m.board.dataset.preview??null,
+        dates:[...root.querySelectorAll('[data-date] text')].map(n=>[n.textContent,+n.getAttribute('x')]),
+        marks:[...root.querySelectorAll('.edition svg [data-row] text')].map(n=>[n.textContent,+n.getAttribute('x')]),
+        peak:root.querySelectorAll('[data-selected]').length
+      });
+      const stream=m.begin(),states=[state()];
+      if(m.snapshot!==null)throw Error('No synthetic record should enter history');
+      const write=s=>{stream.write(s);stream.flush();states.push(state())};
+      write('{"blocks":[{"type":"trend","items":[{"label":"周一","value":4');
+      write('2},{"label":"周二","value":75},');
+      write('{"label":"周三","value":33}');
+      stream.retry();states.push(state());
+      write('{"blocks":[{"type":"trend","items":[{"label":"周二","value":77},{"label":"周三","value":60}');
+      stream.cancel();states.push(state());
+      const direct=m.begin();
+      direct.finish({blocks:[{type:'text',text:'还需要原始记录。'}]});
+      return {states,answer:root.querySelector('.text')?.textContent,remaining:root.querySelectorAll('[data-date]').length};
+    });
+    const [axis,partial,two,three,retry,other,cancel]=result.states;
+    assert.equal(axis.dates.length,7);
+    assert.equal(axis.preview,'periods');
+    assert.deepEqual(axis,partial);
+    assert.deepEqual(axis.marks,[]);
+    for(const [snap,count] of [[two,2],[three,3]]){
+      assert.equal(snap.preview,'response');
+      assert.equal(snap.marks.length,count);
+      assert.deepEqual([...snap.marks,...snap.dates],axis.dates);
+      assert.equal(snap.peak,0);
+    }
+    assert.deepEqual(retry,axis);
+    assert.equal(other.dates.length,0);
+    assert.equal(other.marks.length,2);
+    assert.deepEqual(cancel,{preview:null,dates:[],marks:[],peak:0});
+    assert.equal(result.remaining,0);
+    assert.equal(result.answer,'还需要原始记录。');
+  }finally{await p.close()}
+});
+
+test('one timeline links three readings, editing, blind playback, zoom, mobile and PNG without a network',async()=>{
+  const p=await browser.newPage({viewport:{width:1320,height:910},reducedMotion:'reduce'});
+  p.on('pageerror',e=>errors.push(e.message));
+  const requests=[];
+  try{
+    await p.route(/^https?:/,r=>{requests.push(r.request().url());return r.abort()});
+    await p.setContent(await readFile(new URL('../demo/compare.html',import.meta.url),'utf8'));
+    const fig=p.locator('#drawing'),frame=fig.locator('[data-period-view]');
+    const counts=()=>fig.evaluate(el=>['value','delta','growthRate'].map(k=>el.querySelectorAll('[data-metric="'+k+'"]').length));
+    const ranking=()=>fig.locator('[data-highest]').evaluateAll(els=>els.map(el=>+el.dataset.period));
+    const input=p.locator('#fields input').nth(2);
+    assert.equal(await fig.locator('[data-band]').count(),3);
+    assert.deepEqual(await counts(),[6,5,5]);
+    assert.deepEqual(await ranking(),[5,3,1]);
+    await p.click('#relative');
+    assert.match(await p.textContent('#feedback'),/2月的增长率更高/);
+    assert.match(await p.textContent('#because'),/32 ÷ 40 = 80%.*44 ÷ 80 = 55%/);
+    await input.fill('65');
+    assert.deepEqual(await ranking(),[5,3,3]);
+    await input.fill('');
+    assert.ok(await p.isVisible('#alert'));
+    assert.ok(await p.isHidden('#content'));
+    assert.ok(await p.isDisabled('#png'));
+    await p.click('#reset');
+    await fig.locator('[data-hit="3"]').click();
+    assert.match(await p.textContent('#explanation'),/44 ÷ 80 = 55%/);
+    assert.equal(await p.textContent('#fields label[data-current] span'),'4月');
+    assert.equal(await p.textContent('#fields label[data-base] span'),'3月');
+    await frame.press('ArrowLeft');
+    assert.equal(await p.textContent('#fields label[data-current] span'),'3月');
+    await frame.press('Escape');
+    assert.equal(await p.locator('#fields [data-current]').count(),0);
+    await p.click('#blind');
+    assert.deepEqual(await ranking(),[]);
+    assert.doesNotMatch(await fig.locator('svg').getAttribute('aria-label'),/124|148|80%/);
+    assert.doesNotMatch(await p.locator('main').innerText(),/124|148|80%/);
+    await p.click('#play');
+    await fig.locator('[data-metric=value][data-period="1"]').waitFor({timeout:5000});
+    const live=await p.evaluate(()=>({
+      n:document.querySelectorAll('#drawing [data-metric=value]').length,
+      peaks:document.querySelectorAll('#drawing [data-highest]').length,
+      running:document.querySelector('#running').innerText,
+      disabled:document.querySelector('#png').disabled
+    }));
+    assert.ok(live.n>=2&&live.n<6);
+    assert.equal(live.peaks,0);
+    assert.ok(live.disabled);
+    assert.doesNotMatch(live.running,/40|72|124|148|80%/);
+    await p.click('#play');
+    assert.deepEqual(await counts(),[6,5,5]);
+    assert.deepEqual(await ranking(),[]);
+    await p.click('#blind');
+    await p.selectOption('#sample','bakery');
+    await p.click('#relative');
+    assert.ok(await p.isVisible('#inset'));
+    assert.deepEqual(await p.locator('#inset .scale span').allTextContents(),['29%','32%']);
+    await p.selectOption('#sample','zero');
+    assert.ok(await p.isVisible('#exception'));
+    assert.deepEqual(await counts(),[6,5,0]);
+    await p.selectOption('#sample','shop');
+    for(const width of [390,320]){
+      await p.setViewportSize({width,height:840});
+      await p.waitForFunction(()=>document.querySelector('#drawing svg').viewBox.baseVal.width<600);
+      const fit=await frame.evaluate(f=>[f.scrollWidth-f.clientWidth,document.documentElement.scrollWidth-innerWidth]);
+      assert.ok(fit.every(w=>w<=1),'Overflow at '+width+': '+fit);
+    }
+    const pending=p.waitForEvent('download',{timeout:10000});
+    await p.click('#png');
+    const file=await pending;
+    assert.equal(file.suggestedFilename(),'Sayfig-shop-compare.png');
+    const data=[];
+    for await(const part of await file.createReadStream())data.push(part);
+    const bytes=Buffer.concat(data);
+    assert.deepEqual([...bytes.subarray(0,8)],[137,80,78,71,13,10,26,10]);
+    assert.ok(bytes.readUInt32BE(16)>1500&&bytes.length>35000);
+    assert.deepEqual(requests,[]);
+  }finally{await p.close()}
+});
+
+test('mountComparison protects its committed drawing and selection through live prefixes, invalid input and cancellation',async()=>{
+  const p=await browser.newPage({viewport:{width:1024,height:800},reducedMotion:'reduce'});
+  p.on('pageerror',e=>errors.push(e.message));
+  try{
+    await p.setContent('<article></article>');
+    await p.addScriptTag({path:fileURLToPath(new URL('../dist/sayfig-chat.global.js',import.meta.url))});
+    const result=await p.evaluate(async()=>{
+      const host=document.querySelector('article'),calls=[];
+      const view=Sayfig.mountComparison(host,{onSelect:i=>calls.push(i)});
+      const items=[40,72,80,124,110,148].map((value,i)=>({label:i+1+'月',value}));
+      const periods=items.map(r=>r.label);
+      const status=()=>[view.selected??null,view.element.getAttribute('aria-busy'),host.querySelectorAll('[data-metric]').length,host.querySelectorAll('[data-highest]').length];
+      const states=[];
+      const first=view.render({items:items.slice(0,1)},{live:true,periods});
+      states.push(status());
+      view.cancel();
+      states.push(status());
+      const final=view.render({items});
+      final.columns[3].value=999;
+      view.select(3);
+      const before=host.querySelector('svg');
+      states.push(status());
+      const invalid=view.render({items:[]});
+      states.push(status());
+      view.render({items:items.slice(0,2)},{live:true});
+      states.push(status());
+      const blocked=await view.toPNG().then(()=>false,()=>true);
+      view.cancel();
+      states.push(status());
+      const data=host.querySelector('svg').getAttribute('aria-label');
+      const stable=before===host.querySelector('svg');
+      const type=(await view.toPNG()).type;
+      view.destroy();
+      const closed=await view.toPNG().then(()=>false,()=>true);
+      return {states,blocked,closed,data,stable,type,calls,invalid:invalid.ok,columns:first.columns.length,empty:host.childNodes.length};
+    });
+    const complete=[3,'false',16,3];
+    assert.deepEqual(result.states,[[null,'true',1,0],[null,'false',0,0],complete,complete,[null,'true',4,0],complete]);
+    assert.ok(result.blocked&&result.closed&&result.stable&&!result.invalid);
+    assert.equal(result.columns,6);
+    assert.equal(result.empty,0);
+    assert.equal(result.type,'image/png');
+    assert.doesNotMatch(result.data,/999/);
+    assert.deepEqual(result.calls,[3]);
   }finally{await p.close()}
 });

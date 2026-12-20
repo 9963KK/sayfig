@@ -1,0 +1,203 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>一图三问 · Sayfig 说画</title>
+<link rel="icon" href="{{FAVICON}}">
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:light;--bg:#fffefa;--ink:#181a1d;--muted:#65675f;--line:#dedfd7;--blue:#193bc2;--red:#c93520}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;font-variant-numeric:tabular-nums}
+button,input,select{font:inherit;color:inherit;margin:0;padding:0;border:0;background:transparent}
+button,select,a{cursor:pointer;touch-action:manipulation}
+button:disabled{cursor:default;opacity:.45}
+button{display:inline-flex;align-items:center;justify-content:center;gap:7px}
+button svg,.select svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-linecap:round;stroke-linejoin:round;stroke-width:1.7}
+a{color:inherit;text-decoration:none}a:hover{color:var(--blue)}
+:where(a,button,input,select):focus-visible{outline:2px solid var(--blue);outline-offset:3px}
+[hidden]{display:none!important}
+h1,h2,h3,p{margin:0}h1,h2,h3{line-height:1.25}
+header,main,footer{width:min(1300px,92%);margin:auto}
+header,footer,.line,.logo,.tools,nav,article .top,.actions,.legend,.modal-top{display:flex;align-items:center;justify-content:space-between;gap:16px}
+header{height:68px;border-bottom:1px solid var(--line)}
+.logo{font-size:20px;gap:9px;font-weight:740;letter-spacing:-.04em}
+.logo svg{width:33px;height:38px}
+nav{font-size:14px;gap:28px}
+h1{font-size:clamp(30px,2.9vw,45px);font-weight:730;letter-spacing:-.055em}
+.heading{padding:28px 0 23px}
+.tools{gap:9px;flex-wrap:wrap}
+.select{display:inline-flex;align-items:center;position:relative}
+.select select{appearance:none;background:white;border:1px solid var(--line);border-radius:9px;padding:9px 36px 9px 13px;font-weight:550;font-size:14px}
+.select svg{position:absolute;right:11px;width:15px;pointer-events:none}
+.btn{padding:9px 15px;background:#fff;border:1px solid var(--line);border-radius:9px;font-size:14px;font-weight:510;white-space:nowrap}
+.btn:not(:disabled):hover,.select select:hover{border-color:#8d8f87}
+.primary{background:var(--ink);color:white;border-color:var(--ink)}
+.primary:not(:disabled):hover{background:#333536}
+.icon{width:32px;height:32px;border-radius:8px;color:#454843}
+.icon:not(:disabled):hover{background:#edeee7;color:#10110e}
+.heading p{margin-top:9px;color:var(--muted)}
+.inputs{padding:12px 14px;background:#f4f4ee;display:flex;align-items:center;gap:16px;border-radius:12px}
+#sample{font-size:15px;max-width:176px}
+#fields{display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));gap:10px;flex:1}
+#fields label{display:flex;align-items:center;gap:8px}
+#fields span{font-size:14px;white-space:nowrap;color:#555a53}
+#fields input{width:100%;min-width:0;border:1px solid #e2e3dc;background:#fff;padding:7px 3px;color:var(--ink);font-size:16px;font-weight:620;text-align:center;border-radius:7px;appearance:textfield}
+#fields input::-webkit-inner-spin-button,#fields input::-webkit-outer-spin-button{appearance:none}
+#fields label[data-current] span{color:var(--blue);font-weight:bold}
+#fields label[data-current] input{border-color:var(--blue)}
+#fields label[data-base] input{border-color:#bc8c35}
+#fields input:invalid{border-color:var(--red)}
+#fields label[data-unseen] input{color:transparent;opacity:.45}
+#reset{color:#515650;font-size:14px;gap:5px;padding:7px 5px}
+#reset:hover{color:var(--blue)}
+#content{display:grid;grid-template-columns:minmax(0,2.26fr) minmax(294px,1fr);gap:clamp(25px,3vw,55px);margin:29px 0 19px;align-items:start}
+#picture{min-width:0}
+#drawing{border-top:2px solid #233330;border-bottom:1px solid #c7ccc5}
+[data-period-view]{outline-offset:5px;scrollbar-width:thin}
+[data-period-view] [data-hit]:hover{fill:#233f3410}
+#explanation{font-size:15px;line-height:1.75;padding:16px 0 3px;min-height:45px}
+#instruction,#progress{font-size:13px;color:#60665f}
+#explanation:empty{display:none}
+#explanation:empty+#instruction{padding-top:12px}
+#running{margin-top:26px}
+#running .track{margin:5px 0 16px}
+#running .track i{transition:none}
+#running p{border-top:1px solid var(--line);padding-top:17px;line-height:1.85}
+aside{border-top:2px solid #233330;padding-top:19px}
+h2{font-size:23px;margin-bottom:9px}
+#prompt{font-size:14px;color:#5d615b;line-height:1.7}
+#segment{display:flex;gap:3px;background:#eeeee8;border-radius:10px;padding:4px;margin:22px 0}
+#segment button{width:50%;font-size:14px;font-weight:550;padding:7px;min-height:35px;border-radius:7px}
+#segment button[aria-pressed=true]{background:white;box-shadow:0 1px 4px #18261a1b}
+#segment button[aria-pressed=false]:hover{background:#ffffff80}
+#pairs{display:grid;gap:21px}
+.before{display:flex;align-items:center;justify-content:space-between;gap:14px}
+.before output{font-weight:650;font-size:16px;white-space:nowrap}
+.label{display:flex;align-items:center;gap:7px}
+.label span{color:var(--muted);font-size:14px}
+.label select{font-size:15px;font-weight:660;padding:3px 22px 3px 4px;border:none;border-radius:3px;background:transparent}
+.label svg{right:2px;width:14px;pointer-events:none}
+.label .select{border-bottom:1px dotted #695c49}
+.track{position:relative;height:42px;background:#f3f1e8;margin-top:8px;overflow:hidden}
+.track:after{content:'';position:absolute;inset:0;border:1px solid #2221}
+.track i{position:absolute;inset-block:0;transition:left .52s cubic-bezier(.25,.8,.2,1),width .52s cubic-bezier(.25,.8,.2,1);background:#19544e}
+.track i.add{background:#e5ae40}
+.track.minus i.add{background:repeating-linear-gradient(132deg,#a92c15 0 5px,#d64d36 5px 7px)}
+.track i:first-child{left:0}
+.track b{position:absolute;top:0;bottom:0;border-left:2px solid white;transition:left .52s cubic-bezier(.25,.8,.2,1)}
+.track b[hidden]{display:none}
+.legend{display:flex;gap:10px;color:#555b54;margin:13px 0 20px;font-size:13px}
+.legend span:before{content:"";display:inline-block;width:10px;height:10px;margin-right:5px;background:#19544e}
+.legend span:nth-child(2):before{background:#e5ae40}
+.legend span:last-child:before{background:#b53220}
+#inset{padding:12px 15px;margin:0 0 16px;background:#eef3f1;border-radius:7px;font-size:13px}
+#inset .ruler{height:38px;position:relative;margin:3px 12px 0}
+.ruler:before{content:'';position:absolute;left:0;right:0;top:29px;border-top:1px solid #465a54}
+.ruler span{position:absolute;transform:translateX(-50%);white-space:nowrap;top:0;font-weight:600}
+.ruler span:after{content:'';position:absolute;bottom:-14px;left:50%;transform:translateX(-50%);height:10px;width:10px;border-radius:50%;background:#2058a2}
+#inset .scale{display:flex;justify-content:space-between;color:#555e59;font-size:12px}
+#meaning{padding-top:18px;border-top:1px solid #d8d9cf;line-height:1.85;font-size:15px;text-wrap:pretty}
+#feedback{font-weight:640;margin-bottom:8px;color:var(--ink)}
+#exception{line-height:1.8;font-size:15px}
+#progress{flex:1;line-height:2}
+#alert{color:#9f311c;margin:20px 0}
+footer{padding:18px 0 30px;font-size:13px;color:var(--muted);border-top:1px solid var(--line)}
+@media(max-width:1140px){
+ #fields label{display:grid;gap:4px;text-align:center}
+ .inputs{gap:12px}
+ #content{grid-template-columns:minmax(0,1.9fr) minmax(272px,1fr)}
+ .heading p{font-size:14px}
+ .legend{gap:8px}
+}
+@media(max-width:940px){
+ #content{display:block;margin-top:20px}
+ aside{margin-top:23px;padding-top:16px}
+ #pairs{gap:14px}
+ .heading{align-items:start;flex-direction:column;gap:14px;padding:22px 0 16px}
+ #segment{max-width:370px;margin:14px 0 18px}
+ .tools{gap:8px}
+ .heading p{margin-top:7px}
+}
+@media(max-width:680px){
+ header,main,footer{width:calc(100% - 30px)}
+ header{height:55px}
+ .logo{font-size:16px;gap:5px}
+ .logo svg{width:25px;height:30px}
+ nav{font-size:13px;gap:14px}
+ nav a:nth-child(3){display:none}
+ h1{font-size:26px}
+ .btn{padding:8px;font-size:13px;gap:5px}
+ .btn svg{width:16px}
+ .inputs{padding:9px;flex-wrap:wrap;gap:6px;justify-content:space-between}
+ #sample{font-size:14px;padding:5px 28px 5px 9px}
+ #fields{order:3;flex:auto;width:100%;gap:4px}
+ #fields span{font-size:12px}
+ #fields input{padding:5px 0;font-weight:540;letter-spacing:-.04em}
+ #explanation{font-size:14px;min-height:0;padding-top:10px}
+ #instruction{font-size:12px}
+ h2{font-size:21px}
+ #content{margin-top:14px}
+ footer{align-items:start;font-size:12px}
+ footer a{white-space:nowrap}
+ #progress{min-width:100%;order:3}
+ #meaning{font-size:14px;padding-top:12px}
+}
+@media(max-width:350px){
+ nav a:nth-child(2){display:none}
+ .tools button{font-size:12px;padding:8px 6px}
+ .tools{gap:5px}
+}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+<body>
+<header>
+<a class="logo" href="https://9963kk.github.io/sayfig/">{{SYMBOL}}Sayfig 说画</a>
+<nav><a href="https://9963kk.github.io/sayfig/composition/">构图实验室</a><a href="https://9963kk.github.io/sayfig/">开始对话</a><a href="https://9963kk.github.io/sayfig/understand/">信息理解</a></nav>
+</header>
+<main>
+<div class="heading line">
+ <div><h1 id="title">哪一个月表现最好？</h1><p id="lead"></p></div>
+ <div class="tools"><button id="play" class="btn primary"></button><button id="blind" class="btn"></button><button id="png" class="btn"></button></div>
+</div>
+<section class="inputs" aria-label="示例记录">
+ <label class="select"><select id="sample" aria-label="选择示例"></select><svg viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></label>
+ <div id="fields"></div>
+ <span id="progress" aria-live="polite" hidden></span>
+ <button id="reset"><svg viewBox="0 0 24 24"><path d="M3 4v6h6M4 10a9 9 0 1 1 2 8"/></svg>还原</button>
+</section>
+<p role="alert" id="alert" hidden></p>
+<div id="content">
+<section id="picture" aria-label="三种读法">
+ <div id="drawing"></div>
+ <p id="explanation" aria-live="polite"></p>
+ <p id="instruction">选中图中的一列，查看它和上期的关系。也可以直接修改上方的数字。</p>
+</section>
+<aside>
+ <h2 id="why">换个起点看增长</h2>
+ <p id="prompt"></p>
+ <div id="running" hidden>
+  <div class="before"><strong></strong><output></output></div>
+  <div class="track" aria-hidden="true"><i></i></div>
+  <div class="before"><strong></strong><output></output></div>
+  <div class="track" aria-hidden="true"><i></i></div>
+  <p></p>
+ </div>
+ <div id="detail">
+  <div id="segment" role="group" aria-label="比较方式"><button id="absolute">实际数量</button><button id="relative">上期都按 100 算</button></div>
+  <div id="pairs"></div>
+  <div class="legend"><span>原有</span><span>增加</span><span>减少</span></div>
+  <div id="inset" hidden>
+   <strong></strong>
+   <div class="ruler"><span></span><span></span></div>
+   <div class="scale"><span></span><span></span></div>
+  </div>
+  <div id="meaning"><p id="feedback"></p><p id="because"></p></div>
+ </div>
+ <p id="exception" hidden></p>
+</aside>
+</div>
+</main>
+<footer><span>示例数据仅在浏览器内计算。</span><a href="https://github.com/9963KK/sayfig/blob/main/docs/COMPARE.zh-CN.md">设计与验证 ↗</a></footer>
+<script>/*script*/</script>
+</body>
+</html>

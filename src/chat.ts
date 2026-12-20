@@ -5,9 +5,11 @@ import { startStream, type BoardStream, type StreamOptions } from './stream.js';
 import { consumeSSE, type SSEOptions } from './sse.js';
 import type { BoardSpec, PageInput } from './types.js';
 import { draw, editions, editionCSS, editionIds } from './chat/editions.mjs';
+import { emptyTimeline } from './chat/plates.mjs';
+import { esc } from './text.js';
 import { styleBoard } from './chat/graphics.mjs';
 import { chartNames, chartOptions } from './chat/charts.mjs';
-import { planAnswer, previewPlanner, questionPreview, keepQuestionPreview, type AnswerContext, type AnswerPlan } from './answer.js';
+import { planAnswer, previewPlanner, questionPreview, questionPeriods, keepQuestionPreview, type AnswerContext, type AnswerPlan } from './answer.js';
 import type { Metric } from './metrics.js';
 import type { CompositionOptions, CompositionPlan } from './composition.js';
 
@@ -124,9 +126,9 @@ export function mountMessage(host:HTMLElement,options:MessageOptions={}):ChatMes
   let edited=false, incomplete=false;
   const defaults={chart:options.chart??'auto',style:options.style??'auto'};
   const ensure=()=>{if(disposed)throw Error('This message was destroyed')};
-  function paint(spec:BoardSpec,final:boolean){
+  function paint(spec:BoardSpec,final:boolean,dates?:string[]){
     const result=draw(board,spec,{...defaults,charts:views.map(v=>v?.chart),artwork:views.map(v=>v?.style),
-      composition:options.composition,question:context?.question,decision:final?plan?.decision:undefined,
+      composition:options.composition,dates,question:context?.question,decision:final?plan?.decision:undefined,
       target:final?plan?.index:undefined},final);
     if(final)compositions=result;
   }
@@ -199,12 +201,27 @@ export function mountMessage(host:HTMLElement,options:MessageOptions={}):ChatMes
     if(options.controls!==false)board.replaceChildren();
     const preview=previewPlanner(context);
     const seed=options.previewQuestion&&context&&!page?questionPreview(context):undefined;
+    const dates=options.previewQuestion&&context&&!page&&!seed&&['auto','trend','columns'].includes(defaults.chart)?
+      questionPeriods(context):undefined;
+    let axis:HTMLElement|undefined;
+    const clearAxis=()=>{axis?.remove();axis=undefined};
     let provisional=seed;
     function startPreview(){
+      clearAxis();
       provisional=seed;
       if(seed){
         board.dataset.preview='question';
         paint({blocks:[seed]},false);
+      }else if(dates){
+        board.reset();
+        axis=document.createElement('figure');
+        axis.className='date-preview';
+        axis.innerHTML=emptyTimeline(dates,{esc});
+        const caption=document.createElement('figcaption');
+        caption.textContent=dates[0]+' 至 '+dates.at(-1)+' · 等待数据';
+        axis.append(caption);
+        board.dataset.preview='periods';
+        board.shadowRoot!.prepend(axis);
       }
     }
     const stream=startStream(page,{
@@ -213,16 +230,23 @@ export function mountMessage(host:HTMLElement,options:MessageOptions={}):ChatMes
         const kept=provisional&&keepQuestionPreview(provisional,next);
         if(kept){paint(kept,false);return}
         provisional=undefined;
+        if(axis){
+          const ready=next.blocks?.some(b=>b.type==='text'?!!b.text:
+            !['trend','columns','chart','stats'].includes(b.type??'')?!!b.type:
+              Array.isArray(b.items)&&b.items.some(x=>x?.label&&Number.isFinite(x.value)));
+          if(!ready)return;
+          clearAxis();
+        }
         board.dataset.preview='response';
-        if(next.blocks?.length)paint(next,false);
+        if(next.blocks?.length)paint(next,false,dates);
       },
       retry(){
         delete board.dataset.preview;
-        if(seed)startPreview();
+        if(seed||dates)startPreview();
         else if(plan)paint(plan.spec,true);
         else board.reset();
       },
-      close:result=>{active=undefined;delete board.dataset.preview;if(!disposed)commit(result)}
+      close:result=>{active=undefined;clearAxis();delete board.dataset.preview;if(!disposed)commit(result)}
     },opts);
     if(!stream.closed){
       active=stream;
@@ -265,3 +289,6 @@ export { understand, type Decision, type InformationInput } from './understand.j
 export { planComposition, artNames, artIds, type ArtId, type ArtTask, type ArtPreference,
   type CompositionOptions, type CompositionPlan, type CompositionChoice } from './composition.js';
 export { calculateMetric, type Metric, type Interval, type Focus, type Measure, type Analysis, type MetricPoint, type MetricResult } from './metrics.js';
+export { comparePeriods, compareBases, type ComparisonOptions, type ComparisonResult,
+  type PeriodColumn, type PeriodComparison } from './compare.js';
+export { mountComparison, type PeriodViewOptions } from './period-view.js';

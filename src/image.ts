@@ -99,6 +99,10 @@ function capture(board:GenBoard, options:ImageOptions) {
 export async function renderPNG(board:GenBoard,options:ImageOptions={}):Promise<Blob>{
   board.flush();
   const {w,h,xml}=capture(board,options);
+  return encodePNG(xml,w,h);
+}
+
+export async function encodePNG(xml:string,w:number,h:number):Promise<Blob>{
   const image=new Image();
   image.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(xml);
   await image.decode();
@@ -114,10 +118,13 @@ export async function renderPNG(board:GenBoard,options:ImageOptions={}):Promise<
 }
 
 export async function downloadPNG(board:GenBoard,options:DownloadOptions={}):Promise<void>{
-  const blob=await renderPNG(board,options);
+  savePNG(await renderPNG(board,options),options.filename);
+}
+
+export function savePNG(blob:Blob,filename?:string){
   const anchor=document.createElement('a');
   anchor.href=URL.createObjectURL(blob);
-  const name=(options.filename??'sayfig').replace(/\.png$/i,'').replace(/[\\/:*?"<>|\x00-\x1f]/g,'-').trim().slice(0,100);
+  const name=(filename??'sayfig').replace(/\.png$/i,'').replace(/[\\/:*?"<>|\x00-\x1f]/g,'-').trim().slice(0,100);
   anchor.download=(name||'sayfig')+'.png';
   try{anchor.click()}finally{setTimeout(()=>URL.revokeObjectURL(anchor.href),30000)}
 }

@@ -37,6 +37,8 @@ Bar lengths make it easy to compare counts. To see how the mix of channels chang
 
 [See one week of book sales drawn six ways](https://9963kk.github.io/sayfig/composition/#books-overview-blind). Look at the height of the flower centres, the areas of the tiles and the number of rings. Reveal the values, change one day, then switch to daily differences. Strips grow up or down from a shared zero. The first day drops out because it has no predecessor.
 
+[Which month did best?](https://9963kk.github.io/sayfig/compare/#coffee-blind) Read coffee sales along the ridge, monthly gains in the woven bands and growth rates in the dots. Reveal the numbers, then give two months the same starting point to see why their rankings change.
+
 The [design notes](docs/COMPOSITION.zh-CN.md) explain what each mark encodes. Run `node examples/compositions.mjs` after building to check how each drawing responds to a change in values or in the highlighted day.
 
 ## What else can you build?

@@ -144,7 +144,8 @@ features('models','模型与工具','让模型输出结构化内容，或将画�
 
 features('integration','应用接入与扩展','把画布放进应用，定义自己的组件和交互。',[
   ['composition','选择艺术构图','planComposition','根据问题、单位、顺序和数值分布选择画法。','返回推荐画法、实际画法、选中行和每个候选的依据。构图实验室可把数字隐去，在同一组数据上比较六种画法。','composition'],
-  ['chat-message','接入对话消息','mountMessage','在现有对话中嵌入一条可实时更新的回答。','从 sayfig/chat 导入 mountMessage。支持完整 JSON、分片和 SSE，图表类型和艺术风格可单独切换。宿主可用 controls 关闭内置工具栏。','chat'],
+  ['period-comparison','一图三问','mountComparison','在同一条时间线上查看原值、增量和增长率。选一列，查看它和上期的关系。','comparePeriods 计算连续的 2 至 12 期原值，compareBases 可把两组不同的上期换算到同一起点。periodFigure 生成 SVG，mountComparison 支持逐期更新、隐去数字和下载 PNG。','period-view'],
+  ['chat-message','接入对话消息','mountMessage','在现有对话中嵌入一条可实时更新的回答。','从 sayfig/chat 导入 mountMessage。支持完整 JSON、分片和 SSE。可用 previewQuestion 先画出用户给出的数值或日期。图表类型和艺术风格可单独切换，用 controls 关闭内置工具栏。','chat'],
   ['png','图片下载','downloadPNG','保存当前图表或整条回答，默认输出两倍分辨率的 PNG。','downloadPNG 在浏览器下载。toPNG 返回 Blob，适合交给消息附件接口。block 可指定区块 ID 或序号，省略时按阅读顺序导出全部内容。','image'],
   ['embed','嵌入浏览器','gen-board','在原生网页或框架中使用同一个 Web Component。','客户端导入 sayfig/element 后嵌入 <gen-board>，在 React 等框架中可通过 ref 调用方法。使用 Shadow DOM 隔离样式。主入口 sayfig 可以在 Node 中加载，运行时无第三方依赖。','element'],
   ['custom','自定义组件','registerComponent','把一条记录变成自己的图形，让它随输入生长。','定义 type、usage、schema 和 render，可提供 skeleton 和 empty。前后端分别注册。ctx.live 区分预览和提交，应用负责提供可信渲染函数并用 ctx.esc 转义文本。','components'],

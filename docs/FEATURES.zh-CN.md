@@ -1,7 +1,7 @@
 <!-- Generated from demo/catalog/data.mjs by npm run demo. -->
 # Sayfig 说画 · 功能清单
 
-v0.4.0 · [在线体验](https://9963kk.github.io/sayfig/) · [交互清单](https://9963kk.github.io/sayfig/features/) · [构图实验室](https://9963kk.github.io/sayfig/composition/) · [项目首页](../README.md) · [API 手册](API.zh-CN.md) · [下载交互版与源码](https://github.com/9963KK/sayfig/archive/refs/heads/main.zip)
+v0.4.0 · [在线体验](https://9963kk.github.io/sayfig/) · [交互清单](https://9963kk.github.io/sayfig/features/) · [构图实验室](https://9963kk.github.io/sayfig/composition/) · [一图三问](https://9963kk.github.io/sayfig/compare/) · [项目首页](../README.md) · [API 手册](API.zh-CN.md) · [下载交互版与源码](https://github.com/9963KK/sayfig/archive/refs/heads/main.zip)
 
 解压后用浏览器打开 `demo/features.html`。可以按用途和接口搜索、逐日播放艺术示例、预览每种内置组件并复制画布 JSON。无需模型密钥。
 
@@ -9,7 +9,7 @@ v0.4.0 · [在线体验](https://9963kk.github.io/sayfig/) · [交互清单](htt
 
 [页面版式 4](#页面版式) · [外观主题 5](#外观主题) · [实时渲染 7](#实时渲染) · [数据与编辑 7](#数据与编辑)
 
-[快照与历史 3](#快照与历史) · [模型与工具 8](#模型与工具) · [应用接入与扩展 9](#应用接入与扩展) · [使用范围](#使用范围)
+[快照与历史 3](#快照与历史) · [模型与工具 8](#模型与工具) · [应用接入与扩展 10](#应用接入与扩展) · [使用范围](#使用范围)
 
 ## 艺术构图示例
 
@@ -261,8 +261,11 @@ v0.4.0 · [在线体验](https://9963kk.github.io/sayfig/) · [交互清单](htt
 - **[选择艺术构图](../src/composition.ts)**　`planComposition`　根据问题、单位、顺序和数值分布选择画法。<br>
   返回推荐画法、实际画法、选中行和每个候选的依据。构图实验室可把数字隐去，在同一组数据上比较六种画法。
 
+- **[一图三问](../src/period-view.ts)**　`mountComparison`　在同一条时间线上查看原值、增量和增长率。选一列，查看它和上期的关系。<br>
+  comparePeriods 计算连续的 2 至 12 期原值，compareBases 可把两组不同的上期换算到同一起点。periodFigure 生成 SVG，mountComparison 支持逐期更新、隐去数字和下载 PNG。
+
 - **[接入对话消息](../src/chat.ts)**　`mountMessage`　在现有对话中嵌入一条可实时更新的回答。<br>
-  从 sayfig/chat 导入 mountMessage。支持完整 JSON、分片和 SSE，图表类型和艺术风格可单独切换。宿主可用 controls 关闭内置工具栏。
+  从 sayfig/chat 导入 mountMessage。支持完整 JSON、分片和 SSE。可用 previewQuestion 先画出用户给出的数值或日期。图表类型和艺术风格可单独切换，用 controls 关闭内置工具栏。
 
 - **[图片下载](../src/image.ts)**　`downloadPNG`　保存当前图表或整条回答，默认输出两倍分辨率的 PNG。<br>
   downloadPNG 在浏览器下载。toPNG 返回 Blob，适合交给消息附件接口。block 可指定区块 ID 或序号，省略时按阅读顺序导出全部内容。

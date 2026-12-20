@@ -106,18 +106,31 @@ function mosaic(items,{selected,ctx}) {
   return frame(blocks.join('')+rect(0,0,720,300,'none','stroke="#18211d" stroke-width="8"'));
 }
 
-function landscape(items,{selected,ctx}) {
+const axisX=(i,n)=>n<=1?360:(n>9?28:46)+i*(n>9?664:628)/(n-1);
+function dateGuides(labels,from,ctx) {
+  return labels.slice(from).map((label,i)=>{
+    const x=axisX(i+from,labels.length);
+    return '<g data-date="'+(i+from)+'">'+
+      '<path d="M'+f(x)+' 45V249" stroke="#a9b7aa" stroke-dasharray="2 6" stroke-width="1.3"/>'+
+      line('M'+point(x-5,249)+'h10','#88978a',1.6)+text(x,284,ctx.esc(label),labels.length>9?17:22,'#54635a')+'</g>';
+  }).join('');
+}
+export function emptyTimeline(labels,ctx){
+  return frame(rect(0,0,720,300,'#f6f1df')+dateGuides(labels,0,ctx));
+}
+function landscape(items,{selected,ctx,dates}) {
   const n=items.length,hi=Math.max(...items.map(x=>x.value)),lo=Math.min(...items.map(x=>x.value));
   const range=Math.max(hi-lo,hi*.08);
-  const inset=n>9?28:46;
-  const peaks=items.map(({value},i)=>[n===1?360:inset+i*(720-2*inset)/(n-1),
+  const count=dates?.length??n,inset=count>9?28:46;
+  const peaks=items.map(({value},i)=>[axisX(i,count),
     range?137-((value-lo)-(hi-lo)/2)/range*148:137]);
   const curve=peaks.map(([x,y],i)=>{
     if(!i)return 'M'+point(x,y);
     const prev=peaks[i-1],mid=(x+prev[0])/2;
     return ' C'+point(mid,prev[1])+' '+point(mid,y)+' '+point(x,y);
   }).join('');
-  const body='M-2 530V'+f(peaks[0][1]+10)+'L'+curve.slice(1)+' L722 '+f(peaks[n-1][1]+10)+'V530Z';
+  const edge=count>n?(axisX(n-1,count)+axisX(n,count))/2:722;
+  const body='M-2 530V'+f(peaks[0][1]+10)+'L'+curve.slice(1)+' L'+f(edge)+' '+f(peaks[n-1][1]+10)+'V530Z';
   // Every ink wash follows the same series. No invented peaks in a second range.
   const wash=(offset,scale,ink)=>group(0,offset,path(body,ink),'scale(1 '+scale+')');
   const peak=selected.size===1?peaks[[...selected][0]]:null;
@@ -126,10 +139,11 @@ function landscape(items,{selected,ctx}) {
     path(body,'#56897e')+line(curve,'#153f38',3)+
     times(8,k=>group(0,7+k*5+k*k*.53,line(curve,'#183f3b4d',1.2)))+
     wash(99,.69,'#346a5f')+wash(159,.41,'#1c5047')+wash(216,.203,'#123a37');
-  if(!peak||peak[0]>185)art+=line('M65 43q10 -5 17 2q5 -9 16 -9m4 29q6 -2 11 2q4 -7 12 -8m1 -20q6 -3 12 1q4 -7 10 -7','#2c4741',1.7);
+  if(count>n)art+=dateGuides(dates,n,ctx);
+  if(count===n&&(!peak||peak[0]>185))art+=line('M65 43q10 -5 17 2q5 -9 16 -9m4 29q6 -2 11 2q4 -7 12 -8m1 -20q6 -3 12 1q4 -7 10 -7','#2c4741',1.7);
   peaks.forEach(([x,y],i)=>{
     const picked=selected.has(i);
-    const size=Math.min(24,(720-2*inset)/Math.max(1,n-1)/Math.min(3.4,Array.from(items[i].label).length+.22));
+    const size=Math.min(24,(720-2*inset)/Math.max(1,count-1)/Math.min(3.4,Array.from(items[i].label).length+.22));
     art+=mark(i,line('M'+point(x,y+6)+'V254','#faf6e96e',1.35)+
       circle(x,y,picked?10:7,paper)+circle(x,y,picked?7:4,picked?vermilion:ink)+
       (picked?ring(x,y,13,vermilion):'')+circle(x,y,20,'transparent')+

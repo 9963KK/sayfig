@@ -1,6 +1,7 @@
 import {mountMessage} from '../../dist/chat.js';
 import {chartAt,chartOf,chartNames,chartOptions} from '../../dist/chat/charts.mjs';
 import {consumeSSE,materializePage} from '../../dist/index.js';
+import {comparisonButton} from '../compare/dialog.mjs';
 import {metricNames,metricTable} from '../metric-table.mjs';
 import {icon} from './icons.mjs';
 import {mark} from '../catalog/marks.mjs';
@@ -331,7 +332,8 @@ function boardFor(turn,arriving=false) {
 }
 function visualControls({turn,board,message}) {
   board.replaceChildren();
-  const {blocks}=materializePage(message.plan.spec);
+  const plan=message.plan;
+  const {blocks}=materializePage(plan.spec);
   let visual=false,matched=false;
   board.shadowRoot.querySelectorAll('.gb > .block').forEach((block,i)=>{
     const slot=block.querySelector('slot');
@@ -355,6 +357,7 @@ function visualControls({turn,board,message}) {
     if(options.length)chartPicker(menuButton(),options.includes(type)?type:'auto','切换这张图的类型',id=>change('charts',id),options);
     const art=menuButton();
     picker(art,block.dataset.artPreference,'切换这张图的风格',id=>change('artwork',id),()=>message.compositions[i]);
+    if(!turn.incomplete)comparisonButton(menuButton,blocks[i],i,plan,notify);
     const save=button(board,'download','下载 PNG 图片',async()=>{
       save.disabled=true;
       try{
@@ -496,11 +499,12 @@ function receive({board,message,status,turn},abort) {
     frame=0;
     if(stream.closed)return;
     const block=board.shadowRoot.querySelector('.gb>.block:last-child');
-    const label=board.dataset.preview==='question'?'根据提问预览，正在生成回答':
+    const label=board.dataset.preview==='periods'?'已排好日期，等待数据':
+      board.dataset.preview==='question'?'根据提问预览，正在生成回答':
       block?.dataset.type && block.dataset.type!=='text'?'正在绘制':'正在回答';
     if(status.textContent!==label)status.textContent=label;
   };
-  if(board.dataset.preview==='question')report();
+  if(board.dataset.preview)report();
   const drain=()=>{
     if(document.hidden&&!stream.closed){stream.flush();report()}
   };

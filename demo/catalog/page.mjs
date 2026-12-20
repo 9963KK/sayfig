@@ -149,6 +149,8 @@ function preview(parent,row) {
     if(row.spec) snippet(parent,JSON.stringify(row.spec,null,2),' JSON');
   }
   const meta=add(parent,'div',null,'meta');
+  const demo={composition:'composition',understand:'understand','period-comparison':'compare'}[row.id];
+  if(demo)add(meta,'a','打开示例 ↗').href=location.protocol==='file:'?demo+'.html':'../'+demo+'/';
   const link=add(meta,'a',row.source?'查看实现 ↗':'查看 API 手册 ↗');
   link.href=repo+(row.source ?? 'docs/API.zh-CN.md#'+apiAnchors[row.kind]);
   const anchor=add(meta,'a','定位到这一项 #');
@@ -220,19 +222,28 @@ function applyFilter(scroll=false) {
     f.counter.textContent=hits[f.id]??0;
     f.button.disabled=f.id!=='all' && !hits[f.id] && category.value!==f.id;
   }
-  $('#empty').hidden=visible!==0;
+  const empty=$('#empty');
+  empty.hidden=visible!==0;
+  if(!visible){
+    const elsewhere=hits.all>0;
+    empty.querySelector('h2').textContent=elsewhere?'当前分类没有匹配项':'没有符合条件的条目';
+    empty.querySelector('p').textContent=elsewhere?'其他分类中有 '+hits.all+' 项符合搜索条件。':
+      '可以换个关键词，或清除筛选后查看完整清单。';
+    const action=empty.querySelector('button');
+    action.textContent=elsewhere?'查看全部匹配项':'清除筛选';
+    action.onclick=()=>{
+      category.value='all';
+      if(!elsewhere)query.value='';
+      applyFilter(true);
+      query.focus({preventScroll:true});
+    };
+  }
   $('#total').textContent=visible+' 项';
   updateToggle();
   if(scroll && $('.tools').getBoundingClientRect().top<=0) list.scrollIntoView({block:'start'});
 }
 query.oninput=()=>applyFilter(true);
 category.onchange=()=>applyFilter(true);
-$('#empty button').onclick=()=>{
-  category.value='all';
-  query.value='';
-  applyFilter(true);
-  query.focus({preventScroll:true});
-};
 toggle.onclick=()=>{
   const open=entries.some(item=>!item.el.hidden && !item.el.open);
   for(const {el} of entries) if(!el.hidden) el.open=open;
