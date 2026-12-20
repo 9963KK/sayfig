@@ -9,6 +9,14 @@ export function suggestReading(lens:ReadingLens,facts:Partial<ReadingPlan>,lines
   const suggest=(form:ReadingForm,reason:string):ReadingRecommendation=>({form,reason});
   const n=lines.length;
   switch(lens){
+    case 'difference':case 'intersection':case 'firstOnly':case 'secondOnly':{
+      const entries=facts.comparison!.items;
+      if(entries.some(x=>Array.from(x.name).length>6)||facts.comparison!.lists.some(l=>l.name.length>6))
+        return suggest('leaves','名字较长，给每个名称单独留一行，避免挤在窄栏里。');
+      if(entries.length>9)return suggest('arches','按归属分三栏，便于在较多项目中直接找到目标组。');
+      return lens==='intersection'?suggest('leaves','同一行两边都有叶片，一眼能核对这个名称是否列在两边。'):
+        suggest('arches','把相同项放进中间的重叠区域，左右两侧可以直接对照差异。');
+    }
     case 'overlap':case 'venue':case 'originalVenue':
       if(n>=6&&n<=9&&facts.events!.every(e=>e.name.length<=8)&&!facts.missing?.length)
         return suggest('timetable','活动多、名字短。把时段竖着排，共用一条时间刻度，比较哪几场同时进行。');
@@ -67,6 +75,9 @@ export function explainReading(p:ReadingPlan){
   }else if(p.counts){
     material='原文共 '+p.lines.length+' 句。'+(p.lens==='echo'?'逐字匹配「'+p.motif+'」，保留原句顺序。':
       '按汉字、字母和数字计数，忽略空格和标点。');
+  }else if(p.comparison){
+    const [a,b]=p.comparison.lists;
+    material='「'+a.name+'」列出 '+a.entries.length+' 项，「'+b.name+'」列出 '+b.entries.length+' 项。按名称逐字核对，未列出不代表不存在。';
   }else if(p.options){
     material=p.options.length+' 个选项。逐项找出关于「'+p.requirements!.join('、')+'」的原话，保留缺项和未说明的区别。';
   }else if(p.speeches){

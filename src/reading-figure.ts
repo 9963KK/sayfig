@@ -1,3 +1,4 @@
+import { listFigure } from './reading-list-figure.js';
 import { requirementLimit } from './reading-options.js';
 import { revisionsFigure } from './reading-revision-figure.js';
 import { directionFigure } from './reading-direction-figure.js';
@@ -129,7 +130,7 @@ function quotes(p:ReadingPlan){
 export function readingFigure(p:ReadingPlan,live=false){
   const body=p.form==='transcript'?`<ol class="rd-source">${p.lines.map((line,i)=>
     `<li ${record(p,i)}>${esc(line)}</li>`).join('')}</ol>`:
-    p.revisions?revisionsFigure(p,live):p.directions?directionFigure(p):p.options?alternativesFigure(p):p.lens==='rain'?rain(p):p.events?schedule(p,live):p.speeches?quotes(p):p.lens==='echo'?echo(p):rhythm(p);
+    p.subject==='lists'?listFigure(p):p.revisions?revisionsFigure(p,live):p.directions?directionFigure(p):p.options?alternativesFigure(p):p.lens==='rain'?rain(p):p.events?schedule(p,live):p.speeches?quotes(p):p.lens==='echo'?echo(p):rhythm(p);
   const guide=p.guide;
   return `<figure class="sf-reading ui" data-lens="${p.lens}" data-form="${p.form}" data-subject="${p.subject}">
     <h3>${esc(p.question)}</h3>${body}
@@ -139,7 +140,7 @@ export function readingFigure(p:ReadingPlan,live=false){
 
 export const readingComponent:GenComponent={
   type:'reading',
-  usage:'{subject, lens?, form?, motif?, items:[{text}]} literal source rows only. schedule (same day, unique event name HH:mm–HH:mm, optional 在地点 and 雨天移到/照常/取消), passage (one sentence per row), voices (speaker：statement). Never invent a condition, a motive or a missing venue. For options provide requirements (1–4 exact mandatory terms) and named rows. For directions provide one explicit bearing per row and optionally an anchor. For revisions supply the original announcement and explicit corrections of the same event. For echo provide the exact original motif. Omit form to choose automatically.',
+  usage:'{subject, lens?, form?, motif?, items:[{text}]} literal source rows only. schedule (same day, unique event name HH:mm–HH:mm, optional 在地点 and 雨天移到/照常/取消), passage (one sentence per row), voices (speaker：statement). Never invent a condition, a motive or a missing venue. For options provide requirements (1–4 exact mandatory terms) and named rows. For directions provide one explicit bearing per row and optionally an anchor. For revisions supply the original announcement and explicit corrections of the same event. For lists use two complete named enumerations (one name：item、item per row, 1–12 distinct terms each). For echo provide the exact original motif. Omit form to choose automatically.',
   schema:{type:'object',required:['subject','items'],additionalProperties:false,properties:{
     origin:{type:'string',enum:['draft']},subject:{type:'string',enum:[...subjects]},lens:{type:'string',enum:Object.keys(readingLenses)},
     form:{type:'string',enum:Object.keys(readingForms)},motif:{type:'string',minLength:1,maxLength:12},

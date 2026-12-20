@@ -49,7 +49,8 @@ export function readingControls(index:number,plan:ReadingPlan,change:(view:Readi
     const active=(root.activeElement as HTMLElement|null)?.dataset;
     const expanded=root.querySelector('details')?.open;
     root.replaceChildren(style);
-    const labels=p.lenses.includes('originalVenue')&&p.lenses.includes('rain')?{...readingLenses,venue:'雨天共用',originalVenue:'原场地共用'}:readingLenses;
+    const labels=p.comparison?{...readingLenses,firstOnly:'仅'+p.comparison.lists[0].name,secondOnly:'仅'+p.comparison.lists[1].name}:
+      p.lenses.includes('originalVenue')&&p.lenses.includes('rain')?{...readingLenses,venue:'雨天共用',originalVenue:'原场地共用'}:readingLenses;
     group('重点','lens',p.lenses,p.lens,labels,lens=>change({lens}));
     if(p.lens==='around'&&p.directions){
       const {names,anchor}=p.directions;

@@ -23,6 +23,11 @@ export function readingEvidence(p:ReadingPlan,row:number):ReadingEvidence|undefi
       if(!detail)detail=p.missing?.includes(row)?'缺少已确认的场地。':p.rain&&e.rain==='cancel'?'雨天已取消。':
         p.lens==='overlap'?'与其他场次没有重叠。':'没有查到同时共用场地的记录。';
     }
+  }else if(p.comparison){
+    const items=p.comparison.items.filter(x=>x.positions[row]!==null);
+    const common=items.filter(x=>x.group==='both').map(x=>x.name);
+    related=common.length?[1-row]:[];
+    detail=common.length?'另一份清单也列出了'+common.join('、')+'。':'另一份清单没有同名项。';
   }else if(p.options){
     const status={present:'有',absent:'明确缺少',unknown:'待确认'};
     detail=p.options[row].checks.map(c=>c.term+' · '+status[c.state]+(c.quote?'（'+c.quote+'）':'')).join('，');
@@ -82,7 +87,25 @@ export function bindReading(root:HTMLElement){
     for(const bar of figure.querySelectorAll<HTMLElement>('[data-rail]'))
       bar.toggleAttribute('data-linked',on&&(bar.dataset.rail===node.dataset.record||!!linked?.includes(bar.dataset.rail!)));
     const output=figure.querySelector('output');
-    if(output)output.textContent=on?node.dataset.original+'\n'+node.dataset.note:'';
+    if(!output)return;
+    if(on&&node.dataset.term){
+      const name=node.dataset.term;
+      output.textContent=node.dataset.original??'';
+      for(const row of figure.querySelectorAll<HTMLElement>('[data-list]')){
+        output.append('\n');
+        // Highlight only a whole entry. A name in the heading or as part
+        // of a longer name is not a match.
+        const line=row.textContent??'';
+        const prefix=line.match(/^[^:：]+[:：]/u)?.[0]??line.match(/^.+?有/u)?.[0]??'';
+        output.append(prefix);
+        for(const part of line.slice(prefix.length).split(/([、，,。；;])/u)){
+          if(part.trim()!==name){output.append(part);continue}
+          const mark=document.createElement('mark');
+          mark.textContent=part;
+          output.append(mark);
+        }
+      }
+    }else output.textContent=on?node.dataset.original+'\n'+node.dataset.note:'';
   }
   root.addEventListener('click',choose);
   root.addEventListener('keydown',choose);

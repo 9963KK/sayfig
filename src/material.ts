@@ -1,3 +1,4 @@
+import { listFocus, listQuestion, readList } from './reading-lists.js';
 import { directionLines, anchorOf } from './reading-direction.js';
 import { optionLines, requirementsOf } from './reading-options.js';
 import { planReading, readEvent, readSpeech, hasSpeakerLabel, validMotif, isGlyph, readingLimit, lineLimit,
@@ -181,6 +182,13 @@ export type ReadingMatch = {block:ReadingBlock; source:'question'|'answer'};
 export function readingFromQuestion(question:string,answer=''):ReadingMatch|undefined{
   if(!question||question.length>12000||answer.length>12000||/~~~|\x60\x60\x60/.test(question+answer))return;
   if(readingDraft(question))return;
+  const pair=listQuestion(question);
+  if(pair){
+    const {lines,lens,query}=pair;
+    const form=lens==='source'?undefined:requestedForm(query);
+    const block:ReadingBlock={type:'reading',subject:'lists',lens,items:lines.map(text=>({text})),...(form?{form}:{})};
+    return planReading(block)?{block,source:'question'}:undefined;
+  }
   const {raw,query}=separate(question);
   const lens=intent(query);
   const subject=(lens&&subjectsByLens[lens])||(lens==='source'?
@@ -235,7 +243,25 @@ export function planReadingFollowUp(block:ReadingBlock,q:string,current:ReadingV
   let edited=false;
   const slot=/^(?:请)?(?:把|将)?(.{1,32}?)(?:的)?(?:时段|时间)?(?:改成|改到|改为|调到|挪到|换成)\s*(\d{1,2}[:：]\d{2}\s*[-~～—–至到]\s*\d{1,2}[:：]\d{2})$/u.exec(ask);
   const replace=/^(?:请)?(?:把|将)?第([一二三四五六七八九十]{1,2}|\d{1,2})(句|条|行)(?:话|发言|记录)?(?:改成|改为|换成)\s*(.+)$/u.exec(ask);
-  if(slot&&previous.events){
+  const insert=subject==='lists'?ask.match(/^(?:请)?(?:把|将)(.+?)(?:加到|放到|加入|添加到)(.+)$/u):null;
+  const remove=subject==='lists'?ask.match(/^(?:请)?从(.+?)(?:移除|删去|删除|去掉)(.+)$/u):null;
+  if((insert||remove)&&previous.comparison){
+    const plain=(s:string)=>s.trim().replace(/^[「“『"]|[」”』"]$/gu,'');
+    const name=plain(insert?insert[2]:remove![1]),value=plain(insert?insert[1]:remove![2]);
+    const index=previous.comparison.lists.findIndex(l=>l.name===name);
+    if(index<0)return clarify('请用第一行或第二行冒号前的完整清单名。');
+    const list=previous.comparison.lists[index],has=list.entries.includes(value);
+    if(insert&&has)return clarify('「'+name+'」已经列出了「'+value+'」。');
+    if(remove&&!has)return clarify('「'+name+'」里没有这个名称，请核对原文。');
+    const entries=insert?[...list.entries,value]:list.entries.filter(x=>x!==value);
+    if(!entries.length)return clarify('这会清空一份清单，目前需要两份都有内容的清单。');
+    const text=name+'：'+entries.join('、');
+    const test=readList(text);
+    if(!test||test.entries.length!==entries.length||test.entries.some((x,i)=>x!==entries[i]))
+      return clarify('一次请改一项。每份清单最多十二项，名称要明确。');
+    items[index]={text};
+    edited=true;
+  }else if(slot&&previous.events){
     const name=slot[1].replace(/^[「“『"]|[」”』"]$/gu,'');
     const i=previous.events.findIndex(e=>e.name===name);
     if(i<0)return clarify('请用原日程里的完整活动名称。');
@@ -250,6 +276,14 @@ export function planReadingFollowUp(block:ReadingBlock,q:string,current:ReadingV
     if(!/[。！？?!；;]$/u.test(word))word+=lines[index].match(/[。！？?!；;]$/u)?.[0]??'';
     items[index]={text:word};
     edited=true;
+  }else if(subject==='lists'&&previous.comparison){
+    const form=requestedForm(ask);
+    const lens=/^(?:请)?(?:核对|查看|看看|看)?(?:这两份清单)?原文$/u.test(ask)?'source':
+      listFocus(ask,previous.comparison);
+    if(!lens&&(!form||!['arches','leaves'].includes(form)||!/^(?:换成|请用|改成|用|切换到|换|看)?(?:套色拱窗|对生叶谱)$/u.test(ask)))return pass;
+    if(lens)next.lens=lens;
+    else if(previous.lens==='source')next.lens='difference';
+    if(form&&next.lens!=='source')next.form=form;
   }else{
     if(ask.length>56||/[？?！!。]|怎么玩|怎么办|怎么做|怎么去|能不能去|去哪里|天气|预报|预警|情感|表达了|象征|反对|支持|态度|同意|期待|有道理|谁对|有没有道理|旅游|机票|出行|详细|结合|解释|预测|写一下|帮我做|排个|另一个|哪个月|股票|股市|代码|音乐|舞蹈|游戏|生产|学习|，.{2,}(?:再|然后|同时|顺便)|以及|并且|为什么|原因|对比上|能否帮|如何安排|推荐|新增|删除|加上|另外|换一天|下周|明天|明年/.test(ask))return pass;
     const form=requestedForm(ask);
@@ -291,6 +325,7 @@ export function planReadingFollowUp(block:ReadingBlock,q:string,current:ReadingV
   }
   if(edited&&next.anchor&&!items.some(i=>i.text.includes(next.anchor!)))delete next.anchor;
   const planned=planReading(next);
+  if(!planned&&subject==='lists')return clarify('请检查两份清单。每行先写清单名和冒号，用顿号分开，名称不能重复。');
   if(!planned)return clarify(edited?'修改后无法完整读取，请检查原文、活动名称和起止时间。':'当前材料缺少这种读法所需的信息，请核对原文。');
   if(!next.form&&previous.lens===planned.lens&&planned.forms.includes(previous.form))next.form=previous.form;
   return {action:edited?'apply':'inspect',spec:{blocks:[next]},summary:planned.summary||planned.question};

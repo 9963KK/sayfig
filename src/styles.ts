@@ -1,3 +1,4 @@
+import { listCSS } from './reading-list-figure.js';
 import { revisionCSS } from './reading-revision-figure.js';
 import { directionCSS } from './reading-direction-figure.js';
 import { choiceCSS } from './reading-choice-figure.js';
@@ -203,5 +204,5 @@ tbody tr.rt-enter { animation-name: in; }
   .stats {grid-template-columns: repeat(auto-fit,minmax(min(120px,100%),1fr))}
 }
 @media (prefers-reduced-motion: reduce) { .rt-enter, .tl::before, .bar s, .sk, .rt-caret::after, .dg-edge path, .tr-plot svg, .tr-pt { animation: none !important; } .dg-node { transition: none; } }
-${readingCSS + choiceCSS + directionCSS + revisionCSS}
+${readingCSS + listCSS + choiceCSS + directionCSS + revisionCSS}
 `;

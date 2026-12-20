@@ -1,3 +1,4 @@
+import { compareLists, readList, matchesListFocus, listExplanation, type ListComparison, type ListLens } from './reading-lists.js';
 import { sceneCue, markFor, markNames, type SceneCue, type WordMark } from './reading-scenes.js';
 import { suggestReading, type ReadingRecommendation } from './reading-composition.js';
 import { revisionChain, type Revision } from './reading-revision.js';
@@ -6,13 +7,15 @@ import { checkOptions, type CheckedAlternative } from './reading-options.js';
 import type { BlockSpec } from './types.js';
 
 /** Canonical input stores source clauses, never a generated interpretation. */
-export const subjects = ['schedule','passage','voices','options','directions','revisions'] as const;
+export const subjects = ['schedule','passage','voices','options','directions','revisions','lists'] as const;
 export type ReadingSubject = typeof subjects[number];
 export const readingLenses = {
+  difference:'看差异',intersection:'两边都有',firstOnly:'仅第一份',secondOnly:'仅第二份',
   overlap:'时间重叠', rain:'雨天安排', venue:'共用场地',originalVenue:'原场地',
   current:'更正结果',history:'逐条核对',bearings:'逐处看方位',around:'换参照点',eligible:'筛选条件', gaps:'待确认项', rhythm:'句子节奏', echo:'词语复现', voices:'各方原话', conditions:'附带条件', source:'原文'
 };
 export const readingForms = {
+  arches:'套色拱窗',leaves:'对生叶谱',
   overprint:'双色套印', timetable:'并排时段', arcade:'剪纸拱廊', proof:'改版校样',
   stamps:'一字一印', fans:'折扇谱', panels:'分镜', scroll:'写意长卷',
   calendar:'撕页日历',redline:'红笔校勘',rose:'罗盘图',signs:'街角路牌',doors:'门廊剪纸',matrix:'条件矩阵',portraits:'剪影群像', notation:'页边批注', transcript:'文字'
@@ -43,6 +46,7 @@ export type ReadingPlan = {
   events?:ScheduleEvent[]; shared?:SharedTime[]; rain?:boolean; missing?:number[];
   recommendation?:ReadingRecommendation;
   revisions?:Revision[];
+  comparison?:ListComparison;
   directions?:Directions;
   options?:CheckedAlternative[];requirements?:string[];
   speeches?:Speech[]; counts?:number[]; emphasis?:LengthFocus; motif?:string; occurrences?:number[][];
@@ -163,6 +167,7 @@ export const isGlyph=(ch:string)=>/[\p{L}\p{N}]/u.test(ch);
 export const countLetters=(line:string)=>Array.from(line).filter(isGlyph).length;
 const rowLabels=(rows:number[])=>rows.map(i=>i+1).join('、');
 const questions:Record<ReadingLens,string>={
+  difference:'两份清单有哪些不同？',intersection:'两份清单都列出了哪些项？',firstOnly:'哪些只在第一份？',secondOnly:'哪些只在第二份？',
   originalVenue:'原计划中，哪些活动会同时使用同一场地？',overlap:'哪些活动时间重叠？',rain:'下雨时，哪些安排有变化？',venue:'哪些活动会同时使用同一场地？',
   current:'更正后按哪一天或几点安排？',history:'哪一条更正了原安排？',
   bearings:'各个地点相对谁，在哪一侧？',around:'从这里看，哪些方位有直接依据？',
@@ -171,6 +176,8 @@ const questions:Record<ReadingLens,string>={
   voices:'各方分别说了什么？',conditions:'哪些话带有前提？',source:'原文写了什么？'
 };
 const guides:Record<ReadingForm,string>={
+  arches:'两扇拱窗重叠处是同名项，两侧各放一份清单独有的项。只核对列出的名称。',
+  leaves:'每行一项。叶片长在哪边，就在哪份清单里。两边都有叶片表示同名。',
   overprint:'同一时轴上，斜纹标出两场或多场活动的共同时间。',timetable:'沿竖直刻度比较开始和结束时间。',
   arcade:'相同场地的活动排在同一组拱门里，取消和未定另列。',proof:'左侧为原场地，右侧为明确写出的雨天调整。',
   stamps:'每个字母、数字或汉字对应一印，标点与空格不计。',fans:'每字一片，所有折扇的半径与单片角度相同。',
@@ -182,6 +189,7 @@ const guides:Record<ReadingForm,string>={
   transcript:'沿原文逐句核对。'
 };
 const choices:Record<ReadingLens,ReadingForm[]>={
+  difference:['arches','leaves'],intersection:['leaves','arches'],firstOnly:['arches','leaves'],secondOnly:['arches','leaves'],
   originalVenue:['overprint','timetable'],overlap:['overprint','timetable'],rain:['arcade','proof'],venue:['overprint','timetable'],
   rhythm:['stamps','fans'],echo:['panels','scroll'],voices:['portraits','notation'],
   current:['calendar','redline'],history:['redline','calendar'],
@@ -220,7 +228,26 @@ export function planReading(block:BlockSpec,view:ReadingView={},live=false):Read
   const target:ReadingLens|undefined=view.lens??block.lens;
   let lenses:ReadingLens[], selected:number[]=[],summary='';
   const facts:Partial<ReadingPlan>={};
-  if(subject==='schedule'){
+  if(subject==='lists'){
+    if(block.origin!==undefined)return;
+    lenses=['difference','intersection','firstOnly','secondOnly'];
+    if(target&&target!=='source'&&!lenses.includes(target))return;
+    if(live&&lines.length===1){
+      if(!readList(lines[0]))return;
+    }else{
+      const comparison=compareLists(lines);
+      if(!comparison)return;
+      if(!live){
+        facts.comparison=comparison;
+        if(target!=='source'){
+          const goal=(target??'difference') as ListLens;
+          summary=listExplanation(comparison,goal).summary;
+          const matches=comparison.items.filter(item=>matchesListFocus(item.group,goal));
+          selected=[0,1].filter(i=>matches.some(item=>item.positions[i]!==null));
+        }
+      }
+    }
+  }else if(subject==='schedule'){
     const events:ScheduleEvent[]=[];
     for(const text of lines){
       const e=readEvent(text);
@@ -362,7 +389,9 @@ export function planReading(block:BlockSpec,view:ReadingView={},live=false):Read
     if(facts.occurrences!.some(indices=>indices.length>1))
       guide+='小点按字排列，菱形标出原词的起点。';
   }
-  const question=lens==='venue'&&facts.rain?'下雨后，哪些活动会同时用到同一场地？':lens==='echo'?'「'+motif+'」在哪几句出现？':lens==='rhythm'&&emphasis?(emphasis==='longest'?'哪一句最长？':'哪一句最短？'):
+  if(live&&subject==='lists')guide=lines.length===1?'等第二份清单到齐，再核对同名项。':'两份清单已到，等待提交。';
+  const question=facts.comparison&&lens!=='source'?listExplanation(facts.comparison,lens as ListLens).question:
+    lens==='venue'&&facts.rain?'下雨后，哪些活动会同时用到同一场地？':lens==='echo'?'「'+motif+'」在哪几句出现？':lens==='rhythm'&&emphasis?(emphasis==='longest'?'哪一句最长？':'哪一句最短？'):
     lens==='current'&&facts.revisions?facts.revisions[0].event+'时间改到什么时候了？':questions[lens];
   return {...facts,...(block.origin?{origin:block.origin}:{}),subject,lines,lens,lenses,form,forms,question,recommendation,guide,
     summary:live?'':summary,selected:live?[]:selected};
@@ -380,6 +409,7 @@ export function alternateReading(block:BlockSpec,change:'lens'|'form',view:Readi
   }
   if(change!=='lens')return;
   const pairs:Partial<Record<ReadingLens,ReadingLens>>={
+    difference:'intersection',intersection:'difference',firstOnly:'secondOnly',secondOnly:'firstOnly',
     overlap:'rain',rain:'overlap',venue:'originalVenue',originalVenue:'venue'
   };
   const wanted=pairs[p.lens];
