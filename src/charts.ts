@@ -2,6 +2,10 @@ export const CHARTS=`
 .pending-series{display:flex;flex-wrap:wrap;gap:8px 18px;align-items:baseline;padding:14px 0;font-variant-numeric:tabular-nums}
 .pending-series small{color:var(--gb-fg3)}
 .pending-series b{margin-left:4px}
+.pending-series.pending-bars{display:grid;grid-template-columns:minmax(0,1fr);gap:10px}
+.pending-bars span{display:grid;grid-template-columns:minmax(0,22%) minmax(0,1fr) minmax(0,25%);align-items:center;gap:8px;overflow-wrap:anywhere}
+.pending-bars i{background:var(--gb-accent);width:var(--amount);height:9px;border-radius:1px}
+.pending-bars span b{text-align:right}
 .trend{overflow-x:auto}
 .trend .tr-plot,.trend .tr-x{min-width:calc(var(--n)*var(--pitch,32px))}
 .tr-pt.peak b{z-index:1;color:var(--gb-accent)}

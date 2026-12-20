@@ -1,7 +1,6 @@
 import {mountMessage} from '../../dist/chat.js';
 import {chartAt,chartOf,chartNames,chartOptions} from '../../dist/chat/charts.mjs';
 import {consumeSSE,materializePage} from '../../dist/index.js';
-import {paintFrame} from '../../dist/chat/graphics.mjs';
 import {metricNames,metricTable} from '../metric-table.mjs';
 import {icon} from './icons.mjs';
 import {mark} from '../catalog/marks.mjs';
@@ -315,7 +314,7 @@ function boardFor(turn,arriving=false) {
   const prompt=file?text+'\n'+file.text:text;
   const message=mountMessage(el,{
     context:turn.incomplete || turn.derived ? undefined : {question:prompt,metric:turn.metric},
-    chart:turn.chart,style:turn.style,controls:false,
+    chart:turn.chart,style:turn.style,controls:false,previewQuestion:true,composition:{auto:!turn.incomplete},
     views:Array.from({length:(turn.page?.blocks.length??0)+1},(_,i)=>({
       ...(turn.charts?.[i]?{chart:turn.charts[i]}:{}),...(turn.artwork?.[i]?{style:turn.artwork[i]}:{})
     }))
@@ -337,6 +336,7 @@ function visualControls({turn,board,message}) {
     };
     const change=(key,id)=>{
       message.setView(i,key==='charts'?{chart:id}:{style:id});
+      setChoice(art,key==='artwork'?id:art.value);
       turn[key]={...turn[key],[i]:id};
       if(!reduced.matches)block.firstElementChild.animate([{opacity:.5},{opacity:1}],{duration:240,easing:'ease-out'});
       store();
@@ -345,7 +345,8 @@ function visualControls({turn,board,message}) {
     const type=chartAt(turn,i);
     if(blocks[i].type===turn.chart||options.includes(turn.chart))matched=true;
     if(options.length)chartPicker(menuButton(),options.includes(type)?type:'auto','切换这张图的类型',id=>change('charts',id),options);
-    picker(menuButton(),block.dataset.edition,'切换这张图的风格',id=>change('artwork',id));
+    const art=menuButton();
+    picker(art,block.dataset.artPreference,'切换这张图的风格',id=>change('artwork',id),()=>message.compositions[i]);
     const save=button(board,'download','下载 PNG 图片',async()=>{
       save.disabled=true;
       try{
@@ -477,37 +478,23 @@ function openChat(chat) {
 }
 $('#new').onclick=$('#start').onclick=()=>openChat(null);
 
-// Pace bursts without delaying a slow stream or manufacturing placeholder text.
+// Never pace the JSON protocol like typewriter text. The message stream already
+// coalesces writes at the browser's frame boundary. Commit done without a backlog.
 function receive({board,message,status,turn},abort) {
   const stream=message.begin({signal:abort.signal,maxChars:40000});
-  let buffer='',last=0,frame=0,finish,fail;
-  function tick(time) {
+  let frame=0;
+  const report=()=>{
     frame=0;
     if(stream.closed)return;
-    try{
-      if(buffer&&(time-last>=24||document.hidden)) {
-        last=time;
-        const size=reduced.matches||document.hidden?buffer.length:Math.max(3,Math.ceil(buffer.length/22));
-        stream.write(buffer.slice(0,size));
-        buffer=buffer.slice(size);
-        if(reduced.matches||document.hidden)stream.flush();
-        else paintFrame(board,stream);
-        const block=board.shadowRoot.querySelector('.block[data-type]:not([data-type=""]):last-child');
-        const next=block&&block.dataset.type!=='text'?'正在绘制':'正在回答';
-        if(status.textContent!==next)status.textContent=next;
-      }
-      if(buffer)frame=requestAnimationFrame(tick);
-      else finish?.();
-    }catch(error){
-      stream.cancel();
-      fail?.(error);
-    }
-  }
-  function drain() {
-    if(!document.hidden)return;
-    cancelAnimationFrame(frame);
-    tick(performance.now());
-  }
+    const block=board.shadowRoot.querySelector('.gb>.block:last-child');
+    const label=board.dataset.preview==='question'?'根据提问预览，正在生成回答':
+      block?.dataset.type && block.dataset.type!=='text'?'正在绘制':'正在回答';
+    if(status.textContent!==label)status.textContent=label;
+  };
+  if(board.dataset.preview==='question')report();
+  const drain=()=>{
+    if(document.hidden&&!stream.closed){stream.flush();report()}
+  };
   document.addEventListener('visibilitychange',drain);
   stream.signal.addEventListener('abort',()=>{
     cancelAnimationFrame(frame);
@@ -516,21 +503,16 @@ function receive({board,message,status,turn},abort) {
   return {
     get closed(){return stream.closed},signal:stream.signal,
     write(text){
-      buffer+=text;
+      stream.write(text);
       if(document.hidden)drain();
-      else if(!frame)frame=requestAnimationFrame(tick);
+      else if(!frame)frame=requestAnimationFrame(report);
     },
-    retry(){buffer='';stream.retry();status.textContent='正在重试'},
+    retry(){cancelAnimationFrame(frame);frame=0;stream.retry();status.textContent='正在重试'},
     cancel(){stream.cancel()},
     finish(output){
       if(output?.format==='prose')turn.prose=true;
       if(Array.isArray(output?.sources))turn.sources=output.sources;
-      if(!buffer)return stream.finish(output);
-      return new Promise((resolve,reject)=>{
-        abort.signal.addEventListener('abort',()=>reject(abort.signal.reason),{once:true});
-        fail=reject;
-        finish=()=>resolve(stream.finish(output));
-      });
+      return stream.finish(output);
     }
   };
 }
@@ -596,10 +578,13 @@ async function run(turn,previous) {
   if(!small.matches)input.focus({preventScroll:true});
   const timer=setTimeout(()=>controller.abort(new Error('timeout')),90000);
   try{
+    const receiver=receive(view,controller);
     const r=await fetch(api,{method:'POST',headers:{'Content-Type':'application/json'},
       credentials:'omit',signal:controller.signal,body:JSON.stringify({question:turn.q,style:chartOf(turn.chart),planning:'metrics-v1',search:true,history})});
     if(!r.ok)throw Error(String(r.status));
-    const result=await consumeSSE(r,receive(view,controller));
+    const result=await consumeSSE(r,receiver,{onSearch(event){
+      view.status.textContent=event.phase==='start'?'正在联网搜索':'已找到 '+event.count+' 条来源，正在整理';
+    }});
     if(!result)throw Error('cancelled');
     if(pending!==controller)return;
     turn.page=result.spec;
@@ -615,6 +600,7 @@ async function run(turn,previous) {
     if(pending!==controller)return;
     const msg=failure(error,controller.signal);
     if(replacing){
+      view.message.destroy();
       view.row.replaceWith(previous.row);
       notify(msg+' · 已保留原回答');
     }else showFailure(view,msg);

@@ -1,4 +1,4 @@
-import {validateSpec} from '../index.js';
+import {validateSpec,planComposition} from '../index.js';
 import {isTemperature} from '../relations.js';
 export {isTemperature};
 
@@ -35,14 +35,18 @@ export function chartAt(turn,i){
 
 // An explicit chart keeps its geometry under every art direction. With
 // automatic geometry the illustration itself can encode the series.
-export function composeBlock(block,edition,chart,final) {
-  if(!edition||(edition==='auto'&&chart==='auto'))return block;
+export function projectVisual(block,edition,chart,final,options={}) {
+  const style=edition==='auto'&&!options.auto?'original':edition;
   const data=seriesData(block);
-  if(!data)return block;
-  if(chart!=='auto'){
-    if(compatible(data,chart))return {...data,type:chart};
-    if(!final)return block;
-  }
-  if(edition==='auto'||data.items.length>42)return block;
-  return {...data,type:'composition',edition};
+  const fixed=chart!=='auto' && compatible(data,chart);
+  const plan=planComposition(block,{...options,style,chart:fixed||!final?chart:'auto',live:!final});
+  const typed=fixed?{...data,type:chart}:block;
+  if(!data || plan.applied==='original')return {block:typed,plan};
+  return {block:{...data,type:'composition',edition:plan.applied,sourceType:block.type,
+    whole:plan.showShares,reading:plan.task,focusRows:plan.selected,showValues:options.showValues!==false},plan};
+}
+
+export function composeBlock(block,edition,chart,final,options) {
+  if(!edition)return block;
+  return projectVisual(block,edition,chart,final,options).block;
 }

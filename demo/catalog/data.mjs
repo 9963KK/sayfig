@@ -143,18 +143,19 @@ features('models','模型与工具','让模型输出结构化内容，或将画�
 ]);
 
 features('integration','应用接入与扩展','把画布放进应用，定义自己的组件和交互。',[
+  ['composition','选择艺术构图','planComposition','根据问题、单位、顺序和数值分布选择画法。','返回推荐画法、实际画法、选中行和每个候选的依据。构图实验室可把数字隐去，在同一组数据上比较六种画法。','composition'],
   ['chat-message','接入对话消息','mountMessage','在现有对话中嵌入一条可实时更新的回答。','从 sayfig/chat 导入 mountMessage。支持完整 JSON、分片和 SSE，图表类型和艺术风格可单独切换。宿主可用 controls 关闭内置工具栏。','chat'],
   ['png','图片下载','downloadPNG','保存当前图表或整条回答，默认输出两倍分辨率的 PNG。','downloadPNG 在浏览器下载。toPNG 返回 Blob，适合交给消息附件接口。block 可指定区块 ID 或序号，省略时按阅读顺序导出全部内容。','image'],
   ['embed','嵌入浏览器','gen-board','在原生网页或框架中使用同一个 Web Component。','客户端导入 sayfig/element 后嵌入 <gen-board>，在 React 等框架中可通过 ref 调用方法。使用 Shadow DOM 隔离样式。主入口 sayfig 可以在 Node 中加载，运行时无第三方依赖。','element'],
   ['custom','自定义组件','registerComponent','把一条记录变成自己的图形，让它随输入生长。','定义 type、usage、schema 和 render，可提供 skeleton 和 empty。前后端分别注册。ctx.live 区分预览和提交，应用负责提供可信渲染函数并用 ctx.esc 转义文本。','components'],
   ['events','交互事件','genui-ask','接收追问、站内跳转和演示翻页事件。','监听 genui-ask 的 detail.q、genui-open 的 detail.path 和 canvas-slide 的 index、count。应用决定如何回答问题或处理路由。','element'],
   ['styling','适配宿主样式','CSS','调整画布底色、文字、链接、留白和区块间距。','通过 --bg、--fg、--tile、--line、--btn、--link 调整基础颜色，用 --board-padding 和 --board-gap 调整排版。基础样式支持深浅色和减少动效偏好。','styles'],
-  ['normalize','输入整理','normalizeSpec','修正常见模型格式偏差，减少因格式问题中断绘制。','支持部分字符串化数组、单块输入和数字字符串。normalizeBlock 可处理单个区块。新建内联块时 fitBlock 还会裁短超长字段和多余条目。','normalize'],
+  ['normalize','输入整理','normalizeSpec','修正常见模型格式偏差，减少因格式问题中断绘制。','支持部分字符串化数组、单块输入和数字字符串。normalizeBlock 可处理单个区块。数值记录超出图表容量时，resolvePage 会尝试换用能容纳全部记录的图表。','normalize'],
   ['validation','严格校验','validateSpec','提交前核对组件字段、数值范围、ID 和引用。','传入 { strict: true } 直接检查原始对象，返回错误列表。新建时可查看 warnings，区分被忽略的块和成功提交的内容。','tool']
 ]);
 
 export const notes = [
   '功能清单使用本地示例数据。阅读示例按七天设计，曲线最多容纳 130 个点。',
-  '此处展示的三种构图是自定义示例。sayfig/chat 另提供五种艺术风格，支持自动构图、手动换图和 PNG 下载。',
+  '这里展示三种自定义构图。构图实验室可以用同一组数据试读六种艺术风格，也能逐条播放和下载 PNG。',
   '接入 Sayfig 库时，模型调用、数据查询、业务计算和跨设备保存由应用负责。Sayfig 接收结构化内容，负责绘制、更新与校验。'
 ];

@@ -110,6 +110,38 @@ Markdown 渲染器可在 `sayfig` 代码围栏闭合后执行 `message.render(JS
 
 服务端可用 `import { makeGenTool } from 'sayfig'` 获取 `canvas_show` 的名称、描述和参数 schema。收到工具调用时，先核对工具名，按调用 ID 维护各自的实例。完整输入对象交给 `message.render(args)`。若使用 Chat Completions 的原始 SSE 参数流，调用 `message.consume(response, {toolIndex: 0})` 只提取指定序号的参数。正文、其他工具参数和检索结果应分别处理。模型密钥留在服务端。
 
+## 首次绘制与构图决策
+
+在发出请求前创建一条消息，并在等待响应头之前调用 `begin()`。这样，用户已经给全的记录可以先在本机预览。普通问题等待模型实际发来的内容。请求失败、取消或重试时，预览不会写入快照。
+
+```js
+import { consumeSSE } from 'sayfig'
+import { mountMessage } from 'sayfig/chat'
+
+const message = mountMessage(host, {
+  context: { question },
+  previewQuestion: true,
+  composition: { auto: true }
+})
+const stream = message.begin({ signal })
+try {
+  const response = await fetch(endpoint, { ...request, signal })
+  await consumeSSE(response, stream, {
+    onSearch(event) {
+      status.textContent = event.phase === 'start'
+        ? '正在联网搜索' : '已找到 ' + event.count + ' 条来源'
+    }
+  })
+} catch (error) {
+  stream.cancel()
+  throw error
+}
+```
+
+`message.board.dataset.preview` 在预览时为 `question` 或 `response`，结束后移除。原始数据只有来自提问或响应的单一来源。确认前不宣布最高点，份额先预览原值。不要给 JSON 内容添加逐字打字延时，SDK 会按帧合并增量。每次工具搜索的状态由服务端可选的 `search` 事件传递，仅包含阶段和有效来源数。
+
+`composition.auto` 默认关闭，示例网站已开启。用 `message.compositions` 获取每个图形的实际画法、推荐理由、视觉编码和被排除的候选。将 `composition.showValues` 设为 `false` 可隐藏插画上的数值。业务上明确共用整体时可以指定 `composition.whole`。参见[构图决策与限制](COMPOSITION.zh-CN.md)。
+
 ## 图表、风格与图片
 
 ```js
@@ -122,7 +154,7 @@ await message.downloadPNG({ block: 'sales', filename: '半年销量.png' })
 - `toPNG` 返回 Promise，解析为 `image/png` Blob。`downloadPNG` 触发浏览器下载。两个接口也可直接在 `gen-board` 上使用。请在绘制结束后调用。
 - 默认宽度为 820 CSS 像素，默认倍率为 2。可传入 `width`（320 到 2400）和 `scale`（1 到 4）。横向滚动的数据会尝试扩宽。单边上限 8192 像素，总面积上限 1600 万像素。超限时可分块下载或降到一倍。
 - PNG 在本机使用 SVG、Canvas 和系统字体生成。页面的图片策略需允许 `data:`，下载需允许 Blob URL 和文件下载。受限 WebView 可以取 Blob 后交给原生端保存。外部媒体、自定义 Web 字体和第三方组件的复杂样式不保证复现。
-- `chart` 可取 `auto`、`trend`、`columns`、`chart`、`donut`、`segments`、`radar`、`heatmap`、`stats`、`flowers`、`mosaic`。`style` 可取 `auto`、`botanic`、`abstract`、`shanshui`、`rhythm`、`swiss`。指定图表后保留图形结构。自动图表允许风格改变构图。
+- `chart` 可取 `auto`、`trend`、`columns`、`chart`、`donut`、`segments`、`radar`、`heatmap`、`stats`、`flowers`、`mosaic`。`style` 可取 `auto`、`botanic`、`abstract`、`shanshui`、`rhythm`、`swiss`、`weave`、`original`。选择 `original` 恢复基础画法。指定图表后保留图形结构。自动图表允许风格改变构图。
 - 自定义工具栏时设置 `controls: false`。用 `message.snapshot` 保存原始数据，用 `onViewChange(index, view)` 单独记录选择，再将选择数组通过 `views` 恢复。数组与区块顺序对应，重排时由宿主按区块 ID 同步调整。
 
 ## 只发图片的机器人

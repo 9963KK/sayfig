@@ -4,6 +4,7 @@
 
 <p align="center">
   <a href="https://9963kk.github.io/sayfig/">在线试用</a> ·
+  <a href="https://9963kk.github.io/sayfig/composition/">构图实验室</a> ·
   <a href="https://9963kk.github.io/sayfig/features/">功能清单</a> ·
   <a href="docs/CHAT.zh-CN.md">接入对话端</a> ·
   <a href="#快速开始">快速开始</a> ·
@@ -31,6 +32,16 @@
 [在对话里试试](https://9963kk.github.io/sayfig/) · 复制下面这组示例数据，再换成你自己的。
 
 > 广告、搜索、好友邀请分别带来 600、300、100 名注册用户，其中 30 天内付费的分别有 10、14、26 人。请用两幅几何拼图比较注册和付费来源，保持渠道顺序一致。哪个渠道带来的付费用户最多？
+
+## 遮住数字，哪一天卖出的书最多？
+
+山脊上的圆点、花心的高度、色块的面积，都在讲同一家书店的七天。试着先找出卖得最好的一天，再看哪两天的销量最接近。
+
+[![同一周的书店销量，分别画成山水、花圃、几何拼图、色环、横条和织带](docs/composition-grid.png)](https://9963kk.github.io/sayfig/composition/#books-overview-blind)
+
+[揭开数字](https://9963kk.github.io/sayfig/composition/#books-overview) · [换成每天的增减](https://9963kk.github.io/sayfig/composition/#books-change) · [我们怎样选择构图](docs/COMPOSITION.zh-CN.md)
+
+在构图实验室里，改动一天的销量就能看到六幅图一起变化。点「试读一下」，还可以用普通柱状图做对照，看看读得最准的画法和你最喜欢的画法是否一致。
 
 ## 还可以用在哪些场景？
 

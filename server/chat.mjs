@@ -18,7 +18,7 @@ async function answer(messages,signal,send,search){
       temperature:0.2,response_format:{type:'json_object'}})
   });
   if(!response.ok) {await response.body?.cancel();throw Error('Upstream '+response.status)}
-  if(search)return readSearch(response,send);
+  if(search)return readSearch(response,send,activity=>send('search',activity));
   // Forward only text deltas, never upstream headers, reasoning or error payloads.
   let buffer='',raw='';
   for await(const chunk of response.body.pipeThrough(new TextDecoderStream())){
@@ -86,7 +86,8 @@ createServer(async(req,res)=>{
   const ac=new AbortController();
   const timeout=setTimeout(()=>ac.abort(),75000);
   res.on('close',()=>ac.abort());
-  res.writeHead(200,{'Content-Type':'text/event-stream; charset=utf-8','X-Accel-Buffering':'no'});
+  res.writeHead(200,{'Content-Type':'text/event-stream; charset=utf-8','X-Accel-Buffering':'no',
+    'Cache-Control':'no-store, no-transform'});
   res.write(': connected\n\n');
   const send=(event,data)=>res.write('event: '+event+'\ndata: '+JSON.stringify(data)+'\n\n');
   try{await answer(messages,ac.signal,send,search)}

@@ -12,7 +12,7 @@ export type { JSONSchema, ToolDef } from './schema.js';
 export type { PageResult, ChartAdjustment, PresentMode, Evidence } from './page.js';
 export type { BoardStream, StreamOptions } from './stream.js';
 export type { GenComponent, BoardSpec, BlockSpec, BlockPatch, Dataset, Datasets, PageInput, PatchInput, Ctx, Props } from './types.js';
-export { consumeSSE } from './sse.js';
+export { consumeSSE, type SSEOptions } from './sse.js';
 export { BoardHistory } from './history.js';
 export type { HistoryState } from './history.js';
 export { CANVAS_THEMES, type CanvasTheme } from './themes.js';
@@ -20,3 +20,5 @@ export { CANVAS_LAYOUTS, type CanvasLayout } from './layouts.js';
 export { understand, type Decision, type InformationInput, type Intent, type Facts, type Observation } from './understand.js';
 export { calculateMetric, type Metric, type Interval, type Focus, type Measure, type Analysis, type MetricPoint, type MetricResult } from './metrics.js';
 export { planAnswer, type AnswerContext, type AnswerPlan } from './answer.js';
+export { planComposition, artNames, artIds, type ArtId, type ArtTask, type ArtPreference,
+  type CompositionOptions, type CompositionPlan, type CompositionChoice } from './composition.js';

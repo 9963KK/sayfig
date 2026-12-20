@@ -152,3 +152,26 @@ test('an original trend can point at a change even when raw values coincide',()=
     assert.deepEqual(r.decision.selected.map(i=>r.decision.analysis.points[i].rows.at(-1)),expected);
   }
 });
+
+test('an input preview requires unambiguous, complete user records and no provisional conclusions',async()=>{
+  const {questionPreview,keepQuestionPreview}=await import('../dist/answer.js');
+  const preview=questionPreview({question:'书店从周一到周日每天售出 54、108、76、92、88、153、129 本书。画出每天的销量走势。'});
+  assert.equal(preview.unit,'本');
+  assert.deepEqual(preview.items.map(x=>x.value),[54,108,76,92,88,153,129]);
+  assert.deepEqual(preview.items.map(x=>x.label),Array.from('一二三四五六日',x=>'周'+x));
+  assert.equal(preview.note,undefined);
+  assert.equal(preview.focusRows,undefined);
+  const partial={...preview,items:preview.items.slice(0,2)};
+  assert.equal(keepQuestionPreview(preview,{blocks:[partial]}).blocks[0].items.length,7);
+  assert.equal(keepQuestionPreview(preview,{blocks:[preview]}),undefined);
+  assert.equal(keepQuestionPreview(preview,{blocks:[{...partial,unit:'元'}]}),undefined);
+  assert.equal(keepQuestionPreview(preview,{blocks:[{...partial,items:[{label:'周一',value:105}]}]}),undefined);
+  for(const question of [
+    '周一到周五分别售出 12、17、18 本。画趋势。',
+    '周一到周五每天 12、17、18、19、21、22 本。画趋势。',
+    '周一到周三一共 200 本。画趋势。',
+    '周一到周三分别 12、20、30 本。只用文字回答。',
+    '周一到周三分别 12、20、30 本。周四到周六分别 21、30、87 本。画趋势。',
+    '查一下杭州天气。','周一 12 本，周二 10 元。画趋势。'
+  ])assert.equal(questionPreview({question}),undefined,question);
+});

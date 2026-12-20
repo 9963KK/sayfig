@@ -84,6 +84,19 @@ function monthly(sentence:string):Facts | null | undefined {
   return items.every(x=>x) ? {items:items as Observation[]} : null;
 }
 
+// A named weekday range fixes both the labels and cardinality. Do not
+// extrapolate extra days or interpret a total as a distribution.
+function weekly(sentence:string):Facts|null|undefined {
+  const m=sentence.match(/(?:周|星期)([一二三四五六日天])\s*(?:到|至|–|-)\s*(?:周|星期)([一二三四五六日天])\s*(?:每天|每日|分别)(?:分别)?(?:卖出|售出|为|是|有|读了|读|销售|支出)?\s*[:：]?\s*([+\-−\d.、，, ]+?)\s*([^\s\d，、,]{1,5})?$/);
+  if(!m)return;
+  const first=days.indexOf(m[1].replace('天','日')),last=days.indexOf(m[2].replace('天','日'));
+  const values=m[3].split(/[、，,]/);
+  if(last<=first||values.length!==last-first+1)return null;
+  const unit=m[4]?.replace(/^([个件台本份杯张箱])\p{Script=Han}{1,4}$/u,'$1');
+  const items=values.map((v,i)=>row('周'+days[first+i],v,unit));
+  return items.every(x=>x)?{items:items as Observation[],relation:'ordered'}:null;
+}
+
 function pair(raw:string) {
   const m = raw.trim().replace(/^[-•*]\s+/,'').match(/^(.{1,40}?)(?:\s*[:：=]\s*|\s+|(?<=[\p{Script=Han}]))([+\-−]?\d.*)$/u);
   return m && row(m[1],m[2]);
@@ -109,7 +122,8 @@ export function readFacts(text:string): Facts | null | undefined {
   for (const line of lines) {
     for (const sentence of line.split(/[。！？!?；;]/).map(s=>s.trim()).filter(Boolean)) {
       index++;
-      const range = monthly(sentence);
+      const dates=weekly(sentence);
+      const range = dates===undefined?monthly(sentence):dates;
       if (range === null) return null;
       if (range) { groups.push(range); continue; }
       const parts = sentence.split(/[，、,]/);

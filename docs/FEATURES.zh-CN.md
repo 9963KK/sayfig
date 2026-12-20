@@ -1,7 +1,7 @@
 <!-- Generated from demo/catalog/data.mjs by npm run demo. -->
 # Sayfig 说画 · 功能清单
 
-v0.4.0 · [在线体验](https://9963kk.github.io/sayfig/) · [交互清单](https://9963kk.github.io/sayfig/features/) · [项目首页](../README.md) · [API 手册](API.zh-CN.md) · [下载交互版与源码](https://github.com/9963KK/sayfig/archive/refs/heads/main.zip)
+v0.4.0 · [在线体验](https://9963kk.github.io/sayfig/) · [交互清单](https://9963kk.github.io/sayfig/features/) · [构图实验室](https://9963kk.github.io/sayfig/composition/) · [项目首页](../README.md) · [API 手册](API.zh-CN.md) · [下载交互版与源码](https://github.com/9963KK/sayfig/archive/refs/heads/main.zip)
 
 解压后用浏览器打开 `demo/features.html`。可以按用途和接口搜索、逐日播放艺术示例、预览每种内置组件并复制画布 JSON。无需模型密钥。
 
@@ -9,7 +9,7 @@ v0.4.0 · [在线体验](https://9963kk.github.io/sayfig/) · [交互清单](htt
 
 [页面版式 4](#页面版式) · [外观主题 5](#外观主题) · [实时渲染 7](#实时渲染) · [数据与编辑 7](#数据与编辑)
 
-[快照与历史 3](#快照与历史) · [模型与工具 8](#模型与工具) · [应用接入与扩展 8](#应用接入与扩展) · [使用范围](#使用范围)
+[快照与历史 3](#快照与历史) · [模型与工具 8](#模型与工具) · [应用接入与扩展 9](#应用接入与扩展) · [使用范围](#使用范围)
 
 ## 艺术构图示例
 
@@ -258,6 +258,9 @@ v0.4.0 · [在线体验](https://9963kk.github.io/sayfig/) · [交互清单](htt
 
 把画布放进应用，定义自己的组件和交互。
 
+- **[选择艺术构图](../src/composition.ts)**　`planComposition`　根据问题、单位、顺序和数值分布选择画法。<br>
+  返回推荐画法、实际画法、选中行和每个候选的依据。构图实验室可把数字隐去，在同一组数据上比较六种画法。
+
 - **[接入对话消息](../src/chat.ts)**　`mountMessage`　在现有对话中嵌入一条可实时更新的回答。<br>
   从 sayfig/chat 导入 mountMessage。支持完整 JSON、分片和 SSE，图表类型和艺术风格可单独切换。宿主可用 controls 关闭内置工具栏。
 
@@ -277,7 +280,7 @@ v0.4.0 · [在线体验](https://9963kk.github.io/sayfig/) · [交互清单](htt
   通过 --bg、--fg、--tile、--line、--btn、--link 调整基础颜色，用 --board-padding 和 --board-gap 调整排版。基础样式支持深浅色和减少动效偏好。
 
 - **[输入整理](../src/normalize.ts)**　`normalizeSpec`　修正常见模型格式偏差，减少因格式问题中断绘制。<br>
-  支持部分字符串化数组、单块输入和数字字符串。normalizeBlock 可处理单个区块。新建内联块时 fitBlock 还会裁短超长字段和多余条目。
+  支持部分字符串化数组、单块输入和数字字符串。normalizeBlock 可处理单个区块。数值记录超出图表容量时，resolvePage 会尝试换用能容纳全部记录的图表。
 
 - **[严格校验](../src/tool.ts)**　`validateSpec`　提交前核对组件字段、数值范围、ID 和引用。<br>
   传入 { strict: true } 直接检查原始对象，返回错误列表。新建时可查看 warnings，区分被忽略的块和成功提交的内容。
@@ -285,5 +288,5 @@ v0.4.0 · [在线体验](https://9963kk.github.io/sayfig/) · [交互清单](htt
 ## 使用范围
 
 - 功能清单使用本地示例数据。阅读示例按七天设计，曲线最多容纳 130 个点。
-- 此处展示的三种构图是自定义示例。sayfig/chat 另提供五种艺术风格，支持自动构图、手动换图和 PNG 下载。
+- 这里展示三种自定义构图。构图实验室可以用同一组数据试读六种艺术风格，也能逐条播放和下载 PNG。
 - 接入 Sayfig 库时，模型调用、数据查询、业务计算和跨设备保存由应用负责。Sayfig 接收结构化内容，负责绘制、更新与校验。

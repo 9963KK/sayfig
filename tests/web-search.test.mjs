@@ -59,3 +59,31 @@ test('refuse to present an ungrounded or truncated answer as a search result',as
   await assert.rejects(readSearch(events({error_code:'unavailable'}),send),/No search results/);
   await assert.rejects(readSearch(events([{type:'web_search_result',url:'https://example.org/'}],'max_tokens'),()=>{}),/Incomplete/);
 });
+
+test('only real search events signal progress, apart from private payloads and displayable data',async()=>{
+  const tool={type:'web_search_result',url:'https://example.org/data',title:'公开来源',encrypted_content:'secret'};
+  const trace=[];
+  await readSearch(events([tool,tool]),(name)=>trace.push(name),e=>trace.push(e));
+  assert.deepEqual(trace,[{phase:'start'},{phase:'results',count:1},'delta','done']);
+  await readSearch(events(null),()=>{},()=>assert.fail('direct replies do not search'));
+});
+
+test('provider text deltas are forwarded while later rows and the stop signal are withheld',async()=>{
+  const bytes=new TextEncoder();
+  let ctrl;
+  const response=new Response(new ReadableStream({start(c){ctrl=c}}));
+  const events=[],emit=data=>ctrl.enqueue(bytes.encode('data: '+JSON.stringify(data)+'\n\n'));
+  const send=text=>emit({type:'content_block_delta',delta:{type:'text_delta',text}});
+  const pending=readSearch(response,(name,data)=>events.push([name,data]));
+  const prefix='{"blocks":[{"type":"columns","items":[{"label":"周一","value":54},';
+  send(prefix);
+  await new Promise(r=>setImmediate(r));
+  assert.deepEqual(events,[['delta',{d:prefix}]]);
+  send('{"label":"周二","value":108}]}]}');
+  await new Promise(r=>setImmediate(r));
+  assert.equal(events[1][0],'delta');
+  emit({type:'message_delta',delta:{stop_reason:'end_turn'}});
+  emit({type:'message_stop'});ctrl.close();
+  await pending;
+  assert.deepEqual(events[2][1].output.blocks[0].items.map(x=>x.value),[54,108]);
+});

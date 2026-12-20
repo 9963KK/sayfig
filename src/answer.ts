@@ -123,6 +123,33 @@ export function planAnswer(spec:BoardSpec, context:AnswerContext, revised=false)
   return {spec,decision,index};
 }
 
+/** A provisional drawing of facts explicitly supplied by the user. Kept out of
+ * the model transcript and the committed page, even on retry or cancellation. */
+export function questionPreview(context:AnswerContext) {
+  if(context.blockId)return;
+  const d=understand({question:context.question,metric:context.metric,interval:context.interval});
+  if(d.action!=='render'||d.source!=='question'||d.intent==='metrics'||!seriesTypes.has(d.block.type!)||
+    !Array.isArray(d.block.items)||d.block.items.length<2||d.block.relation==='metrics')return;
+  const {note,focusRows,focus,...block}=d.block;
+  return block;
+}
+
+/** Do not shrink a seven-day input preview back to one point as its matching
+ * echo arrives. Yield to the actual answer on disagreement or completion. */
+export function keepQuestionPreview(seed:BlockSpec,spec:BoardSpec):BoardSpec|undefined {
+  const blocks=spec.blocks?.slice()??[];
+  const charts=blocks.flatMap((b,i)=>seriesTypes.has(b.type!)?[i]:[]);
+  if(charts.length>1||blocks.some(b=>b.type&&b.type!=='text'&&!seriesTypes.has(b.type)))return;
+  if(!charts.length)return {blocks:[seed,...blocks]};
+  const i=charts[0],b=blocks[i];
+  if(b.dataRef||b.relation==='metrics')return;
+  const items=Array.isArray(b.items)?b.items.filter(r=>Number.isFinite(r?.value)&&r?.label):[];
+  if(items.length>=seed.items.length || items.some((r,j)=>r.label!==seed.items[j].label||
+    r.value!==seed.items[j].value||(r.unit??b.unit)!=null&&(r.unit??b.unit)!==(seed.items[j].unit??seed.unit)))return;
+  blocks[i]=seed;
+  return {...spec,blocks};
+}
+
 /** One planner per response. The prefix may grow but may never announce an extremum. */
 export function previewPlanner(context?:AnswerContext):(spec:BoardSpec)=>BoardSpec {
   if (!context) return spec=>spec;

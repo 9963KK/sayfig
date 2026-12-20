@@ -2,16 +2,21 @@ import { sections } from '../demo/catalog/data.mjs';
 import { before, after, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright-core';
-import { readFile } from 'node:fs/promises';
+import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { homedir, tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { existsSync } from 'node:fs';
 import { build } from 'esbuild';
-let browser, page;
+let browser, page,downloadsPath;
 const errors = [];
 import { fileURLToPath } from 'node:url';
 
 before(async () => {
   const bin = process.env.CHROME_PATH || ['/usr/bin/chromium', '/snap/bin/chromium', '/usr/bin/google-chrome'].find(existsSync);
-  browser=await chromium.launch({executablePath:bin,timeout:90000,args:['--disable-dev-shm-usage']});
+  // Snap Chromium's /tmp is private. Use a directory visible to both processes.
+  const snap=join(homedir(),'snap/chromium/common');
+  downloadsPath=await mkdtemp(join(bin?.startsWith('/snap/')&&existsSync(snap)?snap:tmpdir(),'sayfig-test-'));
+  browser=await chromium.launch({executablePath:bin,downloadsPath,timeout:90000,args:['--disable-dev-shm-usage']});
   page=await browser.newPage({reducedMotion:'reduce'});
   page.on('pageerror', e=>errors.push(e.message));
   const result=await build({stdin:{contents:`import './dist/element.js';
@@ -20,7 +25,11 @@ before(async () => {
   await page.setContent('<gen-board id="board"></gen-board>');
   await page.addScriptTag({content:result.outputFiles[0].text});
 });
-after(async()=>{await browser?.close();assert.deepEqual(errors,[])});
+after(async()=>{
+  await browser?.close();
+  if(downloadsPath)await rm(downloadsPath,{recursive:true,force:true});
+  assert.deepEqual(errors,[]);
+});
 
 test('edits keep live charts, commit through SSE, preserve other DOM nodes and roll back on cancellation or failure',async()=>{
   const result=await page.evaluate(async()=>{
@@ -317,7 +326,7 @@ test('chat streams a board, changes artwork locally, sends context and reopens i
     await p.route('https://9963kk.github.io/sayfig/',route=>route.fulfill({body,contentType:'text/html'}));
     await p.route('https://jcchapi.com/api/sayfig/chat',route=>{
       requests.push(route.request().postDataJSON());
-      const spec={blocks:[{type:'flowers',unit:'页',items:[{label:'周一',value:5},{label:'周二',value:10}]},{type:'text',text:'周二更多。'}]};
+      const spec={blocks:[{type:'flowers',unit:'页',relation:'parts',items:[{label:'周一',value:5},{label:'周二',value:10}]},{type:'text',text:'周二更多。'}]};
       const stream=JSON.stringify(spec).match(/.{1,16}/g).map(d=>'event: delta\ndata: '+JSON.stringify({d})+'\n\n').join('');
       return route.fulfill({contentType:'text/event-stream',body:stream+'event: done\ndata: {}\n\n',
         headers:{'access-control-allow-origin':'https://9963kk.github.io'}});
@@ -335,9 +344,9 @@ test('chat streams a board, changes artwork locally, sends context and reopens i
     assert.equal(requests[0].style,'auto');
     assert.equal(requests[0].search,true);
     assert.equal(await p.locator('gen-board .edition .corolla').count(),2);
-    for(const [style,selector] of [['shanshui','path'],['rhythm','circle'],['swiss','.press'],['abstract','rect']]){
+    for(const [style,selector] of [['shanshui','path'],['rhythm','circle'],['swiss','svg rect'],['weave','rect'],['abstract','rect']]){
       await p.click('gen-board .picker-button[data-kind=style]');
-      assert.equal(await p.locator('#picker .swatch svg').count(),6);
+      assert.equal(await p.locator('#picker .swatch svg').count(),8);
       await p.click('#picker [data-value='+style+']');
       assert.equal(await p.locator('gen-board .block[data-type=composition]').getAttribute('data-edition'),style);
       assert.ok(await p.locator('gen-board .edition '+selector).count());
@@ -478,7 +487,13 @@ test('chart choice reaches the server, keeps structure under art changes and exp
     await pick('gen-board [data-kind=chart]','trend');
     assert.deepEqual(await p.locator('.tr-pt b').allTextContents(),values.map(v=>v+'个'));
     await pick('gen-board [data-kind=chart]','auto');
-    assert.equal(await p.locator('.edition li').count(),6);
+    // There is no known whole here, and an area partition loses the time axis.
+    assert.equal(await p.locator('gen-board [data-kind=style]').innerText(),'已保留原图');
+    assert.deepEqual(await p.locator('.tr-pt b').allTextContents(),values.map(v=>v+'个'));
+    await p.click('gen-board [data-kind=style]');
+    assert.equal(await p.locator('#picker [data-value=abstract]').getAttribute('aria-disabled'),'true');
+    await p.click('#picker [data-value=shanshui]');
+    assert.deepEqual(await p.locator('.edition li b').allTextContents(),values.map(v=>v+'个'));
     assert.equal(requests.length,1);
     assert.ok(await p.evaluate(()=>document.querySelector('#composer').scrollWidth<=document.querySelector('#composer').clientWidth));
     for(const reason of [/文字块/,/普通文字/,/格式有误/]){
@@ -726,7 +741,9 @@ test('chat supplements a finished text reply once, preserves sources and origina
       await p.waitForSelector('.turn:last-child .message-actions');
     }
     await ask(sales+'哪个月最高？');
-    assert.deepEqual(await p.locator('.col-cell b').allTextContents(),['126','165','148']);
+    assert.deepEqual(await p.locator('.edition li b').allTextContents(),['126个','165个','148个']);
+    assert.equal(await p.locator('.block[data-type=composition]').getAttribute('data-edition'),'swiss');
+    assert.equal(await p.locator('.edition li[data-selected] span').innerText(),'2月');
     assert.equal(await p.locator('gen-board .text').innerText(),'二月最高，比一月多卖了 39 个。');
     assert.equal(await p.locator('details.sources a').count(),1);
     assert.equal(await p.locator('gen-board .save-image').count(),1);
@@ -734,7 +751,7 @@ test('chat supplements a finished text reply once, preserves sources and origina
     assert.equal(await p.locator('.turn:last-child .save-image').count(),0);
     assert.deepEqual(JSON.parse(requests[1].history[0].a).blocks,[{type:'text',text:'二月最高，比一月多卖了 39 个。'}]);
     await ask('走势怎么样？');
-    assert.equal(await p.locator('.turn:last-child .tr-pt').count(),3);
+    assert.equal(await p.locator('.turn:last-child [data-edition=shanshui] svg [data-row]').count(),3);
     await p.reload();
     await p.click('.saved button:first-child');
     assert.equal(await p.locator('gen-board .save-image').count(),2);
@@ -853,12 +870,12 @@ test('a chat visitor can inspect all three metrics locally, save the original re
     await p.waitForSelector('.message-actions');
     assert.equal(requests[0].planning,'metrics-v1');
     assert.equal(requests[0].search,true);
-    assert.equal(await p.locator('.col-cell b').first().innerText(),'30.95');
+    assert.equal(await p.locator('[data-edition=weave] .edition li b').first().innerText(),'30.95%');
     await p.click('.sources:not(.basis) summary');
     const text=await p.locator('gen-board .text').elementHandle();
     await p.click('.basis summary');
     await p.click('button[data-metric=delta]');
-    assert.deepEqual(await p.locator('.col-cell b').allTextContents(),['39','-17','44','13','31']);
+    assert.deepEqual(await p.locator('[data-edition=weave] .edition li b').allTextContents(),['39个','-17个','44个','13个','31个']);
     assert.equal(await p.locator('.basis [data-winner]').textContent(),'44个');
     assert.equal(await p.locator('.sources:not(.basis) a').innerText().then(x=>x.includes('面包店账本')),true);
     assert.equal(await text.evaluate(node=>node.isConnected),true);
@@ -869,7 +886,223 @@ test('a chat visitor can inspect all three metrics locally, save the original re
     await p.reload();
     await p.click('#open');
     await p.click('.saved button:first-child');
-    assert.deepEqual(await p.locator('.col-cell b').allTextContents(),['39','-17','44','13','31']);
+    assert.deepEqual(await p.locator('[data-edition=weave] .edition li b').allTextContents(),['39个','-17个','44个','13个','31个']);
     assert.equal(requests.length,1);
+  }finally{await p.close()}
+});
+
+test('the composition lab edits one dataset, links all six figures and hides value and answer cues',async()=>{
+  const p=await browser.newPage({viewport:{width:1360,height:920},reducedMotion:'reduce'});
+  const calls=[];
+  p.on('pageerror',e=>errors.push(e.message));
+  await p.route(/^https?:/,r=>{calls.push(r.request().url());return r.abort()});
+  try{
+    await p.setContent(await readFile(new URL('../demo/composition.html',import.meta.url),'utf8'));
+    const figs=p.locator('article:visible');
+    const total=async()=>p.locator('article:visible .edition svg [data-row]').count();
+    assert.equal(await figs.count(),6);
+    assert.equal(await total(),42);
+    assert.equal(await p.locator('#play').innerText(),'逐条播放');
+    await p.click('#blind');
+    assert.ok(await p.locator('.records').isHidden());
+    assert.equal(await p.locator('#grid [data-selected],#grid li b').count(),0);
+    for(const plate of await figs.all()){
+      assert.deepEqual(await plate.locator('svg [data-row] text').allTextContents(),Array.from('一二三四五六日',s=>'周'+s));
+    }
+    await p.locator('[data-art=abstract] svg [data-row="3"] text').hover();
+    assert.equal(await p.locator('article:visible svg .pointed').count(),6);
+    await p.click('[data-art=botanic] h2 button');
+    assert.equal(await p.locator('#detail .corolla').count(),7);
+    assert.equal(await p.locator('#detail [data-selected],#detail li b,#detail .art-note').count(),0);
+    await p.keyboard.press('ArrowRight');
+    assert.match(await p.locator('#detailTitle').innerText(),/几何抽象/);
+    await p.keyboard.press('Escape');
+    await p.click('#blind');
+    await p.fill('#inputs input','201');
+    assert.equal(await p.locator('#sum').innerText(),'847本');
+    assert.deepEqual(await p.locator('#grid article:visible li[data-selected] span').allTextContents(),Array(6).fill('周一'));
+    await p.click('#reset');
+    await p.click('.tasks [data-task=share]');
+    assert.match(await p.locator('#decision').innerText(),/周六占 21.9%/);
+    assert.equal(await figs.count(),3);
+    assert.equal(await p.locator('article:visible li em').count(),21);
+    await p.click('#omitted summary');
+    assert.match(await p.locator('#omitted').innerText(),/整体/);
+    await p.click('.tasks [data-task=change]');
+    assert.equal(await figs.count(),2);
+    assert.deepEqual(await p.locator('article:visible').first().locator('.edition li b').allTextContents(),['54','-32','16','-4','65','-24'].map(v=>v+'本'));
+    assert.equal(await p.locator('article:visible').first().getAttribute('data-art'),'weave');
+    for(const w of [320,390,768,1152]){
+      await p.setViewportSize({width:w,height:780});
+      assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+    }
+    await p.selectOption('#sample','rates');
+    assert.ok(await p.locator('[data-task=share]').isHidden());
+    assert.equal(await figs.count(),2);
+    await p.selectOption('#sample','gap');
+    assert.ok(await p.locator('article[data-art=shanshui]').isHidden());
+    await p.selectOption('#sample','books');
+    await p.click('[data-task=share]');
+    for(const e of await p.locator('#inputs input').all())await e.fill('0');
+    assert.ok(await p.locator('#grid').isHidden());
+    assert.match(await p.locator('#decision').innerText(),/合计/);
+    assert.deepEqual(calls,[]);
+  }finally{await p.close()}
+});
+
+test('composition previews defer final shares and highlights, then export all six drawings locally',async()=>{
+  const p=await browser.newPage({viewport:{width:390,height:810},reducedMotion:'reduce'});
+  p.on('pageerror',e=>errors.push(e.message));
+  try{
+    await p.setContent(await readFile(new URL('../demo/composition.html',import.meta.url),'utf8'));
+    await p.click('#play');
+    const busy=p.locator('#grid[aria-busy=true]');
+    assert.equal(await busy.locator('article[data-art=abstract] [data-wait]').count(),1);
+    await p.waitForSelector('article[data-art=botanic] svg [data-row="1"]');
+    assert.ok(await busy.locator('article[data-art=abstract] .col-cell:visible').count()>=2);
+    assert.equal(await busy.locator('.edition [data-selected],.edition em,.art-note').count(),0);
+    assert.ok(await p.locator('#blind').isDisabled());
+    await p.click('#play');
+    assert.equal(await p.locator('article .edition svg [data-row]').count(),42);
+    assert.equal(await p.locator('article .edition svg [data-selected]').count(),6);
+    await p.click('#play');
+    await p.waitForSelector('#grid[aria-busy=false]',{timeout:16000});
+    assert.equal(await p.locator('.edition em').count(),7);
+    for(const id of ['botanic','swiss','shanshui','weave','rhythm','abstract']){
+      const ready=p.waitForEvent('download',{timeout:10000});
+      await p.click('article[data-art='+id+'] button[aria-label^=下载]');
+      const png=await ready;
+      assert.equal(png.suggestedFilename(),'Sayfig-books-overview-'+id+'.png');
+      const data=[];
+      for await(const chunk of await png.createReadStream())data.push(chunk);
+      const bytes=Buffer.concat(data);
+      assert.deepEqual([...bytes.subarray(0,8)],[137,80,78,71,13,10,26,10]);
+      assert.equal(bytes.readUInt32BE(16),1640);
+      assert.ok(bytes.readUInt32BE(20)>640&&bytes.length>35000);
+      assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+    }
+    await p.click('button[data-task=share]');
+    await p.click('#blind');
+    await p.click('#play');
+    await busy.locator('article[data-art=abstract] .pending-bars i').nth(1).waitFor();
+    assert.equal(await busy.locator('.pending-bars:visible').count(),3);
+    const live=busy.locator('article:visible');
+    assert.equal(await live.locator('.pending-bars b:visible').count(),0);
+    assert.equal(await live.locator('.edition em,.art-note,[data-selected]').count(),0);
+    await p.click('#play');
+    assert.equal(await p.locator('.pending-bars').count(),0);
+    assert.equal(await p.locator('article:visible .edition svg [data-row]').count(),21);
+  }finally{await p.close()}
+});
+
+test('the number-free reading trial randomizes seven plates and keeps the local record separate from liking',async()=>{
+  const p=await browser.newPage({viewport:{width:360,height:808},reducedMotion:'reduce'});
+  p.on('pageerror',e=>errors.push(e.message));
+  const calls=[];
+  await p.route(/^https?:/,r=>{calls.push(r.request().url());return r.abort()});
+  try{
+    await p.setContent(await readFile(new URL('../demo/composition.html',import.meta.url),'utf8'));
+    await p.click('#trial');
+    await p.getByRole('button',{name:'找增量最大的一天'}).click();
+    for(let i=0;i<7;i++){
+      const root=p.locator('#testArea');
+      await root.locator('.row button:enabled').first().waitFor();
+      assert.equal(await root.locator('[data-selected],.col-cell[title],.stick.max,li b,.art-note').count(),0);
+      assert.equal(await root.locator('.col-cell b:visible').count(),0);
+      assert.equal(await root.locator('.row button').count(),7);
+      await root.locator('.row button').nth(i).click();
+      await root.getByRole('button',{name:i?'跳过':'很愿意'}).click();
+    }
+    const file=p.waitForEvent('download');
+    await p.getByRole('button',{name:'下载记录'}).click();
+    const raw=[];
+    for await(const chunk of await(await file).createReadStream())raw.push(chunk);
+    const {task,results}=JSON.parse(Buffer.concat(raw));
+    assert.equal(task,'rise');
+    assert.equal(results.length,7);
+    assert.equal(new Set(results.map(r=>r.style)).size,7);
+    for(const [i,r] of results.entries()){
+      assert.equal(r.chosen,i);
+      assert.equal(r.preference,i?null:3);
+      assert.equal(r.match,r.correct===i);
+      assert.notEqual(r.correct,r.values.indexOf(Math.max(...r.values)));
+      assert.ok(r.ms>=0);
+    }
+    await p.click('#testArea .row button');
+    await p.getByRole('button',{name:'找销量最高的一天'}).click();
+    assert.match(await p.locator('#testArea h3').innerText(),/最多/);
+    await p.keyboard.press('Escape');
+    assert.deepEqual(calls,[]);
+  }finally{await p.close()}
+});
+
+test('real chat previews a question ahead of headers and paints complete streamed rows before done',async()=>{
+  const p=await browser.newPage({viewport:{width:1090,height:820},reducedMotion:'reduce'});
+  const url='https://9963kk.github.io/sayfig/';
+  p.on('pageerror',e=>errors.push(e.message));
+  try{
+    const body=await readFile(new URL('../demo/chat.html',import.meta.url),'utf8');
+    await p.route(url,r=>r.fulfill({body,contentType:'text/html'}));
+    await p.goto(url);
+    // Gate both the headers and each byte group. No sleep and no external model.
+    await p.evaluate(()=>{
+      window.fetch=(_,options)=>new Promise((resolve,reject)=>{
+        const signal=options.signal;
+        window.openResponse=()=>resolve(new Response(new ReadableStream({start(ctrl){
+          const emit=(event,data)=>ctrl.enqueue(new TextEncoder().encode('event: '+event+'\ndata: '+JSON.stringify(data)+'\n\n'));
+          window.emit=emit;
+          window.delta=d=>emit('delta',{d});
+          window.done=()=>{emit('done',{});ctrl.close()};
+        }}),{headers:{'Content-Type':'text/event-stream'}}));
+        signal.addEventListener('abort',()=>reject(signal.reason),{once:true});
+      });
+    });
+    const ask=async text=>{await p.fill('#input',text);await p.click('#send')};
+    await ask('书店从周一到周日每天售出 54、108、76、92、88、153、129 本书。画出每天的销量走势。');
+    const question=p.locator('gen-board[data-preview=question]');
+    assert.equal(await question.locator('[data-edition=shanshui] svg [data-row]').count(),7);
+    assert.equal(await question.locator('[data-selected],.art-note,slot').count(),0);
+    assert.match(await p.locator('.turn [role=status]').textContent(),/提问预览/);
+    assert.equal(await p.evaluate(()=>localStorage.getItem('sayfig.chat.v1')),null);
+    await p.evaluate(()=>{openResponse();delta('{"blocks":[{"type":"trend","id":"s","measure":"value","unit":"本","items":[{"label":"周一","value":54},')});
+    await p.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(()=>r()))));
+    assert.equal(await question.locator('svg [data-row]').count(),7);
+    await p.click('#send');
+    await p.waitForSelector('.turn .stopped');
+    assert.equal(await p.locator('gen-board').count(),0);
+    await p.click('#new');
+    await ask('请把这批按日期整理的记录画出走势。');
+    assert.equal(await p.locator('gen-board .block').count(),0);
+    await p.evaluate(()=>{openResponse();emit('search',{phase:'start'})});
+    await p.getByText('正在联网搜索',{exact:true}).waitFor();
+    await p.evaluate(()=>emit('search',{phase:'results',count:3}));
+    await p.getByText('已找到 3 条来源，正在整理',{exact:true}).waitFor();
+    await p.evaluate(()=>delta('{"blocks":[{"type":"trend","id":"sales","measure":"value","unit":"本","items":[{"label":"周一","value":12'));
+    const marks=p.locator('gen-board[data-preview=response] [data-edition=shanshui] svg [data-row]');
+    await p.waitForSelector('gen-board[data-preview=response]');
+    assert.equal(await marks.count(),0); // 12 may still become 126
+    await p.evaluate(()=>delta('6},{"label":"周二","value":165},'));
+    await marks.nth(1).waitFor({timeout:4000});
+    assert.equal(await marks.count(),2);
+    const first=await p.locator('gen-board .edition svg').elementHandle();
+    await p.evaluate(()=>delta('{"label":"周三","value":148},{"label":"周四","value":192},'));
+    await marks.nth(3).waitFor({timeout:4000});
+    assert.ok(await first.evaluate(n=>n.isConnected));
+    assert.equal(await marks.count(),4);
+    await p.evaluate(()=>delta('{"label":"周五","value":205},{"label":"周六","value":236}]},{"type":"text","text":"还在写'));
+    await marks.nth(5).waitFor({timeout:4000});
+    await p.waitForSelector('gen-board .text');
+    assert.equal(await marks.count(),6);
+    assert.deepEqual(await p.locator('gen-board li b').allTextContents(),['126本','165本','148本','192本','205本','236本']);
+    assert.equal(await p.locator('gen-board .text').textContent(),'还在写');
+    assert.equal(await p.locator('gen-board .live [data-selected],gen-board .save-image,.message-actions').count(),0);
+    await p.evaluate(()=>{delta('。"}]}');done()});
+    await p.waitForSelector('.message-actions');
+    assert.ok(await first.evaluate(n=>n.isConnected));
+    assert.equal(await p.locator('gen-board[data-preview]').count(),0);
+    assert.equal(await p.locator('gen-board .text').textContent(),'还在写。');
+    assert.equal(await p.locator('.save-image').count(),1);
+    assert.equal(await p.locator('gen-board .edition svg [data-row]').count(),6);
+    assert.equal(await p.evaluate(()=>JSON.parse(localStorage.getItem('sayfig.chat.v1'))[0].turns.length),1);
   }finally{await p.close()}
 });

@@ -1,9 +1,13 @@
 import type { BoardStream } from './stream.js';
 import type { PageResult } from './page.js';
 
+export type SSEOptions = {
+  toolIndex?: number;
+  onSearch?:(event:{phase:'start'}|{phase:'results';count:number})=>void;
+};
 /** 从服务端 SSE 响应读取画布。默认支持 delta/retry/done 和 Chat Completions 正文。
  *  读取工具参数时，明确选择一个 toolIndex，避免拼接多次调用或正文。 */
-export async function consumeSSE(response: Response, stream: BoardStream, opts: { toolIndex?: number } = {}): Promise<PageResult | null> {
+export async function consumeSSE(response: Response, stream: BoardStream, opts: SSEOptions = {}): Promise<PageResult | null> {
   const reader = response.body?.getReader();
   const decoder = new TextDecoder('utf-8', { fatal: true });
   const stop = () => { reader?.cancel().catch(() => {}); };
@@ -26,6 +30,12 @@ export async function consumeSSE(response: Response, stream: BoardStream, opts: 
         const json = JSON.parse(data);
         if (event === 'error' || json.error) throw new Error(json.error?.message ?? json.error ?? 'Canvas stream failed');
         if (event === 'retry') { stream.retry(); continue; }
+        if (event === 'search') {
+          if(json.phase==='start')opts.onSearch?.({phase:'start'});
+          if(json.phase==='results'&&Number.isSafeInteger(json.count)&&json.count>0)
+            opts.onSearch?.({phase:'results',count:json.count});
+          continue;
+        }
         if (event === 'done') return stream.finish(json.output);
         if (event === 'delta') { if (typeof json.d === 'string') stream.write(json.d); continue; }
         const choice = json.choices?.find((c: { index?: number }) => !c.index);

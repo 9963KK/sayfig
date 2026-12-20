@@ -4,6 +4,7 @@
 
 <p align="center">
   <a href="https://9963kk.github.io/sayfig/">Try Sayfig</a> ·
+  <a href="https://9963kk.github.io/sayfig/composition/">Composition lab (中文)</a> ·
   <a href="https://9963kk.github.io/sayfig/features/">Features (中文)</a> ·
   <a href="https://9963kk.github.io/sayfig/understand/">Explore chart selection (中文)</a> ·
   <a href="#quick-start">Quick start</a> ·
@@ -31,6 +32,12 @@ Bar lengths make it easy to compare counts. To see how the mix of channels chang
 [Try it in the chat](https://9963kk.github.io/sayfig/) with this sample prompt or substitute your own numbers.
 
 > Ads, search and invites brought in 600, 300 and 100 signups respectively. Within 30 days, 10, 14 and 26 of those users paid. Compare signups and paying users in two geometric mosaics. Keep the channel order the same. Which channel brought in the most paying users?
+
+## Can you find the busiest day without reading a number?
+
+[See one week of book sales drawn six ways](https://9963kk.github.io/sayfig/composition/#books-overview-blind). Look at the height of the flower centres, the areas of the tiles and the number of rings. Reveal the values, change one day, then switch to daily differences. Strips grow up or down from a shared zero. The first day drops out because it has no predecessor.
+
+The [design notes](docs/COMPOSITION.zh-CN.md) explain what each mark encodes. Run `node examples/compositions.mjs` after building to check how each drawing responds to a change in values or in the highlighted day.
 
 ## What else can you build?
 

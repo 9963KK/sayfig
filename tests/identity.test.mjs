@@ -24,7 +24,7 @@ test('the demos are self-contained and use the current package identity',async()
   const pkg=JSON.parse(await read('package.json'));
   assert.equal(pkg.name,'sayfig');
   assert.equal(JSON.parse(await read('package-lock.json')).packages[''].name,pkg.name);
-  for (const path of ['demo/sayfig.html','demo/offline.html','demo/features.html','demo/chat.html']) {
+  for (const path of ['demo/sayfig.html','demo/offline.html','demo/features.html','demo/chat.html','demo/composition.html']) {
     const html=await read(path);
     assert.doesNotMatch(html,/\{\{[A-Z]+\}\}|<script\s+src=|\/\*script\*\//);
     assert.ok(html.includes('v'+pkg.version));

@@ -1,181 +1,130 @@
-import {isSeries,isTemperature,chartAt,composeBlock} from './charts.mjs';
-import {materializePage,registerComponent} from '../index.js';
-import {partition} from './partition.mjs';
-import {seriesProblem} from '../relations.js';
+import {isSeries,chartAt,projectVisual} from './charts.mjs';
+import {artNames,materializePage,planComposition,registerComponent} from '../index.js';
+import {paintArt,pigment,sampleArt,ringStep,trackScale} from './plates.mjs';
 
-// The same series can be read as a specimen plate, a painted grid, a
-// landscape, a study of colour or a typographic poster. Keep the data intact.
-export const editions={
-  auto:'自动风格',botanic:'植物图鉴',abstract:'几何抽象',
-  shanshui:'山水长卷',rhythm:'色彩律动',swiss:'瑞士平面'
-};
+export const editions={auto:'自动风格',...artNames,original:'基础样式'};
 export const editionIds=Object.keys(editions);
 export const editionOf=id=>editionIds.includes(id)?id:'auto';
-
-const red='#dc432c',blue='#214fa9',gold='#edaf29',green='#247559',black='#172321';
-const colors=[red,blue,gold,green,'#cc6775','#238798','#655293','#303535'];
-const sequence=(n,draw)=>Array.from({length:n},(_,i)=>draw(i)).join('');
-const svg=(body,view='0 0 720 300')=>'<svg viewBox="'+view+'" aria-hidden="true">'+body+'</svg>';
-const group=(x,y,content,tr='')=>'<g transform="translate('+x+' '+y+') '+tr+'">'+content+'</g>';
-const circle=(x,y,r,c)=>'<circle cx="'+x+'" cy="'+y+'" r="'+r+'" fill="'+c+'"/>';
-const rect=(x,y,w,h,c)=>'<rect x="'+x+'" y="'+y+'" width="'+w+'" height="'+h+'" fill="'+c+'"/>';
-const path=(d,fill,stroke='none',width=1)=>'<path d="'+d+'" fill="'+fill+'" stroke="'+stroke+'" stroke-width="'+width+'"/>';
-const line=(d,c,w)=>path(d,'none',c,w);
-const point=(x,y)=>x.toFixed(2)+' '+y.toFixed(2);
-const scale=items=>Math.max(...items.map(item=>item.value))||1;
-
-function bloom(r,i) {
-  const petals=[12,19,9,21,14][i%5],color=colors[i];
-  const flower=sequence(petals,k=>{
-    const width=108/petals;
-    const d='M0 0 Q-'+width+' -15 -'+width*.45+' -29 Q0 -35 '+width*.45+' -29 Q'+width+' -18 0 0Z';
-    return group(0,0,path(d,color)+line('M0 -4 Q-2 -14 0 -26','#fff3',.7),'rotate('+360*k/petals+') scale(1 '+(.93+.07*Math.sin(k*17))+')');
-  });
-  return '<g class="corolla">'+group(0,0,flower+circle(0,0,8,black)+circle(0,0,3,'#ffd886')+
-    sequence(10,k=>group(0,0,circle(0,6,1,'#f8df9b'),'rotate('+k*36+')')),'scale('+r/32+')')+'</g>';
-}
-
-function garden(items){
-  const max=scale(items),count=items.length,step=Math.min(173,630/count);
-  let stems='',heads='';
-  items.forEach(({value},i)=>{
-    const x=360+step*(i-(count-1)/2);
-    const y=count===1?100:[134,76,161,81,130,73,145,84][i];
-    const r=61*Math.sqrt(value/max);
-    const bx=337+(i-(count-1)/2)*12, bend=(x<360?-1:1)*48;
-    const cx=(bx+x)/2+bend,cy=y+111;
-    stems+=line('M'+point(bx,332)+' Q'+point(cx,cy)+' '+point(x,y),green,2);
-    for(const t of [.58,.8]){
-      const at=(a,b,c)=>a*(1-t)**2+2*t*(1-t)*b+c*t*t;
-      const dir=(i%2?1:-1)*(t<.7?1:-1);
-      stems+=group(at(x,cx,bx),at(y,cy,332),
-        path('M0 0Q16 -33 78 -28Q38 8 0 0',t<.7?'#317556':'#1e5448')+
-        line('M0 0Q28 -14 67 -25','#fbf6dd',.95),'scale('+dir+' 1) rotate('+(i%3*12-19)+')');
-    }
-    heads+=group(x,y,bloom(r,i));
-  });
-  return svg(stems+heads);
-}
-
-function grid(items) {
-  const cuts=partition(items.map(x=>x.value),720,300);
-  return svg('<g stroke="'+black+'" stroke-width="6">'+cuts.map(({day,x,y,w,h})=>
-    rect(x,y,w,h,colors[day])).join('')+'</g>');
-}
-
-function landscape(items) {
-  const n=items.length,hi=Math.max(...items.map(v=>v.value)),lo=Math.min(...items.map(v=>v.value));
-  const span=hi-lo;
-  const peaks=items.map(({value},i)=>[n===1?360:43+i*634/(n-1),span?219-(value-lo)/span*154:138]);
-  const ridge=(height,seed)=>'M0 300 '+sequence(121,i=>{
-    const y=height+25*Math.sin(i*.11+seed)+12*Math.cos(i*.21+seed*2)+3*Math.sin(i*5)+3*Math.cos(i*2);
-    return 'L'+point(i*6,y);
-  })+' V300Z';
-  const body='M-10 246 '+peaks.map(([x,y],i)=>{
-    const prev=peaks[i-1]??[-10,246];
-    const mid=(x+prev[0])/2;
-    return 'C'+point(mid,prev[1])+' '+point(mid,y)+' '+point(x,y);
-  }).join(' ')+' Q694 215 740 203 L740 310H-10Z';
-  let art=circle(557,58,33,'#d05237')+path(ridge(145,2),'#d4d9c8')+path(ridge(164,5),'#b6c6b7')+
-    path(body,'#568381')+path(ridge(262,1),'#305c5c')+path(ridge(288,3),'#163e42');
-  for(const [x,y] of peaks)art+=circle(x,y,7,'#f6f1df')+circle(x,y,4,'#173f41');
-  art+=line('M84 58q8 -4 15 2q4 -8 15 -8m-1 16q6 -3 11 1q5 -6 11 -6m5 -23q6 -2 11 2q4 -6 12 -6','#294c4e',1.7);
-  return svg(art);
-}
-
-function rhythm(items){
-  const max=scale(items);
-  const n=items.length;
-  const count=Math.min(3,n);
-  const centers=[[],[360],[218,502],[141,384,602]][count];
-  const disks=centers.map((x,k)=>{
-    const start=Math.round(n*k/count),end=Math.round(n*(k+1)/count);
-    const radius=count<3?134:[140,101,114][k],y=count<3?150:[150,131,171][k];
-    const width=(radius-34)/(end-start);
-    const arcs=items.slice(start,end).map(({value},j)=>{
-      const r=radius-(j+.5)*width;
-      const arc=(length,c)=>'<circle r="'+r+'" pathLength="100" stroke-dasharray="'+length+' 100" stroke-width="'+(width-2)+'" stroke="'+c+'" fill="none"/>';
-      return arc(100,'#e8dfca')+arc(value/max*100,colors[start+j]);
-    }).join('');
-    const center=sequence(4,i=>group(0,0,path('M0 0V-32A32 32 0 0 1 32 0Z',[black,gold,red,blue][(k+i)%4]),'rotate('+i*90+')'));
-    return group(x,y,arcs+center,'rotate(-90)');
-  });
-  return svg(disks.join(''));
-}
-const painters={botanic:garden,abstract:grid,shanshui:landscape,rhythm};
-const sample=[6,9,3,10,5].map(value=>({value}));
 export function thumbnail(id) {
-  if(id==='auto')return svg(circle(260,101,68,red)+rect(192,187,138,58,gold)+path('M350 32H514V167Q350 167 350 32',blue)+
-    path('M350 245L514 91V245Z',black)+rect(192,252,138,24,green));
-  if(id==='swiss')return svg(rect(72,48,565,8,black)+rect(72,77,282,53,black)+rect(72,146,170,28,black)+
-    rect(72,230,565,8,black)+circle(545,150,73,red));
-  return painters[id](sample);
+  if(id==='auto')return '<svg viewBox="0 0 720 300" aria-hidden="true"><circle cx="260" cy="101" r="68" fill="#dc432c"/><path d="M192 187h138v58H192z" fill="#edaf29"/><path fill="#214fa9" d="M350 32H514V167Q350 167 350 32"/><path fill="#172321" d="M350 245L514 91V245Z"/><path fill="#247559" d="M192 252h138v24H192z"/></svg>';
+  if(id==='original')return '<svg viewBox="0 0 720 300" aria-hidden="true"><path d="M120 231H610" stroke="#cacbc3" stroke-width="5"/><path d="M162 230V169H239V230M268 230V99H345V230M374 230V136H451V230M480 230V46H557V230" fill="#2846c1"/></svg>';
+  return sampleArt(id);
 }
 
 const visuals=new Set(['progress','diagram','steps','timeline','roadmap','layers','compare','svg']);
+// A transport may deliver several rows together. Draw them on the current frame,
+// staggering only their entrance. Neither text nor commit waits for animation.
+const arrivals=new WeakMap();
+function enterMarks(board,block,index,style){
+  const svg=block.querySelector('.edition svg');
+  if(!svg||!svg.animate||matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+  const marks=svg.querySelectorAll('[data-row]');
+  const state=arrivals.get(board)??[];
+  const offset=state[index]?.style===style?state[index].count:0;
+  state[index]={count:marks.length,style};
+  arrivals.set(board,state);
+  if(marks.length<=offset)return;
+  const n=marks.length-offset;
+  const timing={duration:225,easing:'cubic-bezier(.2,.7,.3,1)',fill:'backwards'};
+  if(style==='shanshui'&&!offset&&n>1){
+    svg.animate({clipPath:['inset(0 96% 0 0)','inset(0 0% 0 0)']},{...timing,duration:490});
+    return;
+  }
+  for(let i=offset;i<marks.length;i++){
+    const delay=(i-offset)*Math.min(47,310/n);
+    marks[i].animate({opacity:[0,1],translate:['0 6px','0 0']},{...timing,delay});
+  }
+}
 export function draw(board,spec,turn,final) {
-  // Keep the original blocks and their order. Only visuals get a style or a control.
+  if(final)arrivals.delete(board);
   const page=final&&spec.datasets?materializePage(spec):spec;
-  const styles=(page.blocks??[]).map((b,i)=>isSeries(b.type)||visuals.has(b.type)?editionOf(turn.artwork?.[i]??turn.style):null);
-  const blocks=page.blocks.map((b,i)=>composeBlock(b,styles[i],chartAt(turn,i),final));
-  board.update({...page,blocks},{final});
+  const styles=page.blocks.map((b,i)=>isSeries(b.type)||visuals.has(b.type)?editionOf(turn.artwork?.[i]??turn.style):null);
+  const views=page.blocks.map((b,i)=>{
+    if(!styles[i])return {block:b,plan:null};
+    const target=turn.target===i || turn.target===undefined && styles.filter(Boolean).length===1;
+    const opts={...turn.composition,question:target?turn.question:undefined,intent:target?turn.decision?.intent:undefined};
+    if(turn.decision?.action==='clarify')opts.auto=false;
+    const focus=target&&turn.decision?.focus;
+    const source=focus&&!b.focus&&!b.focusRows?{...b,focus}:b;
+    return projectVisual(source,styles[i],chartAt(turn,i),final,opts);
+  });
+  board.update({...page,blocks:views.map(v=>v.block)},{final});
   if(!final)board.flush();
   board.shadowRoot.querySelectorAll('.gb > .block').forEach((block,i)=>{
-    const style=styles[i];
-    if(!style){
-      if(block.hasAttribute('data-edition'))delete block.dataset.edition;
+    const style=styles[i],plan=views[i]?.plan;
+    if(!style || !plan){
+      delete block.dataset.edition;
+      delete block.dataset.artPreference;
       return;
     }
-    if(block.dataset.edition!==style)block.dataset.edition=style;
-    // A change of chart type may replace the contents of this block.
+    const skin=plan.applied!=='original'?plan.applied:style==='original'||plan.mode==='fallback'?'auto':style;
+    if(block.dataset.edition!==skin)block.dataset.edition=skin;
+    block.dataset.artPreference=style;
+    if(!final&&plan.applied!=='original')enterMarks(board,block,i,skin);
     if(final&&block.firstElementChild&&!block.querySelector('slot')){
       const slot=document.createElement('slot');
       slot.name='art-'+i;
       block.append(slot);
     }
   });
+  return views.map(v=>v.plan);
 }
-function legend(items,unit,edition,ctx) {
-  const total=items.reduce((sum,item)=>sum+item.value,0);
-  const share=edition==='abstract'&&total>0;
-  return '<ol>'+items.map(({label,value},i)=>
-    '<li><i style="--pigment:'+colors[i%8]+'"></i><span>'+ctx.esc(label)+'</span><b>'+ctx.fmt(value)+
-    '<small>'+ctx.esc(unit)+'</small></b>'+(share?'<em>'+(value/total*100).toFixed(1)+'%</em>':'')+'</li>').join('')+'</ol>';
+
+function legend(items,unit,id,ctx,selected,plan,encoding,showValues) {
+  const sum=items.reduce((s,d)=>s+d.value,0);
+  const press=id==='swiss'&&items.length>8;
+  const abbreviate=items.some(x=>Array.from(x.label).length>3);
+  if(!showValues&&!press&&!abbreviate)return '';
+  const {base,points}=trackScale(items.map(x=>x.value),plan.showShares?'share':encoding);
+  return '<ol class="'+(press?'press':'keyline')+'">'+items.map(({label,value},i)=>{
+    const swatch=press?'<i style="left:'+(Math.min(base,points[i])*100)+'%;width:'+
+        (Math.abs(points[i]-base)*100)+'%"'+(encoding==='position'?' class="dot"':'')+'></i>':
+      id==='botanic'?'<i style="--pigment:'+pigment(i)+'"></i>':'';
+    const index=press||Array.from(label).length>3?'<small>'+String(i+1).padStart(2,'0')+'</small>':'';
+    const percentage=plan.showShares&&!/[%％]/.test(unit??'')?'<em>'+(value/sum*100).toFixed(1)+'%</em>':'';
+    const num=showValues?'<b>'+ctx.fmt(value)+'<small>'+ctx.esc(unit)+'</small></b>'+percentage:'';
+    return '<li data-row="'+i+'"'+(selected.has(i)?' data-selected="true"':'')+'>'+index+
+      '<span>'+ctx.esc(label)+'</span>'+num+swatch+'</li>';
+  }).join('')+'</ol>';
 }
-function typePoster(items,unit,ctx) {
-  const max=Math.max(...items.map(({value})=>Math.abs(value)))||1;
-  const signed=items.some(d=>d.value<0);
-  const width=value=>Math.abs(value)/max*(signed?50:100);
-  return '<ol class="press">'+items.map(({value,label},i)=>
-    '<li><small>'+String(i+1).padStart(2,'0')+'</small><span>'+ctx.esc(label)+'</span><b>'+ctx.fmt(value)+'<small>'+ctx.esc(unit)+'</small></b>'+
-    '<i style="left:'+(signed?50-(value<0?width(value):0):0)+'%;width:'+width(value)+'%"></i></li>').join('')+'</ol>';
-}
+
 registerComponent({
   type:'composition',usage:'客户端的艺术排版',
   schema:{type:'object',required:['edition','items'],properties:{
-    edition:{type:'string',enum:editionIds.slice(1)},title:{type:'string'},note:{type:'string'},unit:{type:'string'},
+    edition:{type:'string',enum:Object.keys(artNames)},title:{type:'string'},note:{type:'string'},unit:{type:'string'},
     items:{type:'array',minItems:1,maxItems:42,items:{type:'object',required:['label','value'],
       properties:{label:{type:'string'},value:{type:'number'}}}}
   }},
   render(p,ctx){
     const id=editionOf(p.edition);
-    const items=ctx.list(p).filter(d=>typeof d?.label==='string'&&Number.isFinite(d.value)).slice(0,42);
+    const items=ctx.list(p).filter(d=>typeof d?.label==='string'&&d.label.trim()&&Number.isFinite(d.value));
     if(!items.length)return '';
-    const positive=items.every(d=>d.value>0);
-    const supports=id==='shanshui'?items.length<=16:
-      items.length<=8&&positive&&!isTemperature(p.unit)&&Number.isFinite(items.reduce((n,d)=>n+d.value,0));
-    const blocked = id==='abstract' ? ctx.live || seriesProblem({...p,items,type:'mosaic'}) :
-      id==='shanshui' && seriesProblem({...p,items,type:'trend'});
-    const art=supports&&!blocked&&painters[id];
-    const hint={botanic:'花冠大小对应数值',abstract:'色块面积对应占比',shanshui:'依次看山脊上的圆点，越高数值越大',rhythm:'从左到右、由外向内读色环，满圈对应最大值'};
+    // Use the host's growth-rate precision, increasing it only to avoid false ties.
+    const values=new Set(items.map(d=>d.value));
+    if(new Set([...values].map(v=>ctx.fmt(v))).size!==values.size)ctx={...ctx,fmt:String};
+    const plan=planComposition({...p,items,type:p.sourceType??'columns'},{style:id,task:p.reading,whole:p.whole,live:ctx.live});
+    const selected=new Set(ctx.live?[]:plan.selected);
+    const draw=plan.applied!=='original' && !(id==='swiss'&&items.length>8);
+    const choice=plan.candidates.find(c=>c.style===id);
+    const encoding=choice?.encoding;
+    const showValues=p.showValues!==false||plan.applied==='original';
+    const peak=Math.max(...items.map(x=>x.value));
+    const hint=id==='rhythm'&&encoding==='rings'&&showValues?
+      '一整圈表示 '+ctx.fmt(ringStep(peak))+ctx.esc(p.unit)+'，外圈转过的角度表示余量。':choice?.reason;
     const title=p.title?'<strong>'+ctx.esc(p.title)+'</strong>':'';
-    const content=art?art(items)+'<figcaption>'+hint[id]+'</figcaption>'+legend(items,p.unit,id,ctx):typePoster(items,p.unit,ctx);
-    const note=p.note?'<figcaption>'+ctx.esc(p.note)+'</figcaption>':'';
-    return '<figure class="edition ui">'+title+content+note+'</figure>';
+    const art=draw?paintArt(id,items,{selected,ctx,encoding,share:plan.showShares,showValues}):'';
+    const guide=ctx.live?'数据仍在更新':plan.applied!=='original'?ctx.esc(hint):'';
+    const note=showValues&&p.note&&!ctx.live?'<figcaption class="art-note">'+ctx.esc(p.note)+'</figcaption>':'';
+    return '<figure class="edition ui'+(id==='swiss'&&draw?' press-poster':'')+'">'+title+art+
+      legend(items,p.unit,draw?id:'swiss',ctx,selected,plan,encoding,showValues)+
+      (guide?'<figcaption class="art-guide">'+guide+'</figcaption>':'')+note+'</figure>';
   }
 });
 
 export const editionCSS=`
+  .block[data-edition=weave]{--ground:#faf3e3;--print:#205459;--edge:0}
+  .block[data-edition=weave] .stick{border-radius:0;background:repeating-linear-gradient(45deg,#235954 0 6px,#40867e 6px 8px)}
+  .block[data-edition=weave] .stick.max{background:#ad442c}
   .block[data-edition=botanic]{--ground:#f6f5e8;--print:#236343}
   .block[data-edition=abstract]{--edge:0;--ground:#faf8f1;--print:#141b20}
   .block[data-edition=shanshui]{--edge:4px;--ground:#f6f1df;--print:#23504b}
@@ -233,7 +182,10 @@ export const editionCSS=`
   .press li span{font-weight:600;font-size:clamp(14px,2.6cqi,20px)}
   .press li b{font-size:clamp(20px,4.6cqi,38px);letter-spacing:-.04em;line-height:1.25;max-width:46cqi}
   .press li b small{font-size:.47em;letter-spacing:0}
-  .edition .press li i{position:absolute;bottom:-1px;left:0;height:3px;background:var(--print)}
+  .press li em{grid-column:3;text-align:right}
+  .edition .press li i{position:absolute;bottom:-2px;left:0;height:5px;background:var(--print)}
+  .edition .press li i.dot{background:none}
+  .edition .press li i.dot:after{content:"";position:absolute;width:10px;height:10px;border-radius:50%;right:0;top:-2px;background:var(--print)}
   /* Keep mixed units separate. Shared row sizes keep the following prose in place. */
   .block[data-edition][data-type=stats]{padding:0 0 10px;border:0}
   .block[data-type=stats] slot{display:flex;padding-right:12px}
@@ -295,14 +247,17 @@ export const editionCSS=`
     .edition :is(rect,circle){transition:x .22s,y .22s,width .22s,height .22s,r .22s,stroke-dasharray .28s}
     .edition .press i{transition:width .28s}
   }
-  @container(width > 580px){
-    .block[data-edition=botanic] .edition:has(svg){grid-template-columns:minmax(0,1fr) minmax(135px,25%);align-items:center;gap:12px 24px}
-    .block[data-edition=botanic] .edition strong{grid-column:1/-1}
-    .block[data-edition=botanic] .edition ol:not(.press){grid-column:2;grid-row:1/span 2;display:grid;gap:7px}
-    .block[data-edition=botanic] .edition:has(strong) ol:not(.press){grid-row:2/span 2}
-    .block[data-edition=botanic] .edition li b{margin-left:auto}
-    .block[data-edition=botanic] .edition figcaption{grid-column:1}
-  }
+  .edition .keyline{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,72px),1fr));gap:8px 6px}
+  .edition .keyline li{display:flex;flex-direction:column;gap:0;padding:5px 0;align-items:center;text-align:center;position:relative;overflow-wrap:anywhere;line-height:1.5}
+  .edition .keyline li>*{max-width:100%}
+  .edition .keyline li i{position:absolute;top:0;width:20px;height:2px;border-radius:0}
+  .edition .keyline li>small{font-size:10px;color:#4b514e}
+  .edition li[data-selected]{background:#171b1c0c;color:var(--print);box-shadow:inset 0 -2px currentColor}
+  .edition li[data-selected] span{font-weight:650}
+  .edition svg text{font-family:system-ui,sans-serif}
+  .edition .art-guide{color:#5a6057}
+  .edition .art-note{color:#1b2521;font-weight:600;font-size:14px}
+  .edition .art-guide+.art-note{margin-top:-5px}
   @container(width < 600px){
     .block[data-type=stats] .stats{grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-rows:minmax(112px,auto)}
     .block[data-type=stats] .stat:last-child:nth-child(odd){grid-column:1/-1}

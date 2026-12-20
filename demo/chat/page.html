@@ -189,6 +189,11 @@ textarea::placeholder{color:#83837e}
 #picker [data-value=shanshui] .swatch{background:#f6f1df}
 #picker [data-value=rhythm] .swatch{background:#fbf4de}
 #picker [data-value=abstract] .swatch{padding:5px 10px}
+#picker [data-value=weave] .swatch{background:#faf3e3}
+#picker [aria-disabled=true] .swatch{filter:grayscale(.86);opacity:.45}
+#picker [aria-disabled=true]{color:var(--muted);cursor:help}
+#picker .suggestion{font-size:11px;font-weight:550;color:#a72d18;margin-left:5px}
+#picker .why{grid-column:1/-1;position:sticky;bottom:-8px;background:var(--paper);border-top:1px solid var(--line);font-size:12px;line-height:1.5;padding:10px 8px 8px;color:var(--muted);z-index:1;min-height:55px}
 #picker button>svg:last-child{width:16px;height:16px;stroke-width:2.4}
 #picker[data-kind=chart] button{grid-template-columns:24px 1fr 16px;min-height:44px;gap:9px;border-radius:10px}
 #picker[data-kind=chart] button:first-child{grid-column:1/-1}
@@ -285,6 +290,7 @@ textarea::placeholder{color:#83837e}
   <aside aria-label="对话记录">
     <div class="top"><a class="brand" href="https://9963kk.github.io/sayfig/">{{SYMBOL}}Sayfig 说画</a><button id="close" class="icon" data-icon="panel" aria-label="收起侧栏"></button></div>
     <button class="navitem" id="new" data-icon="new">新对话</button>
+    <a class="navitem" data-icon="shape" href="composition.html">构图实验室</a>
     <a class="navitem" data-icon="catalog" href="features.html">功能清单</a>
     <div id="recent">
       <div id="history-head"><h2>最近对话</h2><button class="icon" id="search" data-icon="search" aria-label="搜索对话" aria-controls="searchbox" aria-expanded="false"></button></div>

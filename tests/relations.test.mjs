@@ -10,7 +10,7 @@ const page=b=>({blocks:[b]});
 const named=({items,unit,...b})=>({datasets:{source:{items,...(unit?{unit}:{})}},blocks:[{...b,dataRef:'source'}]});
 const resolve=b=>resolvePage(page(b));
 const strict=b=>validateSpec(page(b),{strict:true});
-const ctx={esc:x=>String(x??''),fmt:String,list:p=>p.items,live:false};
+const ctx={esc:x=>String(x??''),fmt:String,num:x=>Number.isFinite(x)?x:null,list:p=>p.items,live:false};
 
 test('all supported capacities keep every row, binding and id or report a failure',()=>{
   for(const n of [2,6,8,9,10,11,16,17,42,43,84,85]){
@@ -80,6 +80,8 @@ test('validation, automatic fallback, the view menu and art enforce the same rel
       assert.ok(!chartOptions(v).includes(type));
       assert.throws(()=>resolvePage({mode:'patch',patches:[{id:'test',path:'/type',value:type}]},r.spec));
       const art=composeBlock(v,type==='trend'?'shanshui':'abstract','auto',true);
+      assert.equal(art.type,v.type);
+      assert.deepEqual(art.items,v.items);
       const html=REGISTRY.get(art.type).render(art,ctx);
       assert.doesNotMatch(html,/<svg/);
     }

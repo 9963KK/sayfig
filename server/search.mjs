@@ -35,7 +35,7 @@ function answerBlocks(raw) {
   return text.match(/[\s\S]{1,750}/gu).map(text=>({type:'text',text}));
 }
 
-export async function readSearch(response,send) {
+export async function readSearch(response,send,activity=()=>{}) {
   const links=new Map();
   let buffer='',raw='',started=false,ended=false,searched=false;
   function write(text) {
@@ -64,6 +64,7 @@ export async function readSearch(response,send) {
         if(block.type==='web_search_tool_result'||(block.type==='server_tool_use'&&block.name==='web_search')){
           // Discard any preamble the model wrote before using the tool.
           if(started)send('retry',{});
+          if(!searched)activity({phase:'start'});
           raw='';
           started=false;
           searched=true;
@@ -73,6 +74,7 @@ export async function readSearch(response,send) {
             const ref=source(item);
             if(ref&&links.size<6)links.set(ref.url,ref);
           }
+          if(links.size)activity({phase:'results',count:links.size});
         }
         if(block.type==='text')write(block.text);
       }

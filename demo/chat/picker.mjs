@@ -39,9 +39,10 @@ function place() {
 
 function focusOption(option) {
   option.focus({preventScroll:true});
+  const reserve=menu.querySelector('.why')?.offsetHeight??0;
   if(option.offsetTop<menu.scrollTop+6)menu.scrollTop=option.offsetTop-6;
-  else if(option.offsetTop+option.offsetHeight>menu.scrollTop+menu.clientHeight-6)
-    menu.scrollTop=option.offsetTop+option.offsetHeight-menu.clientHeight+6;
+  else if(option.offsetTop+option.offsetHeight>menu.scrollTop+menu.clientHeight-6-reserve)
+    menu.scrollTop=option.offsetTop+option.offsetHeight-menu.clientHeight+6+reserve;
 }
 function open(button,label,onChange,ids) {
   if(trigger===button)return dismissPicker(true);
@@ -50,6 +51,11 @@ function open(button,label,onChange,ids) {
   button.setAttribute('aria-expanded','true');
   menu.setAttribute('aria-label',label);
   const kind=menu.dataset.kind=button.dataset.kind;
+  const plan=button.readPlan?.();
+  const hint=document.createElement('p');
+  hint.className='why';
+  hint.setAttribute('aria-live','polite');
+  const fixed=plan?.mode==='fixed';
   for(const id of ids) {
     const option=document.createElement('button');
     option.type='button';
@@ -60,7 +66,23 @@ function open(button,label,onChange,ids) {
     const preview=kind==='chart'?graphic(kind,id):'<span class="swatch">'+thumbnail(id)+'</span>';
     const name=kind==='chart'?chartNames[id]:editions[id];
     option.innerHTML=preview+'<span>'+name+'</span>'+icon('check');
+    if(plan){
+      const c=plan.candidates.find(item=>item.style===id);
+      const available=!c||c.eligible||fixed;
+      if(!available)option.setAttribute('aria-disabled','true');
+      if(id===plan.recommended && id!=='original' && !fixed){
+        const label=document.createElement('span');
+        label.className='suggestion';label.textContent='推荐';
+        option.children[1].append(label);
+      }
+      const suggested=plan.candidates.find(item=>item.style===plan.recommended);
+      const reason=fixed?plan.reason:id==='original'?'显示原图及原始标签。':
+        id==='auto'?suggested?.reason??plan.reason:c?.reason;
+      option.title=reason;
+      option.onpointerenter=option.onfocus=()=>{hint.textContent=reason};
+    }
     option.onclick=()=>{
+      if(option.getAttribute('aria-disabled')==='true'){hint.textContent=option.title;return}
       dismissPicker(true);
       if(id===button.value)return;
       onChange(id);
@@ -68,15 +90,20 @@ function open(button,label,onChange,ids) {
     };
     menu.append(option);
   }
+  if(plan){hint.textContent=plan.reason;menu.append(hint)}
   menu.hidden=false;
   menu.scrollTop=0;
   place();
   if(trigger)focusOption(menu.querySelector('[aria-checked=true]')??menu.firstElementChild);
+  if(plan?.mode==='fallback')hint.textContent=plan.reason;
 }
 export function setChoice(button,id) {
   const kind=button.dataset.kind;
   id=kind==='chart'?chartOf(id):editionOf(id);
-  const name=kind==='chart'?chartNames[id]:editions[id];
+  const plan=button.readPlan?.();
+  const name=kind==='chart'?chartNames[id]:plan?.mode==='fallback'?'已保留原图':
+    id==='auto'&&plan?.mode==='auto'?'自动 · '+editions[plan.applied]:editions[id];
+  if(plan)button.title=plan.reason;
   button.value=id;
   button.innerHTML=graphic(kind,id)+'<span>'+name+'</span>'+icon('down');
   button.setAttribute('aria-label',button.dataset.label+'，当前为'+name);
@@ -84,7 +111,8 @@ export function setChoice(button,id) {
 export function chartPicker(button,id,label,onChange=()=>{},ids=chartIds) {
   setup(button,'chart',ids,id,label,onChange);
 }
-export function picker(button,id,label,onChange=()=>{}) {
+export function picker(button,id,label,onChange=()=>{},readPlan) {
+  button.readPlan=readPlan;
   setup(button,'style',editionIds,id,label,onChange);
 }
 function setup(button,kind,ids,id,label,onChange) {
@@ -107,17 +135,17 @@ function setup(button,kind,ids,id,label,onChange) {
 
 menu.onkeydown=e=>{
   const item=document.activeElement;
-  const i=Array.prototype.indexOf.call(menu.children,item),n=menu.children.length;
+  const items=[...menu.querySelectorAll('button')],n=items.length,i=items.indexOf(item);
   // The chart menu starts with a full-width automatic option.
   const chart=menu.dataset.kind==='chart';
   const down=chart?(i===0?1:i+2<n?i+2:0):(i+2)%n;
   const up=chart?(i===0?n-1:Math.max(0,i-2)):(i+n-2)%n;
   const target={
-    ArrowRight:item.nextElementSibling??menu.firstElementChild,
-    ArrowDown:menu.children[down],
-    ArrowUp:menu.children[up],
-    ArrowLeft:item.previousElementSibling??menu.lastElementChild,
-    Home:menu.firstElementChild,End:menu.lastElementChild
+    ArrowRight:items[(i+1)%n],
+    ArrowDown:items[down],
+    ArrowUp:items[up],
+    ArrowLeft:items[(i+n-1)%n],
+    Home:items[0],End:items[n-1]
   }[e.key];
   if(e.key==='Tab')return dismissPicker(true);
   if(e.key==='Escape'||target){

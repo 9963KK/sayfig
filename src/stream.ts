@@ -23,6 +23,7 @@ export interface BoardStream {
 
 type Sink = {
   preview(spec: BoardSpec): void;
+  retry?(): void;
   close(page: PageResult | null): void;
 };
 
@@ -65,6 +66,7 @@ export function startStream(base: BoardSpec | null, sink: Sink, opts: StreamOpti
       if (closed) return;
       stopFrame();
       raw = '';
+      sink.retry?.();
     },
     finish(output) {
       if (closed) return null;

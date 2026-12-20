@@ -2,13 +2,14 @@ import { GenBoard, type ImageOptions, type DownloadOptions } from './element.js'
 import { resolvePage, type PageResult } from './page.js';
 import { materializePage } from './data.js';
 import { startStream, type BoardStream, type StreamOptions } from './stream.js';
-import { consumeSSE } from './sse.js';
+import { consumeSSE, type SSEOptions } from './sse.js';
 import type { BoardSpec, PageInput } from './types.js';
 import { draw, editions, editionCSS, editionIds } from './chat/editions.mjs';
 import { styleBoard } from './chat/graphics.mjs';
 import { chartNames, chartOptions } from './chat/charts.mjs';
-import { planAnswer, previewPlanner, type AnswerContext, type AnswerPlan } from './answer.js';
+import { planAnswer, previewPlanner, questionPreview, keepQuestionPreview, type AnswerContext, type AnswerPlan } from './answer.js';
 import type { Metric } from './metrics.js';
+import type { CompositionOptions, CompositionPlan } from './composition.js';
 
 export { planAnswer, type AnswerContext, type AnswerPlan };
 
@@ -17,8 +18,16 @@ export type ChartType = keyof typeof chartNames;
 export type ArtStyle = keyof typeof editions;
 export interface ChartView { chart?: ChartType; style?: ArtStyle }
 export interface MessageOptions extends ChartView {
+  /** Opt in to choosing a composition automatically. Manual styles always use the same checks. */
+  composition?: Pick<CompositionOptions,'task'|'whole'> & {
+    auto?:boolean;
+    /** Draw names without numbers on supported illustrations. */
+    showValues?:boolean;
+  };
   /** Opt in to local planning. The default remains a plain renderer. */
   context?: AnswerContext;
+  /** On a new message, preview complete user-provided records before a model replies. */
+  previewQuestion?:boolean;
   /** Restore per-block choices alongside a saved message. */
   views?: ChartView[];
   /** Disable the built-in selects and download button for custom host controls. */
@@ -32,17 +41,33 @@ export interface ChatMessage {
   readonly snapshot: BoardSpec | null;
   /** Visible data before chart/art preferences. May include a locally calculated series. */
   readonly plan: AnswerPlan | null;
+  /** Index-aligned with plan.spec.blocks, null for plain text. Committed decisions only. */
+  readonly compositions: (CompositionPlan|null)[];
   setMetric(metric?:Metric): void;
   render(input: PageInput): PageResult | null;
   begin(options?: StreamOptions): BoardStream;
-  consume(response: Response, options?: StreamOptions & {toolIndex?: number}): Promise<PageResult | null>;
+  consume(response: Response, options?: StreamOptions & SSEOptions): Promise<PageResult | null>;
   setView(block: number | string, view: ChartView): void;
   toPNG(options?: ImageOptions): Promise<Blob>;
   downloadPNG(options?: DownloadOptions): Promise<void>;
   destroy(): void;
 }
 
-function toolbar(board:GenBoard, index:number, types:string[], view:ChartView, change:(v:ChartView)=>void, error?:(e:unknown)=>void){
+function describeStyles(select:HTMLSelectElement,plan:CompositionPlan|null) {
+  if(!plan)return;
+  const labels:Record<string,string>=editions;
+  select.title=plan.reason;
+  for(const option of select.options) {
+    const match=plan.candidates.find(c=>c.style===option.value);
+    option.disabled=!!match&&!match.eligible&&plan.mode!=='fixed';
+    option.title=match&&plan.mode!=='fixed'?match.reason:plan.reason;
+    option.textContent=option.value==='auto'&&plan.mode==='auto'?'自动 · '+labels[plan.applied]:
+      option.selected&&plan.mode==='fallback'?'已保留原图':labels[option.value];
+  }
+}
+
+function toolbar(board:GenBoard, index:number, types:string[], view:ChartView, plan:CompositionPlan|null,
+  change:(v:ChartView)=>void, error?:(e:unknown)=>void){
   const container=document.createElement('span');
   container.slot='art-'+index;
   const shadow=container.attachShadow({mode:'open'});
@@ -61,9 +86,10 @@ function toolbar(board:GenBoard, index:number, types:string[], view:ChartView, c
     select.value=ids.includes(current)?current:'auto';
     select.onchange=()=>selectValue(select.value);
     shadow.append(select);
+    return select;
   }
   if(types.length)menu('图表类型',types,chartNames,view.chart??'auto',id=>change({chart:id as ChartType}));
-  menu('艺术风格',editionIds,editions,view.style??'auto',id=>change({style:id as ArtStyle}));
+  describeStyles(menu('艺术风格',editionIds,editions,view.style??'auto',id=>change({style:id as ArtStyle})),plan);
   const save=document.createElement('button');
   save.type='button';
   save.textContent='↓ PNG';
@@ -93,12 +119,16 @@ export function mountMessage(host:HTMLElement,options:MessageOptions={}):ChatMes
   let page:BoardSpec|null=null, active:BoardStream|undefined, disposed=false;
   let views=structuredClone(options.views??[]);
   let plan:AnswerPlan|null=null;
+  let compositions:(CompositionPlan|null)[]=[];
   let context=options.context && {...options.context};
   let edited=false, incomplete=false;
   const defaults={chart:options.chart??'auto',style:options.style??'auto'};
   const ensure=()=>{if(disposed)throw Error('This message was destroyed')};
   function paint(spec:BoardSpec,final:boolean){
-    draw(board,spec,{...defaults,charts:views.map(v=>v?.chart),artwork:views.map(v=>v?.style)},final);
+    const result=draw(board,spec,{...defaults,charts:views.map(v=>v?.chart),artwork:views.map(v=>v?.style),
+      composition:options.composition,question:context?.question,decision:final?plan?.decision:undefined,
+      target:final?plan?.index:undefined},final);
+    if(final)compositions=result;
   }
   function controls(){
     if(options.controls===false)return;
@@ -107,7 +137,7 @@ export function mountMessage(host:HTMLElement,options:MessageOptions={}):ChatMes
     const blocks=materializePage(plan.spec).blocks!;
     board.shadowRoot!.querySelectorAll('.gb > .block').forEach((block,i)=>{
       if(!block.querySelector('slot'))return;
-      const menu=toolbar(board,i,chartOptions(blocks[i]),{...defaults,...views[i]},v=>setView(i,v),options.onError);
+      const menu=toolbar(board,i,chartOptions(blocks[i]),{...defaults,...views[i]},compositions[i],v=>setView(i,v),options.onError);
       board.append(menu);
     });
   }
@@ -129,6 +159,7 @@ export function mountMessage(host:HTMLElement,options:MessageOptions={}):ChatMes
       if(selects?.length){
         if(selects.length===2)selects[0].value=state.chart;
         selects[selects.length-1].value=state.style;
+        describeStyles(selects[selects.length-1],compositions[index]);
       }
     }
     options.onViewChange?.(index,{...views[index]});
@@ -167,20 +198,43 @@ export function mountMessage(host:HTMLElement,options:MessageOptions={}):ChatMes
     active?.cancel();
     if(options.controls!==false)board.replaceChildren();
     const preview=previewPlanner(context);
+    const seed=options.previewQuestion&&context&&!page?questionPreview(context):undefined;
+    let provisional=seed;
+    function startPreview(){
+      provisional=seed;
+      if(seed){
+        board.dataset.preview='question';
+        paint({blocks:[seed]},false);
+      }
+    }
     const stream=startStream(page,{
       preview:spec=>{
         const next=preview(spec);
+        const kept=provisional&&keepQuestionPreview(provisional,next);
+        if(kept){paint(kept,false);return}
+        provisional=undefined;
+        board.dataset.preview='response';
         if(next.blocks?.length)paint(next,false);
       },
-      close:result=>{active=undefined;if(!disposed)commit(result)}
+      retry(){
+        delete board.dataset.preview;
+        if(seed)startPreview();
+        else if(plan)paint(plan.spec,true);
+        else board.reset();
+      },
+      close:result=>{active=undefined;delete board.dataset.preview;if(!disposed)commit(result)}
     },opts);
-    if(!stream.closed)active=stream;
+    if(!stream.closed){
+      active=stream;
+      try{startPreview()}catch(err){stream.cancel();throw err}
+    }
     return stream;
   }
   return {
     board,
     get snapshot(){return structuredClone(page)},
     get plan(){return structuredClone(plan)},
+    get compositions(){return structuredClone(compositions)},
     setMetric(metric){
       ensure();
       if(active || !page || !context || incomplete)throw Error('A completed answer with context is required');
@@ -190,7 +244,7 @@ export function mountMessage(host:HTMLElement,options:MessageOptions={}):ChatMes
     },
     render(input){ensure();active?.cancel();return commit(resolvePage(input,page))},
     begin,
-    consume(response,{toolIndex,...opts}={}){return consumeSSE(response,begin(opts),{toolIndex})},
+    consume(response,{toolIndex,onSearch,...opts}={}){return consumeSSE(response,begin(opts),{toolIndex,onSearch})},
     setView,
     toPNG(opts){ensure();return board.toPNG(opts)},
     downloadPNG(opts){ensure();return board.downloadPNG(opts)},
@@ -203,8 +257,11 @@ export function mountMessage(host:HTMLElement,options:MessageOptions={}):ChatMes
       board.remove();
       page=null;
       plan=null;
+      compositions=[];
     }
   };
 }
 export { understand, type Decision, type InformationInput } from './understand.js';
+export { planComposition, artNames, artIds, type ArtId, type ArtTask, type ArtPreference,
+  type CompositionOptions, type CompositionPlan, type CompositionChoice } from './composition.js';
 export { calculateMetric, type Metric, type Interval, type Focus, type Measure, type Analysis, type MetricPoint, type MetricResult } from './metrics.js';

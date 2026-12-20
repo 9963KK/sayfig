@@ -60,9 +60,13 @@ export function createEngine(root: HTMLElement, opts: EngineOptions = {}) {
           const values = pending ? list(b).filter(x=>num(x.value)!==null && typeof x.label==='string') : [];
           if (pending && (partTypes.has(comp.type) || seriesProblem({...b,items:values}))) {
             // Until the denominator and dates are known, show observations, not a false whole or line.
-            html = values.length ? '<div class="pending-series ui">'+values.map(x=>
-              '<span>'+esc(x.label)+' <b>'+fmt(x.value)+esc(x.unit??b.unit)+'</b></span>').join('')+
-              '<small>正在核对数据…</small></div>' : comp.skeleton ?? '';
+            const parts=partTypes.has(comp.type);
+            const max=values.reduce((n,x)=>Math.max(n,x.value),0);
+            const bars=parts&&max>0&&values.every(x=>x.value>=0&&(x.unit??b.unit)===(values[0].unit??b.unit));
+            html = values.length ? '<div class="pending-series ui'+(bars?' pending-bars':'')+'">'+values.map(x=>
+              '<span>'+esc(x.label)+(bars?'<i style="--amount:'+(x.value/max*100)+'%"></i>':'')+
+              '<b>'+fmt(x.value)+esc(x.unit??b.unit)+'</b></span>').join('')+
+              '<small>'+(parts?'先看原值，收齐后计算份额':'正在核对数据…')+'</small></div>' : comp.skeleton ?? '';
           } else {
             const context = b.measure==='growthRate' ? {...c,fmt:rateFormatter(list(b).map(x=>x.value))} : c;
             html = comp.empty?.(b, context) ? (isLive ? comp.skeleton ?? '' : '') : comp.render(b, context);
