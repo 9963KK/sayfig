@@ -218,9 +218,9 @@ $('#upload').onchange=async e=>{
   }catch{notify('读取文件失败，请重新选择。')}
 };
 
-// The chat follows the whole turn, including the question and action bar.
-// Stop following as soon as the reader scrolls back into the conversation.
-let follow=true,scrollFrame=0,previousTop=0;
+// Follow incoming text, but let readers see the entire first drawing. Once it
+// reaches the top, the reader can scroll or explicitly jump to the latest text.
+let follow=true,scrollFrame=0,previousTop=0,incomingBoard=null;
 function latest(smooth=false) {
   follow=true;
   $('#jump').hidden=true;
@@ -228,23 +228,31 @@ function latest(smooth=false) {
   function advance() {
     scrollFrame=0;
     if(!follow)return;
-    const remaining=scroller.scrollHeight-scroller.clientHeight-scroller.scrollTop;
+    const bottom=scroller.scrollHeight-scroller.clientHeight-scroller.scrollTop;
+    const art=incomingBoard?.shadowRoot.querySelector('.gb > .block[data-edition]');
+    const room=art?.offsetHeight?Math.max(0,art.getBoundingClientRect().top-scroller.getBoundingClientRect().top-12):Infinity;
+    const remaining=Math.min(bottom,room);
     const animate=smooth&&!reduced.matches&&remaining>3;
     scroller.scrollTop+=animate?Math.max(2,remaining*.27):remaining;
     previousTop=scroller.scrollTop;
     if(animate)scrollFrame=requestAnimationFrame(advance);
+    else if(bottom-room>4){
+      incomingBoard=null;
+      follow=false;
+      syncScroll();
+    }
   }
   advance();
 }
 function syncScroll() {
   const distance=scroller.scrollHeight-scroller.scrollTop-scroller.clientHeight;
   if(distance<4)follow=true;
-  else if(scroller.scrollTop<previousTop)follow=false;
+  else if(scroller.scrollTop<previousTop){follow=false;incomingBoard=null}
   previousTop=scroller.scrollTop;
   $('#jump').hidden=follow||distance<60;
 }
 scroller.onscroll=syncScroll;
-$('#jump').onclick=()=>latest(true);
+$('#jump').onclick=()=>{incomingBoard=null;latest(true)};
 const resize=new ResizeObserver(()=>{
   if(follow)latest(!!pending);
   else syncScroll();
@@ -453,6 +461,7 @@ function showSources(el,sources){
   summary.innerHTML=icon('globe')+count+' 条搜索来源'+icon('down');
 }
 function openChat(chat) {
+  incomingBoard=null;
   dismissPicker();
   pending?.abort();
   pending=null;
@@ -563,6 +572,7 @@ async function run(turn,previous) {
   app.classList.remove('fresh');
   previous?.row.remove();
   const view=boardFor(turn,true);
+  incomingBoard=view.board;
   if(editing) {
     const saved=editing.draft;
     editing=null;
@@ -598,6 +608,7 @@ async function run(turn,previous) {
     store();historyList();
   }catch(error){
     if(pending!==controller)return;
+    incomingBoard=null;
     const msg=failure(error,controller.signal);
     if(replacing){
       view.message.destroy();

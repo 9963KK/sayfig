@@ -29,7 +29,9 @@ function place() {
   const left=(viewport?.offsetLeft??0)+10;
   const right=left+(viewport?.width??innerWidth)-20;
   const above=rect.top-top-8,below=bottom-rect.bottom-8;
-  if(!trigger.isConnected||Math.max(above,below)<60)return dismissPicker();
+  const clip=trigger.closest('#stream')?.getBoundingClientRect();
+  if(!trigger.isConnected||rect.bottom<=Math.max(top,clip?.top??top)||
+      rect.top>=Math.min(bottom,clip?.bottom??bottom)||Math.max(above,below)<60)return dismissPicker();
   const up=below<menu.scrollHeight+2 && above>below;
   menu.dataset.side=up?'up':'down';
   menu.style.maxHeight=(up?above:below)+'px';
@@ -164,5 +166,7 @@ window.addEventListener('resize',place);
 window.visualViewport?.addEventListener('resize',place);
 window.visualViewport?.addEventListener('scroll',place);
 document.addEventListener('scroll',e=>{
-  if(trigger&&e.target!==menu&&e.target.contains(trigger))dismissPicker();
+  // A pending scroll event can arrive just after a tap on an inline picker.
+  // Keep it attached to its button as the answer settles.
+  if(trigger&&e.target!==menu&&e.target.contains(trigger))place();
 },true);

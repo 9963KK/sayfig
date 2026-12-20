@@ -1106,3 +1106,80 @@ test('real chat previews a question ahead of headers and paints complete streame
     assert.equal(await p.evaluate(()=>JSON.parse(localStorage.getItem('sayfig.chat.v1'))[0].turns.length),1);
   }finally{await p.close()}
 });
+
+test('an incoming drawing stays in view through the last text and jump resumes following',async()=>{
+  const p=await browser.newPage({viewport:{width:1110,height:780},reducedMotion:'reduce'});
+  const url='https://9963kk.github.io/sayfig/';
+  p.on('pageerror',e=>errors.push(e.message));
+  try{
+    const body=await readFile(new URL('../demo/chat.html',import.meta.url),'utf8');
+    await p.route(url,r=>r.fulfill({body,contentType:'text/html'}));
+    await p.goto(url);
+    await p.evaluate(()=>{
+      window.fetch=()=>Promise.resolve(new Response(new ReadableStream({start(ctrl){
+        const emit=(name,obj)=>ctrl.enqueue(new TextEncoder().encode('event: '+name+'\ndata: '+JSON.stringify(obj)+'\n\n'));
+        window.appendChunk=d=>emit('delta',{d});
+        window.endResponse=()=>{emit('done',{});ctrl.close()};
+      }}),{headers:{'Content-Type':'text/event-stream'}}));
+    });
+    const ask=async text=>{
+      await p.fill('#input',text);
+      await p.click('#send');
+      await p.waitForSelector('.turn.busy');
+    };
+    const rendered=()=>p.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(()=>r()))));
+    const nearEnd=()=>p.waitForFunction(()=>{
+      const v=document.querySelector('#stream');
+      return v.scrollHeight-v.scrollTop-v.clientHeight<4;
+    },null,{timeout:3500});
+    const chart=async()=>{
+      const items=[54,108,76,92,88,153,129].map((value,i)=>({label:'周'+'一二三四五六日'[i],value}));
+      await p.evaluate(rows=>appendChunk('{"blocks":[{"type":"trend","measure":"value","unit":"本","items":'+JSON.stringify(rows)+'},{"type":"text","text":"'+
+        '看销量随日期变化。'.repeat(24)),items);
+      await p.waitForSelector('.turn.busy gen-board .edition svg [data-row="6"]');
+      await rendered();
+    };
+    const fullyVisible=async()=>{
+      const [y,bottom,top,end]=await p.evaluate(()=>{
+        const clip=document.querySelector('#stream').getBoundingClientRect();
+        const svg=document.querySelector('.turn:last-child gen-board').shadowRoot.querySelector('.edition svg').getBoundingClientRect();
+        return [svg.y,svg.bottom,clip.y,clip.bottom];
+      });
+      assert.ok(y>=top-1&&bottom<=end+1,'drawing '+[y,bottom]+' outside stream '+[top,end]);
+    };
+    const finish=async()=>{
+      await p.evaluate(()=>{appendChunk('结束。"}]}');endResponse()});
+      await p.waitForSelector('.turn:last-child .message-actions');
+      await rendered();
+    };
+    await ask('把本周的销量画成走势图。');
+    await chart();await fullyVisible();
+    await finish();await fullyVisible();
+    // An open chart menu follows small viewport shifts; scrolling its button
+    // out of the chat dismisses it.
+    await p.click('.turn:last-child .picker-button[data-kind=style]');
+    await p.locator('#stream').evaluate(el=>{el.scrollTop+=12});
+    await rendered();
+    assert.ok(await p.locator('#picker').isVisible());
+    assert.equal(await p.locator('#picker .swatch svg').count(),8);
+    await p.click('#jump',{timeout:3000});await nearEnd();
+    assert.ok(await p.locator('#picker').isHidden());
+    await p.setViewportSize({width:390,height:780});
+    await ask('再看看另一家店的记录，画出趋势。');
+    await chart();await fullyVisible();
+    const pos=await p.evaluate(()=>{
+      const s=document.querySelector('#stream');
+      s.scrollTop=Math.max(0,s.scrollTop-210);
+      return s.scrollTop;
+    });
+    await rendered();
+    await finish();
+    assert.equal(await p.locator('#stream').evaluate(s=>s.scrollTop),pos);
+    await p.click('#jump',{timeout:3000});await nearEnd();
+    await ask('只用文字回答。');
+    await p.evaluate(()=>appendChunk('{"blocks":[{"type":"text","text":"'+ '纯文字应当跟随最新内容。'.repeat(32)));
+    await rendered();await nearEnd();
+    await finish();await nearEnd();
+    assert.equal(await p.locator('.turn:last-child .edition svg').count(),0);
+  }finally{await p.close()}
+});
