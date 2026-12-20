@@ -14,21 +14,23 @@
 
 In Sayfig, a picture takes shape as the AI answers. Drawing on painting and editorial design, we explore how the right composition can bring out both the meaning and the beauty in the information itself.
 
-## Where does the light return?
+## If we bring a projector, which venue still needs a call?
 
-> When she left, the light was still on. The rain stopped. She turned back and saw a single square of light in the window.
+A screening needs a projector and a whiteboard. Venue A has no projector and hasn’t confirmed the whiteboard. B has both. C has a projector and no whiteboard.
 
-The light returns in the last sentence. Read the passage aloud and you may notice something else. The middle sentence is much shorter. In the original Chinese, it takes just three characters.
+[![Only the door to venue B is open. In the matrix below, the whiteboard column shows a question mark for A, a check for B and a dash for C.](docs/reading-guide.png)](https://9963kk.github.io/sayfig/features/#read-options/check-gaps-doors-forms)
 
-[![Windows light up in the first and last panels. Below, three fans open by one fold per character, eight, three and twelve.](docs/reading-guide.png)](https://9963kk.github.io/sayfig/features/#read-passage/echo-panels-pair)
+The doors tell you which venue is ready. The matrix lets you scan the whiteboard column and see who to call. A missing detail at A calls for a different decision from a confirmed absence at C.
 
-[Read the panels alongside the fans](https://9963kk.github.io/sayfig/features/#read-passage/echo-panels-pair) · [Find the word in a panel and a landscape](https://9963kk.github.io/sayfig/features/#read-passage/echo-panels-forms) · [How the drawing is chosen (中文)](docs/READING.zh-CN.md)
+[Compare the two drawings](https://9963kk.github.io/sayfig/features/#read-options/check-gaps-doors-forms) · [Spot a one-minute overlap](https://9963kk.github.io/sayfig/features/#read-schedule/check-venue-overprint-forms) · [Drawing from source material (中文)](docs/READING.zh-CN.md)
 
-Choose a fan to see the same sentence in the other drawing. Edit the middle sentence and both views change together. You can save the pair as a single PNG.
+### Does a drawing help?
+
+[Try six kinds of reading tasks (中文)](https://9963kk.github.io/sayfig/features/#evaluation/options). Make decisions from the original text and two alternative drawings. Then choose which composition you prefer on fresh material. You can check each decision against the source and see separate records of reading time and visual preference. [How the comparison works (中文)](docs/EVALUATION.zh-CN.md)
 
 ## One magazine, three ways to read it
 
-Where does a rejected draft go next? Which desk handles illustrations? Who works directly with the editor? A return lane, a branch and a link each tell a different story.
+Where does a rejected draft go next? Which desk handles illustrations? Who works directly with the editor? Trace a return path, find the parent branch or follow a direct link.
 
 [![A manuscript goes back for review, photography and illustration share a desk, and the editor works with three people.](docs/structure-guide.png)](https://9963kk.github.io/sayfig/features/#map-flow)
 

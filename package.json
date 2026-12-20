@@ -1,7 +1,7 @@
 {
   "name": "sayfig",
   "version": "0.4.0",
-  "description": "Sayfig 说画 — Real-time visualization for AI conversations. Explore how cartography, botanical illustration and geometric abstraction reveal different stories in the same data.",
+  "description": "Sayfig 说画 — Real-time visualization for AI conversations. Explore how visual composition makes comparisons, dependencies and decisions easier to read.",
   "type": "module",
   "exports": {
     ".": {

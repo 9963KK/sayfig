@@ -7,7 +7,7 @@ import type { GenComponent } from './types.js';
 import { esc } from './text.js';
 import { eventMark, paint, profile, paperFan, echoPanel, echoScroll } from './reading-marks.js';
 import { planReading, readingForms, readingLenses, subjects, lineLimit, readingLimit, intervalLabel, rainPlace,
-  clockTime, isGlyph, type ReadingPlan, type ScheduleEvent } from './reading.js';
+  shortOverlap, clockTime, isGlyph, type ReadingPlan, type ScheduleEvent } from './reading.js';
 
 const pct=(n:number,total:number)=>Number((100*n/total).toFixed(5))+'%';
 const icon=(e:ScheduleEvent,i:number)=>`<span class="rd-token">${eventMark(e.name,i)}</span>`;
@@ -34,9 +34,12 @@ function schedule(p:ReadingPlan,live:boolean){
   const slots=events.map((e,i)=>{
     const unknown=p.missing?.includes(i),cancel=p.rain&&e.rain==='cancel';
     const absent=unknown||cancel;
+    const together=spans.filter(s=>s.rows.includes(i));
     const bar=`<div class="rd-rail"${vertical&&!live?' data-rail="'+i+'"':''} aria-hidden="true">
       ${absent?'':`<i data-slot="" style="${coords(e.start,e.end)};--color:${paint(i)}"></i>`}
-      ${spans.filter(s=>s.rows.includes(i)).map(s=>`<i data-shared="" style="${coords(s.start,s.end)}"></i>`).join('')}
+      ${together.map(s=>`<i data-shared="" style="${coords(s.start,s.end)}"></i>`).join('')}
+      ${together.filter(s=>shortOverlap(s,span)).map(s=>
+        `<em data-short="" style="--mid:${pct((s.start+s.end)/2-lo,span)}"></em>`).join('')}
       ${absent?'<span>'+(cancel?'取消':'待确认')+'</span>':''}
       ${vertical?'<b>'+(i+1)+'</b>':''}</div>`;
     return vertical?bar:`<div class="rd-band" ${record(p,i)}>${label(p,e,i)}${bar}</div>`;

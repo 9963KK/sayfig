@@ -31,6 +31,15 @@ export function diagramEdges(nodes:Diagram['nodes'],edges?:StructureEdge[]):Stru
   return [...nodes.flatMap(n=>list(n?.via).map(x=>({...x,to:n.id}))),...list(edges)];
 }
 
+// The same question can follow a set of facts in the first message or
+// arrive as a follow-up. Do not turn its interrogative into an extra node.
+export function dependencyQuery(q:string){
+  const upstream=q.match(/^(?:谁|哪些(?:服务|组件|模块|节点|资料))(直接(?:(?:或|和|以及|、)间接)?)?(依赖|调用|引用)(.+)$/);
+  const downstream=q.match(/^(.+?)(直接(?:(?:或|和|以及|、)间接)?)?(依赖|调用|引用)(?:谁|什么|哪些(?:服务|组件|模块|节点|资料)?)$/);
+  if(upstream)return {mode:'in' as const,first:upstream[3],label:upstream[2],recursive:upstream[1]?.endsWith('间接')};
+  if(downstream)return {mode:'out' as const,first:downstream[1],label:downstream[3],recursive:downstream[2]?.endsWith('间接')};
+}
+
 export function edgeKey(e:StructureEdge){
   const pair=[e.from,e.to];
   if(e.directed===false)pair.sort();

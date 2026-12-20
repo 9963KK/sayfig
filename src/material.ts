@@ -24,8 +24,12 @@ function intent(q:string,subject?:ReadingSubject):ReadingLens|undefined {
   if(/雨天|下雨|遇雨|如果有雨|改了场地|换地点|哪些活动改|哪些(?:活动)?取消|雨案/.test(q))return 'rain';
   if(/撞(?:场|期|时间)|时间.{0,6}(?:重[合叠]|冲突|相撞|交叉)|重[合叠].{0,6}时间|时段|日程|同时进行|时间安排|时间表|场次冲突|安排.{0,5}冲突|哪.{0,6}场.{0,4}冲突/.test(q)||
      subject==='schedule'&&/重[合叠]|冲突|重合多久|看时间/.test(q))return 'overlap';
-  if(/节奏|句长|长短句|最[长短]的.{0,3}句|哪(?:一|些|几)?句.{0,3}字(?:数)?最[多少]|哪(?:一|些|几)?句.{0,5}[长短]|句子.{0,6}(?:字数|长短)|停顿|一字一印|折扇谱/.test(q))return 'rhythm';
-  if(/意象|词语复现|重复出现|在哪几句|在哪些句|出现在哪|出现几次|出现了几次|反复出现|首尾呼应|追踪[「“"『]/.test(q))return 'echo';
+  // Don't interpret general questions about a theme or pacing as a count.
+  const interpretation=/为什么|原因|含义|意思|用意|寓意|象征|意象|隐喻|作用|情绪|情节|主题|叙事|首尾呼应|写作手法/u.test(q);
+  if(!interpretation&&(subject==='passage'&&/^(?:看|换成|看看|按)?(?:节奏|停顿)[。！?？]?$/u.test(q)||
+     /(?:句子?|行文|文字|这段话|这段文字|短文|段落).{0,4}(?:节奏|停顿)|句长|长短句|最[长短]的.{0,3}句|哪(?:一|些|几)?句.{0,3}字(?:数)?最[多少]|哪(?:一|些|几)?句.{0,5}[长短]|句子.{0,6}(?:字数|长短)|一字一印|折扇谱/.test(q)))return 'rhythm';
+  if(/词语复现|在哪几句|在哪些句|出现在哪|出现了?几次|追踪[「“"『]/.test(q)||
+     !interpretation&&/(?:重复|反复)出现/u.test(q)&&/词|字|句|[「“"『]/u.test(q))return 'echo';
   if(/谁.{0,12}(?:前提|条件)|什么(?:前提|条件)|哪些(?:前提|条件)|(?:试行|实施|附带|生效)条件|哪些话.{0,6}条件|哪些发言.{0,6}(?:条件|前提)|标出.{0,6}(?:条件|前提)/.test(q)||
     subject==='voices'&&/前提|条件/.test(q))return 'conditions';
   if(/各方|各自的原话|看原话|原话分别|[三两双几]方|谁.{0,6}(?:说|支持|反对|担心)|(?:观点|立场|发言|意见|看法|各自).{0,8}(?:不同|一样|对比|分别|分歧)|会议纪要|议事记录|发言人|(?:对比|比较|整理|看看|梳理).{0,10}(?:立场|原话|看法|发言|观点|意见)/.test(q))return 'voices';
@@ -52,7 +56,7 @@ export function motifOf(q:string,lines:string[]):string|undefined {
   return inferredMotif(lines);
 }
 function literalIn(q:string){
-  return quoted(q)??q.match(/(?:^|[？?。！，\s])(?:找出|追踪|看看|找找|再看|请找出|请标出|标出)?([\p{L}\p{N}]{1,12}?)(?:的意象|出现了?几次|在哪些句|在哪几句|分别在哪|出现在哪)/u)?.[1];
+  return quoted(q)??q.match(/(?:^|[？?。！，\s])(?:找出|追踪|看看|找找|再看|请找出|请标出|标出)?([\p{L}\p{N}]{1,12}?)(?:出现了?几次|在哪些句|在哪几句|分别在哪|出现在哪)/u)?.[1];
 }
 function inferredMotif(lines:string[]){
   // Only infer a single literal repeat. Never conflate synonyms or infer an emotion.
@@ -182,9 +186,6 @@ export function readingFromQuestion(question:string,answer=''):ReadingMatch|unde
   const subject=(lens&&subjectsByLens[lens])||(lens==='source'?
     (/短文原文/.test(query)?'passage':/发言原文/.test(query)?'voices':/日程原文/.test(query)?'schedule':
      /选项原文/.test(query)?'options':/方位原文/.test(query)?'directions':/公告原文/.test(query)?'revisions':undefined):undefined)||(ticks(raw)>=4?'schedule':undefined);
-  if(subject==='passage'&&lens==='rhythm'&&
-     !/文|句|段|节选|诗|一字一印|折扇|字数|字词|这段|修辞|长短|停顿/u.test(query)&&
-     !/^(?:请|帮我)?(?:看|分析|读)(?:看|下|一下)?(?:行文|叙事|文字)?节奏[。!！?？]?$/u.test(query))return;
   if(!subject||subject==='passage'&&(/增长率|柱状图|销售|销量|股价|趋势图|成交额|生产节奏|心率|播放量|客流|收入|销售额|心跳|音乐节奏|舞步|旋律节奏|运动节奏|学习节奏|游戏节奏|代码/.test(query)||
       /\d+\s*(?:元|%|％|万|次|人|小时|分钟|公里|件|kg|km)/u.test(raw)&&!/句|短文|段落|散文|原词|字数|文中|意象/.test(query)))return;
   // A question about a topic is not a passage. Require user-supplied text
@@ -273,7 +274,7 @@ export function planReadingFollowUp(block:ReadingBlock,q:string,current:ReadingV
     }
     if(lens&&lens!=='source'&&subjectsByLens[lens]!==subject)return pass;
     if(!form&&!lens)return pass;
-    if(!form&&!edited&&!(word&&lens==='echo')&&!/^(?:更正|逐条|最终|现在|以|从|站在|想看|查看|分别|核对|条件|必须|筛选|待确认|请|能否|换|改|用|找|标|看|那|再|去|读|谁|哪|下雨|如果下雨|雨天|若下雨|有|时[间段]|[共附]用|这些|各方|追踪|句子|原文|日程|场地|活动|共用|复现|这段|试行|是否|重叠|在|发生)/.test(ask))return pass;
+    if(!form&&!edited&&lens!=='originalVenue'&&!(word&&lens==='echo')&&!/^(?:更正|逐条|最终|现在|以|从|站在|想看|查看|分别|核对|条件|必须|筛选|待确认|请|能否|换|改|用|找|标|看|那|再|去|读|谁|哪|下雨|如果下雨|雨天|若下雨|有|时[间段]|[共附]用|这些|各方|追踪|句子|原文|日程|场地|活动|共用|复现|这段|试行|是否|重叠|在|发生)/.test(ask))return pass;
     if(lens==='echo'){
       const key=word&&!/^(?:这个词|那个词|该词|原词|它)$/.test(word)?word:
         /[「“『"]/u.test(ask)?undefined:previous.motif??motifOf(ask,lines);

@@ -15,17 +15,19 @@
 
 在 Sayfig（说画）里，画面随着 AI 的回答一点点成形。我们从绘画和书刊设计中汲取灵感，试着为不同的内容找到恰当的构图，让画面的美感来自信息本身。
 
-## 「灯」在哪里亮了两次？
+## 自带投影仪，还要向哪家场馆确认白板？
 
-> 她出门时，灯还亮着。雨停了。回头看，窗里只剩一小格灯光。
+放映会需要投影和白板。甲馆没有投影，白板待确认。乙馆两样都有。丙馆有投影，明确没有白板。
 
-读这三句时，你也许先注意到，开头的灯又在结尾亮了一次。再念一遍，中间那句「雨停了」读得特别快。同一段话里，藏着两种节奏。
+[![门廊剪纸用敞开的门标出乙馆，甲馆和丙馆都上了闩。下方条件矩阵的白板一列依次为问号、勾和横线。](docs/reading-guide.png)](https://9963kk.github.io/sayfig/features/#read-options/check-gaps-doors-forms)
 
-[![上图三格分镜，第一格与第三格有灯。下图三把折扇，分别展开八片、三片和十二片。](docs/reading-guide.png)](https://9963kk.github.io/sayfig/features/#read-passage/echo-panels-pair)
+先看门廊，只有乙馆能直接用。再沿着矩阵的白板一列往下看，需要再打个电话的是甲馆。**哪一家能用**和**哪一项要问**，值得用不同的构图回答。
 
-[分镜与折扇对读](https://9963kk.github.io/sayfig/features/#read-passage/echo-panels-pair) · [同一个词，画成分镜和长卷](https://9963kk.github.io/sayfig/features/#read-passage/echo-panels-forms) · [看懂构图的依据](docs/READING.zh-CN.md)
+[对照两种画法](https://9963kk.github.io/sayfig/features/#read-options/check-gaps-doors-forms) · [看看两场活动重叠一分钟时怎么画](https://9963kk.github.io/sayfig/features/#read-schedule/check-venue-overprint-forms) · [原文、构图与依据](docs/READING.zh-CN.md)
 
-点「先看图」，试试只看扇面能不能找到最短的一句。点开一把扇子，对面的分镜也会选中同一句。再把「雨停了」改成「灯下的雨还没停。」看看第二格亮起的窗，和旁边多展开的几片扇面。
+### 画出来，真的更好读吗？
+
+在[读图与审美](https://9963kk.github.io/sayfig/features/#evaluation/options)里，试着用原文和两种构图分别做判断，再用新材料选出更喜欢的画面。你可以核对每次选择、用时和原文依据。遇到误读，偏好票再多也不能替它过关。[怎么评，如何改](docs/EVALUATION.zh-CN.md)
 
 ## 一本杂志，三种读法
 

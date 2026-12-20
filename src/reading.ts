@@ -29,6 +29,11 @@ export type ScheduleEvent = {
   rain?:'stay'|'move'|'cancel'|'unknown'; destination?:string;
 };
 export type SharedTime = {start:number; end:number; rows:number[]; place?:string};
+// Keep an exact-width interval and add a fixed point cue when a short
+// overlap fits in less than one stripe on the compact 212px time axis.
+export function shortOverlap(s:SharedTime,span:number){
+  return (s.end-s.start)*212<span*6.5;
+}
 export type Speech = {speaker:string; quote:string; condition?:string};
 export type ReadingPlan = {
   subject:ReadingSubject; lines:string[]; lens:ReadingLens; lenses:ReadingLens[]; origin?:'draft';
@@ -339,6 +344,15 @@ export function planReading(block:BlockSpec,view:ReadingView={},live=false):Read
   const recommendation=live?undefined:suggestReading(lens,facts,lines,forms);
   const form=preferred&&forms.includes(preferred)?preferred:recommendation?.form??forms[0];
   let guide=guides[form];
+  if(facts.events&&facts.shared){
+    const span=Math.max(...facts.events.map(e=>e.end))-Math.min(...facts.events.map(e=>e.start));
+    const place=lens==='venue'||lens==='originalVenue';
+    guide=(form==='timetable'?'从上往下读时间。':'从左往右读时间。')+
+      (place?'斜纹标出同时使用同一地点的时段。':'斜纹标出两场或多场活动的共同时间。');
+    if(facts.shared.some(s=>shortOverlap(s,span)))guide+='菱形提示短暂交叠，大小不表示时长。';
+  }
+  if(form==='doors'&&facts.requirements!.length>1)
+    guide='敞开表示全部满足，门闩表示有缺项，虚线门表示还不能确定。逐项看，勾表示有，横线表示没有，问号表示待确认。';
   if(lens==='voices'&&form==='notation')guide='按发言顺序读原话，右侧注明是否找到明确前提。';
   if(lens==='conditions'&&form==='portraits')guide='剪影对应发言人。带折角的发言含有明确前提，原话中用黄色标出。';
   if(lens==='rain'&&form==='arcade')guide='同一组拱门通往同一地点。箭头表示移入，斜线表示取消，灰底表示待确认。';
@@ -348,7 +362,7 @@ export function planReading(block:BlockSpec,view:ReadingView={},live=false):Read
     if(facts.occurrences!.some(indices=>indices.length>1))
       guide+='小点按字排列，菱形标出原词的起点。';
   }
-  const question=lens==='echo'?'「'+motif+'」在哪几句出现？':lens==='rhythm'&&emphasis?(emphasis==='longest'?'哪一句最长？':'哪一句最短？'):
+  const question=lens==='venue'&&facts.rain?'下雨后，哪些活动会同时用到同一场地？':lens==='echo'?'「'+motif+'」在哪几句出现？':lens==='rhythm'&&emphasis?(emphasis==='longest'?'哪一句最长？':'哪一句最短？'):
     lens==='current'&&facts.revisions?facts.revisions[0].event+'时间改到什么时候了？':questions[lens];
   return {...facts,...(block.origin?{origin:block.origin}:{}),subject,lines,lens,lenses,form,forms,question,recommendation,guide,
     summary:live?'':summary,selected:live?[]:selected};

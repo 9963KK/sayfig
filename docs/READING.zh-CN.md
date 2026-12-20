@@ -1,36 +1,32 @@
 # 从原文到画面
 
-> 她出门时，灯还亮着。雨停了。回头看，窗里只剩一小格灯光。
+放映会需要投影和白板。甲馆没有投影，白板待确认。乙馆两样都有。丙馆有投影，没有白板。
 
-哪两句都写到了「灯」？在[分镜](https://9963kk.github.io/sayfig/features/#read-passage/echo-panels)里，第一格和第三格亮着窗。中间那格留给了雨。换成[折扇](https://9963kk.github.io/sayfig/features/#read-passage/rhythm-fans)，中间的扇面只开了三片，前后各有八片和十二片。「雨停了」把一段话收得很短。
+[![甲馆和丙馆都上闩了。逐格读白板一项，甲馆是问号，乙馆是勾，丙馆是横线。](reading-guide.png)](https://9963kk.github.io/sayfig/features/#read-options/check-gaps-doors-forms)
 
-[![同一段文字的两种读法，上面找灯，下面读句子的长短。](reading-guide.png)](https://9963kk.github.io/sayfig/features/#read-passage/echo-panels-pair)
-
-打开[功能清单](https://9963kk.github.io/sayfig/features/#read-passage)，试试「先看图」。先猜哪一句最短，再点图形核对原句。把第二句改成「灯下的雨还没停。」看看哪些地方跟着变。也可以把这段话带回[对话](https://9963kk.github.io/sayfig/)，继续追问。
+能直接订的是乙馆。如果自带投影，要进一步询问的是甲馆。两扇关着的门，只能说明它们目前都有缺项。要区分「白板没有」和「白板未确认」，还得把每一项条件保留下来。
 
 ## 从四个问题开始
 
-| 设计决定 | 看灯时 | 看句子长短时 |
+| 设计决定 | 哪间能直接用 | 哪间还要确认白板 |
 | --- | --- | --- |
-| 信息分析 · 原文能支持什么 | 按原顺序分句，记录「灯」逐字出现的位置 | 逐句计数，保留原句和标点 |
-| 信息重点 · 读者想先看见什么 | 同一个词隔了几句再出现 | 哪一句最短，哪些句子展开了 |
-| 信息展示 · 眼睛要比较什么 | 对齐句序，区分有标记和没标记的句子 | 在统一尺度下比较数量，保留并列结果 |
-| 艺术形式 · 画面如何帮助判断 | 分镜用亮窗标句，也可用山水长卷同时读句长 | 每字一印可以逐字点数，每字一片可以比较扇面 |
-
-保持原文不变，换一个问题，视觉重点随之调整。保持问题不变，换一种构图，答案和依据应当一致。例如在[长卷](https://9963kk.github.io/sayfig/features/#read-passage/echo-scroll)里，一座山对应一句话，山高与字数成正比。亮窗标记含有「灯」的句子。山石的纹理和远近属于画家的想象，不表示情绪强弱。
+| 信息分析 · 原文能支持什么 | 各场馆对设备的明确说明 | 每项的原话和没有交代的地方 |
+| 信息重点 · 读者在找什么 | 已经满足全部要求的场馆 | 白板情况未知的场馆 |
+| 信息展示 · 眼睛要比较什么 | 每家场馆的整体状态 | 沿白板一列逐行查看 |
+| 艺术形式 · 构图如何帮助判断 | 门廊剪纸以开门、上闩和虚线区分整体状态 | 条件矩阵用勾、横线和问号区分三种证据 |
 
 ### 把两种读法放在一起
 
-在「对照看」中，可以先[换个重点](https://9963kk.github.io/sayfig/features/#read-passage/echo-panels-pair)，比较词的位置和句子的长短。选[同题换画法](https://9963kk.github.io/sayfig/features/#read-passage/echo-panels-forms)，分镜和长卷就会一起回答「灯在哪里」。两幅图共用同一组原句，播放、修改和撤销都同步进行。
+打开[设备核对](https://9963kk.github.io/sayfig/features/#read-options/check-gaps-doors-forms)，点「先看图」。选中甲馆，另一幅画就会选中同一行。在「对照看」里选择「换个重点」，比较筛选条件和待确认项。选择「同题换画法」，可以检验两种构图给出的答案和依据是否一致。
 
-选中一把扇子，旁边会选中对应的分镜。换了参照点后，如果某一条关系只出现在一幅图上，另一幅图不会选中无关的条目。点「下载双图」保存两幅完整的画。点「设为主图」后，就能把对照图的读法带入对话。
+输入「把条件改为白板」。这时甲馆从明确缺项变为待确认，乙馆仍然符合要求，丙馆依然缺少白板。修改和撤销会同步更新两幅图。点「下载双图」保存结果，或点「设为主图」把对照图的读法带入对话。
 
 ## 六类材料怎么读
 
 | 原文与提问 | 从画面中读什么 | 能够核对的范围 |
 | --- | --- | --- |
 | [书展日程](https://9963kk.github.io/sayfig/features/#read-schedule/overlap-overprint) · 哪些活动碰在一起 | 同一刻度上看斜纹重叠的区间。换成[雨天安排](https://9963kk.github.io/sayfig/features/#read-schedule/rain-arcade)，同一排拱门表示共同去向 | 分清同时举行、同用一地、雨天改址。前一场结束时下一场开始，重叠为零。场地能否容纳仍需人数与容量 |
-| [窗前的灯](https://9963kk.github.io/sayfig/features/#read-passage/echo-panels) · 哪句话里有灯 | 分镜定位原句，长卷同时保留每句长短。同一句出现多次时，菱形标出原词起点 | 逐字匹配，保留词在句中的位置。不会把「光」算作「灯」，也不推断作者心情 |
+| [入场通知校对](https://9963kk.github.io/sayfig/features/#read-passage) · 「登记」在哪几句出现 | 先核对原文，明确查找词语时才标出位置。按需比较句子字数 | 按字面匹配。字数和出现次数都不代表重要性 |
 | [阅览室夜读](https://9963kk.github.io/sayfig/features/#read-voices/conditions-notation) · 谁的话附带条件 | 同一个人沿用同一剪影，折角和批注标出条件所在的原话 | 发言中的担心、建议和条件原样保留。不能由此推出投票结果 |
 | [放映会选址](https://9963kk.github.io/sayfig/features/#read-options/eligible-doors) · 必须有投影，哪一间可以确定 | 门敞开、上闩和虚线分别表示满足、明确缺少和仍待核实。多项要求可[逐格查证](https://9963kk.github.io/sayfig/features/#read-options/alt-gaps-matrix) | 条件逐项检查。原文没写、表述矛盾或仍待确认时保留问号 |
 | [广场与书店](https://9963kk.github.io/sayfig/features/#read-directions/around-rose-p1) · 站在书店看周围 | 指针表示方向，等长半径避免误读为距离。换成路牌可逐对核对 | 只显示与参照点直接相连的关系，允许反向读出相对方位。未知的距离、路线和通行情况保持空白 |
@@ -59,16 +55,16 @@
 import { materialBlock, planReading, explainReading, readingEvidence } from 'sayfig'
 
 const block = materialBlock({
-  subject: 'passage',
-  text: '她出门时，灯还亮着。雨停了。回头看，窗里只剩一小格灯光。',
-  lens: 'echo',
-  motif: '灯'
+  subject: 'options',
+  text: '甲馆：没有投影，白板待确认。\n乙馆：有白板和投影。\n丙馆：有投影，没有白板。',
+  lens: 'gaps',
+  requirements: ['投影', '白板']
 })
 
 if (block) {
   const plan = planReading(block)
-  console.log(plan.selected)                 // [0, 2]，下标从零开始
-  console.log(readingEvidence(plan, 2).line) // 回头看，窗里只剩一小格灯光。
+  console.log(plan.selected)                 // [0]，下标从零开始
+  console.log(readingEvidence(plan, 0).line) // 甲馆：没有投影，白板待确认。
   console.log(explainReading(plan))          // 材料、问题、读图规则、实际构图和推荐理由
 }
 ```
@@ -83,15 +79,15 @@ import { mountMessage, readingView, planReadingFollowUp } from 'sayfig/chat'
 // 使用上一步得到的 block 和页面上的 <article id="answer"></article>
 if (block) {
   const message = mountMessage(document.getElementById('answer'))
-  const original = { ...block, id: 'story' }
+  const original = { ...block, id: 'venues' }
   message.render({ blocks: [original] })
-  message.setView('story', {
-    reading: { lens: 'rhythm', form: 'fans', emphasis: 'longest' }
+  message.setView('venues', {
+    reading: { lens: 'eligible', form: 'doors' }
   })
   const view = readingView(message.readings[0])
-  const edit = planReadingFollowUp(original, '把第二句改为「灯下的雨还没停。」', view)
+  const edit = planReadingFollowUp(original, '把条件改为白板', view)
   if (edit.action === 'apply') message.render(edit.spec)
-  const image = await message.toPNG({ block: 'story' })
+  const image = await message.toPNG({ block: 'venues' })
   // 交给宿主保存 image，或在下载按钮的点击事件中调用 message.downloadPNG()
   // 移除消息时调用 message.destroy()
 }
@@ -125,10 +121,10 @@ import { mountMessage } from 'sayfig/chat'
 
 const message = mountMessage(document.querySelector('article'))
 const stream = message.begin()
-stream.write('{"blocks":[{"type":"reading","subject":"passage","origin":"draft",')
-stream.write('"lens":"echo","motif":"灯","items":[{"text":"街角的灯亮了。"}')
+stream.write('{"blocks":[{"type":"reading","subject":"schedule","origin":"draft",')
+stream.write('"lens":"overlap","items":[{"text":"布展 09:00–10:00 在小厅。"}')
 stream.flush()
-stream.write(',{"text":"风穿过小巷。"},{"text":"家里的灯还亮着。"}]}]}')
+stream.write(',{"text":"签到 09:59–10:30 在小厅。"},{"text":"开场 10:30–11:00 在小厅。"}]}]}')
 stream.finish()
 ```
 
@@ -160,12 +156,12 @@ stream.finish()
 
 ## 怎样判断一幅图值得保留
 
-从[同一份短文的两种画法](https://9963kk.github.io/sayfig/features/#read-passage/echo-panels-forms)开始。先按「先看图」，读者看完图再点原句核对。换一份材料后调换画面的先后顺序，减少记住答案带来的影响。可以分开记下读者第一次的答案、判断时看了哪里、有没有回头查原文，最后再问更喜欢哪一幅。
+[直接试读](https://9963kk.github.io/sayfig/features/#evaluation/schedule)。分别从原文和两种构图做判断，再用新材料比较喜欢的画法。每题都可回到原文。参见[读图与审美的判定条件和局限](EVALUATION.zh-CN.md)。
 
 | 想验证的设计 | 给读者的任务 | 值得留意的误读 |
 | --- | --- | --- |
-| 一个词用一个稳定的标记 | [风走过小镇](https://9963kk.github.io/sayfig/features/#read-passage/alt-echo-scroll-forms)里，哪几句写到了风，哪一句写了两次 | 将一朵花或一根飘带当作出现次数，忽略了它只标记句子 |
-| 同一份文字按字展开 | [对比折扇和印章](https://9963kk.github.io/sayfig/features/#read-passage/rhythm-fans-forms)，先找最短的一句，再核对字数 | 只看醒目的颜色，或者把句长理解成情绪强度 |
+| 保留短时交叠 | [一分钟的冲突](https://9963kk.github.io/sayfig/features/#read-schedule/check-venue-overprint-forms)里，下雨后哪两场共用小厅 | 把紧挨着的色带当成没有同时占用，或把菱形大小当成时长 |
+| 读清连接的方向 | [服务依赖](https://9963kk.github.io/sayfig/features/#map-network/services)里，订单服务直接依赖谁 | 把多步依赖看成直接连接 |
 | 把未知留在画面上 | [放映会选址](https://9963kk.github.io/sayfig/features/#read-options/eligible-doors-pair)中，哪一家已确认有投影，哪一家应当先询问设备 | 把待确认当成没有投影 |
 | 只画原句支持的方位 | [换到书店门口](https://9963kk.github.io/sayfig/features/#read-directions/around-rose-p1-pair)，看广场在哪一边，能不能确定谁离书店更近 | 把相同长度的指针看成相同距离 |
 

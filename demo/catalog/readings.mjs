@@ -31,6 +31,13 @@ export const materials={
     task:'谁附带了条件？',example:'把第二条改为「如果有人替班，我可以值守。」',hint:'每行写一个发言人，用冒号隔开发言人与原话。'
   }
 };
+// Preserve previously shared examples. New visits to text analysis open
+// a copy check, with the source visible before any visual interpretation.
+export const checks={
+  passage:{name:'入场通知',text:'入场前请登记。请出示预约码。团体访客由领队统一登记。',example:'「登记」在哪几句出现？'},
+  options:{name:'设备核对',text:'甲馆：没有投影，白板待确认。\n乙馆：有白板和投影。\n丙馆：有投影，没有白板。',requirements:['投影','白板'],example:'哪些场馆有待确认项？'},
+  schedule:{name:'一分钟的冲突',text:'早读 08:00–09:00 在大厅，雨天移到小厅。\n签售 08:59–10:00 在小厅，雨天照常。\n观影 19:00–21:00 在小厅，雨天取消。',example:'原计划中哪些活动共用场地？'}
+};
 export const samplesBySubject={
   revisions:{name:'两次改期',text:'原公告：讲座定于6月9日。\n更正公告：讲座从6月9日改到6月11日。\n调整通知：讲座时间由6月11日改为6月19日。',example:'逐条核对更正记录。'},
   directions:{name:'校园方向',text:'食堂在操场东北侧。\n书屋在食堂西南侧。\n图书馆在书屋北边。\n操场的西侧是花园。',example:'以食堂为中心，看方位。'},
@@ -76,6 +83,6 @@ export function readingRoute(scene,p){
 }
 
 export const creativePrompts={
-  'read-passage':{label:'让 AI 写一段',text:'以回家的夜路为题写一段四句短文，句子长短有变化。让「灯」只出现在第一句和最后一句，用分镜标出它出现的位置。'},
+  'read-passage':{label:'让 AI 写一段',text:'为展厅闭馆检查写一段四句短文。让「灯」只出现在第一句和最后一句，用分镜标出它出现的位置。'},
   'read-schedule':{label:'让 AI 拟日程',text:'给社区设计一份半天的旧书交换会日程，安排三场活动，第一场和第二场要有一段时间重叠。写明地点和雨天方案，画出哪些时段重叠。'}
 };

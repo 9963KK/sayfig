@@ -1,4 +1,4 @@
-import { diagramProblem, edgeKey, hasDirectedCycle, readStructure, structureIntent,
+import { dependencyQuery, diagramProblem, edgeKey, hasDirectedCycle, readStructure, structureIntent,
   type StructureEdge, type StructureKind, type Diagram } from './structure.js';
 
 export type StructureFacts = {kind:StructureKind; block:Diagram; reason:string};
@@ -95,6 +95,14 @@ export function readStructureFacts(raw:string,goal?:StructureKind,fromAnswer=fal
     if(!lines.length||lines.length>26)return;
     for(const [i,line] of lines.entries()){
       if(i===0&&lines.length>1&&/^(?:请|帮我)?(?:画|绘制|整理)[^→↔<>、]{1,24}(?:图|树|网)$/.test(line))continue;
+      if(!fromAnswer&&kind==='network'&&i===lines.length-1&&edges.length){
+        const query=dependencyQuery(line.replace(/[?？]$/,''));
+        if(query){
+          const id=names.get(clean(query.first));
+          if(!id||!edges.some(e=>e.label===query.label&&(query.mode==='in'?e.to:e.from)===id))return;
+          continue;
+        }
+      }
       if((i===0||i===lines.length-1)&&lines.length>1&&(skipQ.test(line)||/[谁哪何].*[?？]$/.test(line))&&
         !arrow.test(line)&&!/[↔]|下设|包含|分为|依赖|属于/.test(line)&&
         (/[？?]$/.test(line)||/图|画|解释|梳理/.test(line)))continue;
@@ -134,15 +142,18 @@ export function readStructureFacts(raw:string,goal?:StructureKind,fromAnswer=fal
           if([relation[1],relation[2]].some(name=>membersOf(name).length!==1||/^(?:和|与|跟)|(?:和|与|跟)$/.test(name)))return;
           link(relation[1],relation[2],relation[3],true);
         }else{
-          const actor=(send??action)![1];
+          const verb=send?send[3]:action![2];
+          const dependency=/^(依赖|调用|引用)$/.test(verb);
+          const source=(send??action)![1];
+          if(dependency&&source.endsWith('间接'))return; // missing intermediate edges
+          const actor=dependency?source.replace(/直接$/,''):source;
           const targets=membersOf(send?send[2]:action![3]);
           const group=membersOf(actor.replace(/(?:分别|都|均)$/,''));
           const distributed=group.length>1?/(?:分别|都|均)$/.test(actor):targets.length>1&&actor.endsWith('分别');
           const actors=distributed?group:[actor];
-          const verb=send?send[3]:action![2];
           if(actors.length>1&&targets.length>1)return;
           if(group.length>1&&!distributed)return;
-          if(targets.length>1&&!distributed&&!/^(依赖|调用|引用)$/.test(verb))return;
+          if(targets.length>1&&!distributed&&!dependency)return;
           for(const source of actors)for(const target of targets)link(source,target,verb);
         }
       }else if(kind==='tree'&&caption){

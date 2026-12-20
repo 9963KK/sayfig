@@ -1,10 +1,11 @@
 import {readingPair} from './reading-pair.mjs';
 import {mountMessage,materialBlock,planReading,readingView,readingFromQuestion,readingForms,planReadingFollowUp} from '../../dist/chat.js';
 import {motifOf} from '../../dist/material.js';
-import {materials,samplesBySubject,readingPrompt,readingScene,readingRoute} from './readings.mjs';
+import {checks,materials,samplesBySubject,readingPrompt,readingScene,readingRoute} from './readings.mjs';
 
 export function mountReadingTrial(parent,subject,{current,scene,onScene}={}){
   const sample=materials[subject], other=samplesBySubject[subject];
+  const check=checks[subject];
   const root=parent.attachShadow({mode:'open'});
   function add(parent,tag,text){
     const n=document.createElement(tag);
@@ -51,7 +52,9 @@ export function mountReadingTrial(parent,subject,{current,scene,onScene}={}){
   const button=(el,text,run)=>{const b=add(el,'button',text);b.type='button';b.onclick=run;return b};
   const sources=line();
   sources.role='group';sources.ariaLabel='选择原文';
-  const presets=[...(current?[{name:'本轮原文',text:current.block.items.map(r=>r.text).join('\n'),original:true}]:[]),sample,other];
+  const examples=subject==='passage'?[check,...(scene&&!scene.startsWith('check-')?[sample,other]:[])]:
+    [sample,other,...(check?[check]:[])];
+  const presets=[...(current?[{name:'本轮原文',text:current.block.items.map(r=>r.text).join('\n'),original:true}]:[]),...examples];
   const switches=presets.map(p=>button(sources,p.name,()=>pick(p)));
   const play=button(sources,'逐行播放',()=>stream?pause():start());
   play.className='play';
@@ -125,7 +128,7 @@ export function mountReadingTrial(parent,subject,{current,scene,onScene}={}){
     pair.update(block);
     firstLook(masked,false);
     if(!source.original&&!history.length&&!dirty&&p)
-      onScene?.(readingScene(p,source===other)+pair.suffix());
+      onScene?.((source===check?'check-':'')+readingScene(p,source===other)+pair.suffix());
   }
   function show(next,note){
     pause();
@@ -143,10 +146,12 @@ export function mountReadingTrial(parent,subject,{current,scene,onScene}={}){
   }
   function pick(p,route){
     pause();source=p;history=[];dirty=false;
+    if(p===check)route=route?.replace(/^check-/,'');
     pair.route(route);
     switches.forEach((b,i)=>b.ariaPressed=String(presets[i]===p));
     const base=p.original?{...current.block,...current.reading}:materialBlock({subject,text:p.text,requirements:p.requirements,
-      ...(subject==='passage'?{lens:'echo',motif:p===other?'风':'灯'}:{})});
+      ...(p===check?(subject==='passage'?{lens:'source',motif:'登记'}:{lens:subject==='options'?'gaps':'venue'}):
+        subject==='passage'?{lens:'echo',motif:p===other?'风':'灯'}:{})});
     let next=base;
     if(route&&!p.original){
       const view=readingRoute(route,planReading(base));
@@ -247,7 +252,7 @@ export function mountReadingTrial(parent,subject,{current,scene,onScene}={}){
     }
     return {text};
   }
-  const chosen=scene?scene.startsWith('alt-')?other:sample:presets[0];
+  const chosen=scene?scene.startsWith('check-')&&check?check:scene.startsWith('alt-')?other:sample:presets[0];
   pick(chosen,scene);
   return {draft,pause,destroy(){pause();pair.destroy();message?.destroy()},get personal(){return !!source.original}};
 }

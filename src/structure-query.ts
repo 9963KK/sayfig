@@ -1,4 +1,4 @@
-import { hasDirectedCycle, readStructure, structureLines, type Structure, type StructureKind } from './structure.js';
+import { dependencyQuery, hasDirectedCycle, readStructure, structureLines, type Structure, type StructureKind } from './structure.js';
 import { validateSpec } from './tool.js';
 import type { BlockSpec, BoardSpec } from './types.js';
 
@@ -43,16 +43,10 @@ function parse({kind,nodes,edges,sharedParents}:Structure,s:string):Query|undefi
     if(after||before)return {mode:after?'out':'in',first:(after??before)![1]};
   }
   if(kind==='network'){
-    const upstream=q.match(/^(?:谁|哪些(?:服务|组件|模块|节点|资料))直接(?:或|和|以及|、)间接(依赖|调用|引用)(.+)$/);
-    const downstream=q.match(/^(.+?)直接(?:或|和|以及|、)间接(依赖|调用|引用)(?:谁|什么|哪些(?:服务|组件|模块|节点|资料)?)$/);
-    if(upstream)return {mode:'in',first:upstream[2],label:upstream[1],recursive:true};
-    if(downstream)return {mode:'out',first:downstream[1],label:downstream[2],recursive:true};
+    const dependency=dependencyQuery(q);
+    if(dependency)return dependency;
     const incoming=q.match(/^谁(?:向|给)(.+?)(投稿|交图|反馈|交稿|汇报|供稿|供货)$/);
     if(incoming)return {mode:'in',first:incoming[1],label:incoming[2]};
-    const usedBy=q.match(/^(?:谁|哪些(?:服务|组件|模块|节点|资料))(?:直接)?(依赖|调用|引用)(.+)$/);
-    if(usedBy)return {mode:'in',first:usedBy[2],label:usedBy[1]};
-    const uses=q.match(/^(.+?)(?:直接)?(依赖|调用|引用)(?:谁|什么|哪些(?:服务|组件|模块|节点|资料)?)$/);
-    if(uses)return {mode:'out',first:uses[1],label:uses[2]};
     const partners=q.match(/^谁(?:与|和|跟)(.+?)(合作|协作|配合|合著|搭档)$/)||
       q.match(/^(.+?)(?:与|和|跟)谁(合作|协作|配合|合著|搭档)$/);
     if(partners)return {mode:'near',first:partners[1],label:partners[2]};

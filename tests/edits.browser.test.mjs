@@ -2616,3 +2616,188 @@ test('a paired reading links only corresponding source rows, streams together, e
   assert.ok((await both.nth(1).locator('output').innerText()).includes('河岸'));
   assert.equal(questions.length,0);
 });
+
+test('overlap marks preserve time, compact axis labels and simultaneous absence and uncertainty on seven widths',async t=>{
+  const {p}=await joinedChat(t);
+  await p.emulateMedia({colorScheme:'dark'});
+  await p.goto(chatUrl+'features/#read-schedule/check-venue-overprint-forms');
+  const section=p.locator('#read-schedule');
+  await section.locator('.sf-reading').nth(1).waitFor();
+  await p.evaluate(()=>document.fonts.ready);
+  const metrics=await p.evaluate(()=>{
+    const holder=document.createElement('div');
+    holder.style='position:absolute;inset:0 auto auto 0;--offset:114px';
+    const board=document.createElement('gen-board');
+    document.body.append(holder);
+    holder.append(board);
+    board.setAttribute('data-first-look','');
+    const rect=el=>el.getBoundingClientRect();
+    const render=block=>{
+      board.update({blocks:[block]},{final:true});
+      return board.shadowRoot.querySelector('.sf-reading');
+    };
+    let verified=0,marked=0,options=0;
+    for(const width of [276,320,382,534,590,772,878]){
+      holder.style.width=width+'px';
+      for(const form of ['overprint','timetable'])for(const mins of [0,1,3,5,15,30]){
+        const start=mins?'08:'+String(60-mins).padStart(2,'0'):'09:00';
+        const texts=['早读 08:00–09:00 在大厅，雨天移到小厅。','签售 '+start+'–10:00 在小厅，雨天照常。','观影 19:00–21:00 在小厅，雨天取消。'];
+        const fig=render({type:'reading',subject:'schedule',lens:'venue',form,items:texts.map(text=>({text}))});
+        const trace=width+' / '+form+' / '+mins;
+        const vet=(ok,issue)=>{if(!ok)throw Error(trace+' '+issue)};
+        const horizontal=form==='overprint',pos=horizontal?'left':'top',size=horizontal?'width':'height';
+        const rails=Array.from(fig.querySelectorAll('.rd-rail'));
+        const axis=rect(fig.querySelector('.rd-axis'));
+        const times=[...fig.querySelectorAll('.rd-axis time')].map(rect).filter(t=>t.width>0);
+        vet(times.length>=2&&times.every(t=>t.left>axis.left-1&&t.right<axis.right+1&&
+          (!horizontal?t.right<rect(rails[0]).left:true)),'axis overlap');
+        vet(times.slice(1).every((t,i)=>t[pos]>=times[i][pos]+times[i][size]-1),'tick overlap');
+        const stripes=Array.from(fig.querySelectorAll('[data-shared]'));
+        const markers=Array.from(fig.querySelectorAll('[data-short]'));
+        vet(stripes.length===(mins?2:0),'interval count');
+        vet(fig.querySelector('h3').innerText.includes('下雨'),'wet venue title');
+        if(!mins){vet(markers.length===0,'false positive');continue}
+        vet(markers.length===0||markers.length===2,'mark count');
+        for(const el of stripes){
+          const stripe=rect(el),rail=rect(el.parentElement),cue=el.parentElement.querySelector('[data-short]');
+          vet(Math.abs(stripe[size]-rail[size]*mins/780)<.1,'width');
+          vet(Math.abs(stripe[pos]-rail[pos]-rail[size]*(60-mins)/780)<.1,'start');
+          vet(stripe[size]>=3||cue,'small stripe without marker');
+          if(cue){
+            const c=rect(cue),style=getComputedStyle(cue);
+            vet(c.width>=10&&c.height>=10&&style.visibility==='visible'&&style.opacity!=='0','cue invisible');
+            vet(Math.abs(c[pos]+c[size]/2-stripe[pos]-stripe[size]/2)<1,'cue not centered');
+          }
+        }
+        verified++;
+        if(markers.length)marked++;
+      }
+      for(const form of ['matrix','doors']){
+        const texts=['甲馆：没有投影，白板待确认。','乙馆：有白板和投影。','丙馆：有投影，没有白板。'];
+        const fig=render({type:'reading',subject:'options',form,lens:'gaps',requirements:['投影','白板'],items:texts.map(text=>({text}))});
+        const glyphs=Array.from(fig.querySelectorAll('[data-record="0"] .rd-status'));
+        if(glyphs.map(x=>x.dataset.state).join()!=='absent,unknown'||!glyphs.every(x=>rect(x.querySelector('i')).width>10))
+          throw Error(width+' / '+form+' masked the unknown condition');
+        options++;
+      }
+    }
+    holder.remove();
+    return {verified,marked,options};
+  });
+  assert.deepEqual(metrics,{verified:70,marked:56,options:14});
+  const contrast=await section.locator('[data-reading-controls] button[data-form]').first().evaluate(el=>{
+    const l=color=>{
+      const [r,g,b]=color.match(/\d+/g).map(x=>Number(x)/255).map(v=>v<=.04045?v/12.92:((v+.055)/1.055)**2.4);
+      return .2126*r+.7152*g+.0722*b;
+    };
+    return (l(getComputedStyle(document.body).backgroundColor)+.05)/(l(getComputedStyle(el).color)+.05);
+  });
+  assert.ok(contrast>4.5,String(contrast));
+});
+
+test('catalog compares the same real drawings on small screens and pauses on closing chat without touching its draft',async t=>{
+  const {p,questions}=await joinedChat(t);
+  await p.goto(chatUrl);
+  await p.fill('#input','请保留这条草稿。');
+  await p.click('header [data-catalog]');
+  const catalog=p.locator('#feature-dialog');
+  const source=catalog.locator('#map-network');
+  await source.locator('summary').first().click();
+  await source.getByRole('button',{name:'试读同类题'}).click();
+  const quiz=catalog.locator('#evaluation');
+  const pair=quiz.locator('.pair');
+  await pair.waitFor();
+  assert.equal(await quiz.locator('nav [aria-pressed=true]').textContent(),'看依赖');
+  const {evaluations}=await import('../demo/catalog/evaluation-sets.mjs');
+  for(const width of [320,1280]){
+    await p.setViewportSize({width,height:912});
+    for(const set of Object.values(evaluations)){
+      await quiz.locator('[data-task='+set.task+']').click();
+      await pair.locator('gen-board').nth(1).waitFor();
+      const views=await pair.locator('gen-board').evaluateAll(boards=>boards.map(b=>{
+        const r=b.shadowRoot;
+        const img=r.querySelector('.sf-reading,.sf-structure')??r.querySelector('.block[data-edition]');
+        const bb=img.getBoundingClientRect();
+        return {width:bb.width,right:bb.right,form:img.dataset.form??img.dataset.edition??img.dataset.drawing,
+          inert:b.inert,labels:r.querySelector('figcaption strong')?.getBoundingClientRect().height??0};
+      }));
+      assert.deepEqual(views.map(x=>x.form),set.forms);
+      assert.ok(views.every(v=>v.width>160&&v.right<=width+1&&v.inert&&v.labels===0),JSON.stringify({width,views,task:set.task}));
+      assert.equal(await quiz.locator('.frame').evaluate(n=>n.scrollWidth>n.clientWidth+1),false,set.task);
+    }
+  }
+  await quiz.getByRole('button',{name:'开始试读'}).click();
+  const current=await quiz.locator('[data-case]').getAttribute('data-case');
+  await catalog.locator('.close-catalog').click();
+  assert.equal(await p.inputValue('#input'),'请保留这条草稿。');
+  await p.click('header [data-catalog]');
+  await quiz.getByRole('button',{name:'继续试读'}).click();
+  assert.equal(await quiz.locator('[data-case]').getAttribute('data-case'),current);
+  await quiz.getByRole('button',{name:'看不出来'}).click();
+  await quiz.getByRole('button',{name:'暂停'}).click();
+  await quiz.getByRole('button',{name:'结束并查看记录'}).click();
+  assert.match(await quiz.locator('h3').first().textContent(),/结束/);
+  assert.equal(await quiz.locator('.review-line').count(),1);
+  assert.equal(questions.length,0);
+  assert.deepEqual(await p.evaluate(()=>Object.keys(localStorage).filter(x=>/evaluation/.test(x))),[]);
+});
+
+test('blind judgement, preference and a new confirmation are independently scored and only exported on request',async t=>{
+  const {p,questions}=await joinedChat(t);
+  const {evaluations:{options:set}}=await import('../demo/catalog/evaluation-sets.mjs');
+  const {evaluate}=await import('sayfig');
+  await p.goto(chatUrl+'features/#evaluation/options');
+  const host=p.locator('#evaluation'),frame=host.locator('.frame');
+  const action=name=>host.getByRole('button',{name,exact:true}).click();
+  await action('开始试读');
+  const order=[],orderPairs=[];
+  let missed;
+  for(let i=0;i<9;i++){
+    const id=await frame.getAttribute('data-case');
+    const item=set.items.find(x=>x.id===id);
+    assert.ok(item);
+    assert.ok(!order.includes(id));
+    order.push(id);
+    const kind=await frame.getAttribute('data-kind');
+    if(kind==='compare'){
+      const forms=await frame.locator('.sf-reading').evaluateAll(figs=>figs.map(f=>f.dataset.form));
+      orderPairs.push(forms);
+      for(const f of set.forms)assert.ok(!(await frame.innerText()).includes(set.labels[f]));
+      assert.equal(await frame.locator('figcaption:visible').count(),0);
+      await action('留白');
+      await action(forms[0]==='doors'?'选甲':'选乙');
+    }else{
+      assert.equal(kind,i===8?'check':'read');
+      assert.equal(await frame.locator('figcaption strong:visible').count(),0);
+      assert.equal(await frame.locator('gen-board:not([inert])').count(),0);
+      if(i===8){
+        assert.equal(id,set.items[8].id);
+        assert.equal(await frame.locator('.sf-reading').getAttribute('data-form'),'doors');
+      }
+      if(!missed&&await frame.locator('[data-form=matrix]').count()){
+        missed=item;
+        await action('看不出来');
+      }else await action(item.answer);
+    }
+  }
+  assert.deepEqual(orderPairs[0],orderPairs[1].reverse());
+  assert.match(await frame.locator('h3').first().innerText(),/试用门廊剪纸/);
+  assert.ok((await frame.locator('.revisit').innerText()).includes(missed.question));
+  assert.deepEqual(await frame.locator('.revisit .sf-reading').evaluateAll(list=>list.map(f=>f.dataset.form)),['matrix','doors']);
+  assert.equal(await frame.locator('.review-line').count(),6);
+  await frame.locator('.review-line summary').first().click();
+  await frame.locator('.review-line .pair .sf-reading').nth(1).waitFor();
+  assert.deepEqual(await frame.locator('.review-line .pair .sf-reading').evaluateAll(list=>list.map(f=>f.dataset.form)),set.forms);
+  assert.ok((await frame.locator('.review-line').first().innerText()).includes(set.items.find(i=>i.id===order[0]).proof));
+  const file=p.waitForEvent('download');
+  await action('导出记录');
+  const data=JSON.parse(await readFile(await (await file).path(),'utf8'));
+  assert.deepEqual(Object.keys(data),['session','report']);
+  assert.deepEqual(JSON.parse(JSON.stringify(evaluate(set,data.session))),data.report);
+  assert.equal(data.report.recommendation,'doors');
+  assert.ok(data.report.rows.every(r=>r.match===(r.id!==missed.id)&&Number.isInteger(r.ms)));
+  assert.deepEqual(data.report.votes.map(v=>v.reasons),[['space'],['space']]);
+  assert.equal(questions.length,0);
+  assert.deepEqual(await p.evaluate(()=>[Object.keys(sessionStorage),Object.keys(localStorage)]),[[],[]]);
+  assert.equal(p.url(),chatUrl+'features/#evaluation/options');
+});

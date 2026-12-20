@@ -4,9 +4,16 @@
 
 让模型按顺序输出结构化 JSON。浏览器在 JSON 尚未完整时先显示已知字段，随后局部更新 DOM。使用 Web Component 和 Shadow DOM，支持原生页面与组件框架。服务端可单独使用主入口。
 
+## 本地读图与审美比较
+
+从 `sayfig` 或 `sayfig/chat` 引入 `startEvaluation` 和 `evaluate`。题库由接入端提供，按任务记录两种构图和原文的阅读结果，单独征询审美偏好。试读不需要模型。查看[试读方法与接入示例](EVALUATION.zh-CN.md)或[体验六类任务](https://9963kk.github.io/sayfig/features/#evaluation/options)。
+
+- `startEvaluation(set, random?)` 返回顺序已确定的 `EvaluationSession`。用 `evaluate(set, session).next` 获取下一次呈现的题号和画法。
+- 宿主只需追加 `{ choice, ms, reasons? }` 到 `session.responses`。再次运行 `evaluate` 会从题库重算判定，并返回 `rows`、`votes`、`measures` 和单独的 `check`。复核通过后 `recommendation` 才有值，是否采用由宿主决定。
+
 ## 从原文到画面
 
-`reading` 读入逐条原文，适合日程、短文、发言、按条件筛选、相对方位和公告更正。查看[读图指南与接入示例](READING.zh-CN.md)或在[功能清单](https://9963kk.github.io/sayfig/features/#read-passage)里试用。
+`reading` 读入逐条原文，适合日程、短文、发言、按条件筛选、相对方位和公告更正。查看[读图指南与接入示例](READING.zh-CN.md)或在[功能清单](https://9963kk.github.io/sayfig/features/#read-options/check-gaps-doors-forms)里试用。
 
 - `readingFromQuestion(question, answer?)` 识别受支持的中文提问。已知材料种类时可直接用 `materialBlock({subject,text})`。两者在无法核对时都会返回 `undefined`。
 - `planReading(block, view?, live?)` 给出可用重点、构图、选中行与依据。`readingView(plan)` 提取可恢复的选择。`explainReading(plan)` 给出原文概况、阅读问题、图例和推荐理由。`readingEvidence(plan, row)` 返回一条原文和与当前问题直接相关的行号。行号从 0 开始。

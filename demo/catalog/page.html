@@ -6,7 +6,7 @@
 <title>功能清单 · Sayfig 说画</title>
 <link rel="icon" type="image/svg+xml" href="{{FAVICON}}">
 <style>
-:root{--paper:#fffefa;--ink:#191a1d;--soft:#62645e;--rule:#e3e3db;--blue:#182bdd;--red:#ff391c;--green:#049552;--gold:#ffca12;--offset:86px}
+:root{--paper:#fffefa;--ink:#191a1d;--soft:#62645e;--rule:#e3e3db;--blue:#182bdd;--red:#ff391c;--green:#049552;--gold:#ffca12;--offset:86px;--fg:var(--ink);--fg-2:#52554e;--fg-3:#63675f;--bg:var(--paper);--tile:#f5f4ef;--tile-hover:#e5e6de;--line:var(--rule);--link:var(--blue);color-scheme:light}
 *{box-sizing:border-box}
 body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.6 Arial,"PingFang SC","Noto Sans CJK SC","Microsoft YaHei",sans-serif}
 body>main{width:min(91%,1200px);margin:auto}
@@ -77,7 +77,6 @@ summary::-webkit-details-marker{display:none}
 .meta a{color:var(--blue)}
 .box{margin-top:14px;border:1px solid var(--rule);background:white;overflow:hidden}
 gen-board{display:block;--board-padding:22px;--board-gap:20px;--btn:var(--blue)}
-@media(prefers-color-scheme:dark){gen-board{background:#000}}
 .art{--ink:#192f35;--fine:#405954;--stem:#184840;--paper:#f7f3e7;background:var(--paper);container-type:inline-size}
 .art svg{width:100%;height:auto;max-height:440px}
 .art .digit{font-family:Georgia,serif}
@@ -189,6 +188,9 @@ aside button[aria-pressed=true]{background:#eeede7;color:var(--ink)}
 .handoff button.continue{color:var(--ink);background:#f1f1ea}
 .handoff button.continue:hover{background:#e8e8e1}
 .handoff button.continue:after{content:''}
+.handoff button.try-evaluation{font-size:13px;font-weight:500;background:none;color:#245643;padding-inline:4px}
+.handoff button.try-evaluation:hover{text-decoration:underline;text-underline-offset:4px}
+.handoff button.try-evaluation:after{content:' ↓'}
 @media(max-width:420px){.handoff button.continue{font-size:13px;padding:8px 10px}.handoff .continue+span{min-width:100%}}
 .handoff span{color:var(--soft);font-size:13px}
 .handoff textarea{display:block;width:100%;height:86px}

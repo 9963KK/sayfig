@@ -8,14 +8,14 @@ export function catalogMarkdown(version) {
     '<!-- Generated from demo/catalog/data.mjs by npm run demo. -->',
     '# Sayfig 说画 · 功能清单','',
     'v'+version+' · [在线体验](https://9963kk.github.io/sayfig/) · [交互清单](https://9963kk.github.io/sayfig/features/) · [项目首页](../README.md) · [API 手册](API.zh-CN.md) · [下载交互版与源码](https://github.com/9963KK/sayfig/archive/refs/heads/main.zip)','',
-    '在[对话](https://9963kk.github.io/sayfig/)中点「功能清单」，可以比较数据、追踪关系，或把一段话换两种画法。试试[分镜与折扇对读](https://9963kk.github.io/sayfig/features/#read-passage/echo-panels-pair)，点一把扇子核对同一句话。[原文读图指南](READING.zh-CN.md)介绍了六类材料的读法。下载并解压源码后，还能离线打开 `demo/features.html` 预览组件和复制画布 JSON。','',
+    '在[对话](https://9963kk.github.io/sayfig/)中点「功能清单」，可以比较数据、追踪关系，或把一段话换两种画法。试试[核对缺项和待确认项](https://9963kk.github.io/sayfig/features/#read-options/check-gaps-doors-forms)，也可以[比较原文与图形](https://9963kk.github.io/sayfig/features/#evaluation/options)，分别记录判断和审美偏好。[原文读图指南](READING.zh-CN.md)介绍了六类材料的读法。下载并解压源码后，还能离线打开 `demo/features.html` 预览组件和复制画布 JSON。','',
     links.slice(0,4).join(' · '),'',links.slice(4,8).join(' · '),'',links.slice(8).join(' · ')+' · [使用范围](#使用范围)',''
   ];
   for(const section of sections) {
     lines.push('## '+section.name,'',section.note,'');
     for(const row of section.rows) {
       const name=row.source ? '['+row.name+'](../'+row.source+')' : row.name;
-      const trial=['conversation','connections','readings'].includes(section.id)?'　[在清单里试用](https://9963kk.github.io/sayfig/features/#'+row.id+')':'';
+      const trial=['conversation','connections','readings','evaluation'].includes(section.id)?'　[在清单里试用](https://9963kk.github.io/sayfig/features/#'+row.id+')':'';
       const other=section.id==='connections'&&alternatives[row.id.slice(4)];
       const alternate=other?' · ['+other.title+'](https://9963kk.github.io/sayfig/features/#'+row.id+'/'+other.id+')':'';
       const key=row.kind==='art' ? row.key : '`'+row.key+'`';

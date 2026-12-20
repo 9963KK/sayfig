@@ -49,8 +49,11 @@ export const readingCSS=/* css */ `
 .rd-rail{position:relative;height:35px;background:linear-gradient(to bottom,transparent calc(50% - .5px),var(--rd-rule) calc(50% - .5px) calc(50% + .5px),transparent calc(50% + .5px))}
 .rd-rail i{position:absolute;top:0;bottom:0;left:var(--a);width:var(--w);background:var(--color)}
 .rd-rail [data-shared]{background:repeating-linear-gradient(125deg,#ffde7d 0 4px,#132c39 4px 6.5px)}
+.sf-reading .rd-rail [data-short]{display:block;position:absolute;left:var(--mid);top:50%;width:10px;height:10px;box-sizing:border-box;transform:translate(-50%,-50%) rotate(45deg);border:2px solid #132c39;background:#ffda5b;box-shadow:0 0 0 1.5px #fff9e6}
+.sf-reading .rd-upright .rd-rail [data-short]{top:var(--mid);left:50%}
 .rd-rail span{display:grid;place-items:center;font-size:12px;color:var(--rd-muted);height:100%;background:var(--rd-paper)}
-.rd-axis{position:relative;height:26px;margin-left:var(--offset);border-top:1px solid var(--rd-rule)}
+.rd-flat .rd-axis{margin-left:var(--offset)}
+.rd-axis{position:relative;height:26px;border-top:1px solid var(--rd-rule)}
  .rd-axis time{white-space:nowrap;position:absolute;left:var(--a);padding-top:5px;transform:translateX(-50%);font:12px/1.6 ui-monospace,monospace}
 .rd-axis time:first-child{transform:none}
 .rd-axis time:last-child{transform:translateX(-100%)}
@@ -145,7 +148,7 @@ export const readingCSS=/* css */ `
   .rd-band time{margin-left:auto}
   .rd-label{gap:6px}.rd-token{width:23px}
   .rd-flat .rd-rail{height:21px}
-  .rd-axis time{font-size:11px}.rd-axis time:not(:first-child,:last-child){display:none}
+  .rd-axis time{font-size:11px}.rd-flat .rd-axis time:not(:first-child,:last-child){display:none}
   .rd-upright .rd-rail span{font-size:10px}
   .rd-proof .rd-label .rd-token{display:none}
   .rd-proof strong{padding:0}

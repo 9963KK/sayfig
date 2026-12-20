@@ -30,8 +30,11 @@ export function alternativesFigure(p:ReadingPlan){
   const head=`<div class="rd-terms">必须具备 <b>${required.map(esc).join('、')}</b></div>`;
   if(p.form==='doors')return head+`<div class="rd-doors">${options.map((o,i)=>
     `<section ${record(p,i)} data-state="${o.state}">${door(o.state)}
-      <b>${esc(o.name)}</b><strong>${result[o.state]}</strong><p>${esc(o.description)}</p>
-      ${p.lens==='gaps'&&o.checks.some(c=>c.state==='unknown')?'<small>待问 · '+o.checks.filter(c=>c.state==='unknown').map(c=>esc(c.term)).join('、')+'</small>':''}</section>`
+      <b>${esc(o.name)}</b><strong>${result[o.state]}</strong>
+      ${required.length>1?`<div class="rd-door-checks">${o.checks.map(c=>
+        `<div>${glyph(c)}<span>${esc(c.term)}</span></div>`).join('')}</div>`:''}
+      <p>${esc(o.description)}</p>
+      ${p.lens==='gaps'&&required.length===1&&o.checks.some(c=>c.state==='unknown')?'<small>待问 · '+o.checks.filter(c=>c.state==='unknown').map(c=>esc(c.term)).join('、')+'</small>':''}</section>`
   ).join('')}</div>`;
   return head+`<div class="rd-matrix${required.length<=2?' rd-compact':''}" style="--terms:${required.length}">
     <div class="rd-head"><b>选项</b>${required.map(t=>'<b>'+esc(t)+'</b>').join('')}<b class="rd-source-label">原文</b></div>
@@ -48,6 +51,11 @@ export const choiceCSS=`
 .rd-doors section{text-align:center}
 .rd-doors svg{max-width:164px;margin:0 auto 12px}
 .rd-doors b{margin-right:7px}
+.rd-door-checks{display:grid;gap:8px;margin:12px auto;text-align:left;width:fit-content}
+.rd-door-checks>div,.rd-door-checks .rd-status{display:flex;align-items:center;gap:8px;font-size:13px}
+.rd-door-checks .rd-status{font-size:0;gap:0}
+.rd-door-checks span{min-width:0}
+.rd-door-checks i{flex:none}
 .rd-doors [data-state=present] strong{color:#136046}
 .rd-doors [data-state=absent] strong{color:#99351e}
 .rd-doors [data-state=unknown] strong{color:#70522f}
@@ -75,7 +83,9 @@ export const choiceCSS=`
   .rd-doors{grid-template-columns:1fr;gap:17px}
   .rd-doors section{display:grid;grid-template-columns:34% minmax(0,1fr) auto;text-align:left;align-items:baseline;column-gap:7px}
   .rd-doors svg{grid-row:1/4;margin:0;align-self:center}
-  .rd-doors p,.rd-doors section small{grid-column:2/4}
+  .rd-doors p,.rd-doors section small,.rd-door-checks{grid-column:2/4}
+  .rd-door-checks{margin:7px 0;display:flex;flex-wrap:wrap;width:auto;gap:6px 14px}
+  .rd-door-checks>div{gap:4px}
   .rd-doors strong{font-size:14px}
   .rd-matrix .rd-head{display:none}
   .rd-matrix>div{grid-template-columns:1fr}

@@ -1,6 +1,6 @@
 import {bindCatalog} from './catalog.mjs';
 import {takeDraft} from '../catalog/handoff.mjs';
-import {structures} from '../catalog/structures.mjs';
+import {structures,alternatives} from '../catalog/structures.mjs';
 import {graphQuestions} from '../catalog/structure-questions.mjs';
 import {structureButton} from './structure-dialog.mjs';
 import {materialPrompt} from '../catalog/readings.mjs';
@@ -34,7 +34,7 @@ const prompts=[
   ['map-tree','梳理编辑部层级',structures.tree.prompt],
   ['map-network','谁和谁协作',structures.network.prompt],
   ['read-schedule','书展撞场了吗',materialPrompt('schedule')],
-  ['read-passage','读一段短文',materialPrompt('passage')],
+  ['dependencies','查服务依赖',alternatives.network.prompt+'订单服务直接依赖哪些服务？'],
   ['read-voices','找出发言前提',materialPrompt('voices')],
   ['read-options','放映会选址',materialPrompt('options')],
   ['read-directions','找书店的方位',materialPrompt('directions')],
@@ -75,7 +75,7 @@ for(const el of document.querySelectorAll('[data-icon]')) {
   el.insertAdjacentHTML('afterbegin',icon(el.dataset.icon));
   el.title=el.getAttribute('aria-label')??'';
 }
-const firstExamples=new Set(['flowers','map-flow','trend','read-schedule','read-passage','read-voices']);
+const firstExamples=new Set(['flowers','map-flow','trend','read-schedule','read-options','read-voices']);
 for(const [id,label,prompt] of prompts) {
   const el=add($('#prompts'),'button',label,'example');
   el.hidden=!firstExamples.has(id);

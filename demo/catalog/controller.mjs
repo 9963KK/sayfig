@@ -1,3 +1,5 @@
+import {mountEvaluation} from './evaluation.mjs';
+import {evaluationLinks} from './evaluation-sets.mjs';
 import {creativePrompts} from './readings.mjs';
 import {mountReadingTrial} from './reading-trial.mjs';
 import {mountStructureTrial} from './structure-trial.mjs';
@@ -156,7 +158,7 @@ export function mountCatalog(root, {useDraft}={}){
     const conversational=entry.section==='conversation';
     const structural=entry.section==='connections';
     const fromWords=entry.section==='readings';
-    if(!conversational&&!structural&&!fromWords)add(parent,'p',row.detail);
+    if(!conversational&&!structural&&!fromWords&&row.id!=='evaluation')add(parent,'p',row.detail);
     if(row.fields) {
       const fields=add(parent,'div',null,'fields');
       for(const field of row.fields) add(fields,'span',field);
@@ -177,6 +179,10 @@ export function mountCatalog(root, {useDraft}={}){
       });
       entry.trial=trial;
       stop=()=>trial?.pause?.();
+    }
+    if(row.id==='evaluation'){
+      entry.trial=mountEvaluation(add(parent,'div',null,'try-here'),{scene:entry.scene,onScene});
+      stop=entry.trial.pause;
     }
     if(fromWords){
       const subject=row.id.slice(5);
@@ -253,6 +259,16 @@ export function mountCatalog(root, {useDraft}={}){
           if(!entry.trial.shared){hint.textContent='请先停止播放、显示数字并核对记录。';return}
           const error=active.save(sales.edits);
           if(error)hint.textContent=error;
+        };
+      }
+      const task=evaluationLinks[row.id];
+      if(task){
+        const test=add(actions,'button','试读同类题','try-evaluation');
+        test.onclick=()=>{
+          entry.stop?.();
+          const target='#evaluation/'+task;
+          if(!embedded)history.replaceState(history.state,'',target);
+          locate(target);
         };
       }
       const creative=fromWords&&creativePrompts[row.id];

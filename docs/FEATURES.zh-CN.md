@@ -3,13 +3,13 @@
 
 v0.4.0 · [在线体验](https://9963kk.github.io/sayfig/) · [交互清单](https://9963kk.github.io/sayfig/features/) · [项目首页](../README.md) · [API 手册](API.zh-CN.md) · [下载交互版与源码](https://github.com/9963KK/sayfig/archive/refs/heads/main.zip)
 
-在[对话](https://9963kk.github.io/sayfig/)中点「功能清单」，可以比较数据、追踪关系，或把一段话换两种画法。试试[分镜与折扇对读](https://9963kk.github.io/sayfig/features/#read-passage/echo-panels-pair)，点一把扇子核对同一句话。[原文读图指南](READING.zh-CN.md)介绍了六类材料的读法。下载并解压源码后，还能离线打开 `demo/features.html` 预览组件和复制画布 JSON。
+在[对话](https://9963kk.github.io/sayfig/)中点「功能清单」，可以比较数据、追踪关系，或把一段话换两种画法。试试[核对缺项和待确认项](https://9963kk.github.io/sayfig/features/#read-options/check-gaps-doors-forms)，也可以[比较原文与图形](https://9963kk.github.io/sayfig/features/#evaluation/options)，分别记录判断和审美偏好。[原文读图指南](READING.zh-CN.md)介绍了六类材料的读法。下载并解压源码后，还能离线打开 `demo/features.html` 预览组件和复制画布 JSON。
 
-[数值与时间 4](#数值与时间) · [流程、层级与关系 3](#流程层级与关系) · [从原文到画面 6](#从原文到画面) · [艺术构图示例 3](#艺术构图示例)
+[数值与时间 4](#数值与时间) · [流程、层级与关系 3](#流程层级与关系) · [从原文到画面 6](#从原文到画面) · [读图与审美 1](#读图与审美)
 
-[数据图表 8](#数据图表) · [图文与交互 10](#图文与交互) · [结构与流程 6](#结构与流程) · [页面版式 4](#页面版式)
+[艺术构图示例 3](#艺术构图示例) · [数据图表 8](#数据图表) · [图文与交互 10](#图文与交互) · [结构与流程 6](#结构与流程)
 
-[外观主题 5](#外观主题) · [实时渲染 7](#实时渲染) · [数据与编辑 8](#数据与编辑) · [快照与历史 3](#快照与历史) · [模型与工具 7](#模型与工具) · [应用接入与扩展 8](#应用接入与扩展) · [使用范围](#使用范围)
+[页面版式 4](#页面版式) · [外观主题 5](#外观主题) · [实时渲染 7](#实时渲染) · [数据与编辑 8](#数据与编辑) · [快照与历史 3](#快照与历史) · [模型与工具 7](#模型与工具) · [应用接入与扩展 8](#应用接入与扩展) · [使用范围](#使用范围)
 
 ## 数值与时间
 
@@ -56,11 +56,18 @@ v0.4.0 · [在线体验](https://9963kk.github.io/sayfig/) · [交互清单](htt
 - **[下雨时，谁要换场地？](../src/reading.ts)**　`planReading`　读一张书展日程，分清时间重叠、地点变化和共用场地。　[在清单里试用](https://9963kk.github.io/sayfig/features/#read-schedule)<br>
   横向套印或竖排时段保留每场的起止时间。拱门按雨天目的地分组。只有同一时间、同一地点才计为共用，人数和容量要另查。
 
-- **[一句话的长短](../src/reading-figure.ts)**　`materialBlock`　同一段短文，读句子的节奏，也找一盏灯在哪几句出现。　[在清单里试用](https://9963kk.github.io/sayfig/features/#read-passage)<br>
-  一字一印或一字一折，长短能直接比较。分镜和长卷按原词标记位置，字面重复不等于人物情绪。
-
 - **[谁的意见有前提？](../src/material.ts)**　`planReadingFollowUp`　读阅览室的三条发言，分开看愿望、顾虑和附条件的同意。　[在清单里试用](https://9963kk.github.io/sayfig/features/#read-voices)<br>
   同一位发言人沿用同一剪影。页边批注只标出能在原话里找到的条件，保留发言顺序。能看出哪些话有前提，无法据此判定方案是否通过。
+
+- **[按原词校对文字](../src/reading-figure.ts)**　`materialBlock`　打开入场通知，查一查「登记」写在哪几句。　[在清单里试用](https://9963kk.github.io/sayfig/features/#read-passage)<br>
+  默认保留原文。按需查找原词或比较字数，计数不代表重要性。
+
+## 读图与审美
+
+先看能不能判断对，再看喜欢哪种画法。可以直接读原文。
+
+- **[换种构图，更好读吗？](../src/evaluation.ts)**　`evaluate`　拿原文和两种画法做一次比较。　[在清单里试用](https://9963kk.github.io/sayfig/features/#evaluation)<br>
+  可试排期、条件、流程、归属、依赖和数值增减。只用内置题目。结果留在本页，不影响聊天。
 
 ## 艺术构图示例
 
@@ -140,7 +147,7 @@ v0.4.0 · [在线体验](https://9963kk.github.io/sayfig/) · [交互清单](htt
   必填 items。items 1–8 项，每项需 title。
 
 - **原文与读法**　`reading`　按日程、短文、发言、选项、方位或更正记录逐条核对。<br>
-  subject 决定如何核对原文，lens 选择重点，form 选择支持这一重点的构图。这里展示节奏的折扇谱。<br>
+  subject 决定如何核对原文，lens 选择重点，form 选择支持这一重点的构图。这里用矩阵检查场馆设备。<br>
   必填 subject、items。可选 origin、lens、form、motif、anchor、emphasis、requirements。requirements 1–4 项。items 2–12 项，每项需 text。
 
 - **引文**　`quote`　保留原话，标明出处和原文链接。<br>

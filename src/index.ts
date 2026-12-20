@@ -41,3 +41,7 @@ export { planReading, alternateReading, readingForms, readingLenses, readEvent, 
 export { materialBlock, readingFromQuestion, readingDraft, planReadingFollowUp, type MaterialInput,
   type ReadingMatch, type ReadingFollowUp } from './material.js';
 export { planStructureQuery, type StructureTrace, type StructureQueryPlan } from './structure-query.js';
+
+export { startEvaluation, evaluate, aestheticReasons, type AestheticReason, type EvaluationSet,
+  type EvaluationStep, type EvaluationResponse, type EvaluationSession, type EvaluationOutcome,
+  type EvaluationMeasure, type EvaluationReport } from './evaluation.js';
