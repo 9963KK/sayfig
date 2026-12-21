@@ -6,19 +6,18 @@ import { alternativesFigure } from './reading-choice-figure.js';
 import { record } from './reading-evidence.js';
 import type { GenComponent } from './types.js';
 import { esc } from './text.js';
-import { eventMark, paint, profile, paperFan, echoPanel, echoScroll } from './reading-marks.js';
+import { paint, profile, paperFan, echoPanel, echoScroll } from './reading-marks.js';
 import { planReading, readingForms, readingLenses, subjects, lineLimit, readingLimit, intervalLabel, rainPlace,
   shortOverlap, clockTime, isGlyph, type ReadingPlan, type ScheduleEvent } from './reading.js';
 
 const pct=(n:number,total:number)=>Number((100*n/total).toFixed(5))+'%';
-const icon=(e:ScheduleEvent,i:number)=>`<span class="rd-token">${eventMark(e.name,i)}</span>`;
 const time=(e:ScheduleEvent)=>`<time>${intervalLabel(e)}</time>`;
 const rainLabel=(e:ScheduleEvent)=>e.rain==='cancel'?'取消':e.rain==='stay'?'照常':
   e.rain==='move'?'移到'+e.destination:e.rain==='unknown'?'待确认':'原文未写';
-function label(p:ReadingPlan,e:ScheduleEvent,i:number){
-  const place=p.lens==='venue'||p.lens==='originalVenue'?(p.rain?rainPlace(e):e.place):e.place;
-  const status=place??(p.rain&&e.rain==='cancel'?'已取消':p.lens==='venue'||p.lens==='originalVenue'?'地点待确认':'');
-  return `<div class="rd-label">${icon(e,i)}<div><b>${esc(e.name)}</b>
+function label(p:ReadingPlan,e:ScheduleEvent){
+  const place=p.rain?rainPlace(e):e.place;
+  const status=place??(p.rain&&e.rain==='cancel'?'已取消':p.lens==='wetOverlap'&&(!e.rain||e.rain==='unknown')?'安排待确认':p.lens==='venue'||p.lens==='originalVenue'?'地点待确认':'');
+  return `<div class="rd-label"><div><b>${esc(e.name)}</b>
     ${status?'<span>'+esc(status)+'</span>':''}${time(e)}</div></div>`;
 }
 
@@ -43,10 +42,10 @@ function schedule(p:ReadingPlan,live:boolean){
         `<em data-short="" style="--mid:${pct((s.start+s.end)/2-lo,span)}"></em>`).join('')}
       ${absent?'<span>'+(cancel?'取消':'待确认')+'</span>':''}
       ${vertical?'<b>'+(i+1)+'</b>':''}</div>`;
-    return vertical?bar:`<div class="rd-band" ${record(p,i)}>${label(p,e,i)}${bar}</div>`;
+    return vertical?bar:`<div class="rd-band" ${record(p,i)}>${label(p,e)}${bar}</div>`;
   }).join('');
   const plot=vertical?`<div class="rd-upright" style="--count:${events.length}">${axis}${slots}</div>
-    <div class="rd-columns">${events.map((e,i)=>`<div ${record(p,i)}><i style="background:${paint(i)}">${i+1}</i>${label(p,e,i)}</div>`).join('')}</div>`:
+    <div class="rd-columns">${events.map((e,i)=>`<div ${record(p,i)}><i style="background:${paint(i)}">${i+1}</i>${label(p,e)}</div>`).join('')}</div>`:
     `<div class="rd-flat">${slots}${axis}</div>`;
   const details=!live&&spans.length?`<div class="rd-notes">${spans.map(s=>
     `<div data-span=""><b>${intervalLabel(s)} <small>${s.end-s.start} 分钟</small></b>
@@ -56,24 +55,27 @@ function schedule(p:ReadingPlan,live:boolean){
 
 function rain(p:ReadingPlan){
   const events=p.events!;
-  if(p.form==='proof')return `<div class="rd-proof">${events.map((e,i)=>
-    `<div ${record(p,i)}>${label(p,e,i)}<span aria-hidden="true">${e.rain==='stay'?'＝':e.rain==='cancel'?'×':e.rain==='move'?'→':'…'}</span>
-    <strong>${esc(rainLabel(e))}</strong></div>`).join('')}</div>`;
+  const row=(i:number)=>{
+    const e=events[i],state=e.rain??'unknown';
+    const mark={stay:'＝',move:'→',cancel:'×',unknown:'?'}[state];
+    return `<div ${record(p,i)} data-change="${state}">
+      <div class="rd-original"><b>${esc(e.name)}</b>${time(e)}</div>
+      <div class="rd-delta"><span>${esc(e.place??'地点未注明')}</span>
+        <i aria-hidden="true">${mark}</i><strong>${esc(rainLabel(e))}</strong></div>
+    </div>`;
+  };
+  if(p.form==='proof')return `<div class="rd-proof">${events.map((_,i)=>row(i)).join('')}</div>`;
+  // Keep the original "arcade" id for saved conversations. A shared
+  // destination gets one heading, the source and result stay on the same row.
   const groups=new Map<string,{title:string;rows:number[]}>();
   events.forEach((e,i)=>{
-    const place=rainPlace(e), title=place??(e.rain==='cancel'?'取消':e.rain==='stay'?'原地照常':'未确认');
+    const place=rainPlace(e),title=place??(e.rain==='cancel'?'取消':e.rain==='stay'?'原地照常':'待确认');
     const key=place?'to:'+place:'status:'+title;
     if(!groups.has(key))groups.set(key,{title,rows:[]});
     groups.get(key)!.rows.push(i);
   });
-  return `<div class="rd-arcade">${Array.from(groups.values(),g=>`<section style="--size:${g.rows.length}">
-    <h4>${esc(g.title)}</h4><div>${g.rows.map(i=>{
-      const e=events[i], known=!!e.rain&&e.rain!=='unknown', cancel=e.rain==='cancel';
-      return `<div ${record(p,i)} data-change="${e.rain??'unknown'}" class="${cancel?'rd-off':known?'':'rd-unknown'}">
-        <div class="rd-arch"><span>${eventMark(e.name,i,cancel)}</span></div>
-        <b>${esc(e.name)}</b><span>${esc(e.rain==='move'&&e.place?'从'+e.place+'移入':rainLabel(e))}</span>${time(e)}
-      </div>`;
-    }).join('')}</div></section>`).join('')}</div>`;
+  return `<div class="rd-arcade">${Array.from(groups.values(),g=>`<section>
+    <h4>${esc(g.title)}</h4><div>${g.rows.map(row).join('')}</div></section>`).join('')}</div>`;
 }
 
 function marked(line:string,key:string){
@@ -145,6 +147,7 @@ export const readingComponent:GenComponent={
     origin:{type:'string',enum:['draft']},subject:{type:'string',enum:[...subjects]},lens:{type:'string',enum:Object.keys(readingLenses)},
     form:{type:'string',enum:Object.keys(readingForms)},motif:{type:'string',minLength:1,maxLength:12},
     anchor:{type:'string',minLength:1,maxLength:18},emphasis:{type:'string',enum:['shortest','longest']},
+    change:{type:'string',enum:['move','cancel','stay','unknown']},
     requirements:{type:'array',minItems:1,maxItems:requirementLimit,items:{type:'string',minLength:1,maxLength:16}},
     items:{type:'array',minItems:2,maxItems:readingLimit,items:{type:'object',required:['text'],additionalProperties:false,
       properties:{text:{type:'string',minLength:1,maxLength:lineLimit}}}}

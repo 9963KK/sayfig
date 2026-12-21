@@ -80,7 +80,7 @@ const taskWords=[
   /^(?:两个版本|新旧版本?|两份|两组|两版|两边|两天|两次|两者|两侧|第一份|第二份|一边|一侧|一份|清单|名单|列表|名册|版本)/u,
   /^(?:哪几[个人项]|哪些|哪个|哪项|哪|谁|成员|项目|功能|名称|名字|条目|内容|部分|人员|人|项)/u,
   /^(?:不一样|不同|区别|差别|差异|异同|对称差|各自|分别|独有|特有|才有|相同|一样|交集|共有|共同|同时|相较于|相比|相对|新增|新加入|多了|多出|保留|包括|包含|出现|列在|支持|参加|来)/u,
-  /^(?:什么|之处|之间|只|仅|在|有|都|还|和|与|比|也|里|中|是|的|了|这|那|把|点|[ ，,])/u
+  /^(?:有何|什么|之处|之间|只|仅|在|有|都|还|和|与|比|也|里|中|是|的|了|这|那|把|点|[ ，,])/u
 ];
 function withinScope(query:string,c:ListComparison){
   let rest=query;
@@ -100,7 +100,7 @@ export function listFocus(query:string,c:ListComparison,follow=false):ListLens|u
   if(follow&&/[、，,]/u.test(q.replace(/^(?:请)?用(?:对生叶谱|套色拱窗)[，,]?/u,'')))return;
   const side=namedSide(q,c);
   const different=/差异|差别|不同|异同|对称差|各自独有|分别有哪些独有|各自多出|只在一(?:侧|边|份)|不一样|区别/u.test(q);
-  const both=/交集|共有|共同|都(?:在|有|来|包含|支持|参加|出现|列出)|相同|一样|同时(?:在|出现在)/u.test(q.replace(/不一样/gu,'不同'));
+  const both=/(?:两版|两个版本|两份清单|两边)(?:都)?保留|交集|共有|共同|都(?:在|有|来|包含|支持|参加|出现|列出)|相同|一样|同时(?:在|出现在)/u.test(q.replace(/不一样/gu,'不同'));
   if(both&&different||side&&(different||both))return;
   if(side)return side;
   if(both)return 'intersection';

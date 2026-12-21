@@ -23,7 +23,7 @@ jobs:
           node-version: 22
       - run: npm ci
       - run: npm run pages
-      - run: node --test tests/identity.test.mjs tests/understand.test.mjs tests/metrics.test.mjs tests/relations.test.mjs tests/answer.test.mjs tests/composition.test.mjs tests/compare.test.mjs tests/followup.test.mjs tests/structure.test.mjs tests/reading.test.mjs tests/lists.test.mjs tests/evaluation.test.mjs tests/visuals.test.mjs
+      - run: node --test tests/identity.test.mjs tests/understand.test.mjs tests/metrics.test.mjs tests/relations.test.mjs tests/answer.test.mjs tests/composition.test.mjs tests/compare.test.mjs tests/followup.test.mjs tests/structure.test.mjs tests/reading.test.mjs tests/goals.test.mjs tests/lists.test.mjs tests/evaluation.test.mjs tests/visuals.test.mjs
       - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
         with:
           path: _site

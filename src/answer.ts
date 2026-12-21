@@ -1,5 +1,6 @@
-import { planReading } from './reading.js';
-import { readingFromQuestion, readingDraft, requestedForm } from './material.js';
+import {structureGoal} from './structure-query.js';
+import { planReading, type ReadingBlock } from './reading.js';
+import { inspectReading, requestedReading, readingDraft, requestedForm } from './material.js';
 import { materializePage } from './data.js';
 import { period, readFacts, type Facts } from './facts.js';
 import { calculateMetric, requestedMetric, intervalOf, type Metric, type Interval } from './metrics.js';
@@ -98,11 +99,13 @@ export function planAnswer(spec:BoardSpec, context:AnswerContext, revised=false)
   if (!blocks.length) return {spec};
   if (prefersText(question)) return {spec:asText(spec,blocks),decision:understand({question})};
   if (!metric && !context.interval) {
+    const source=!revised&&!blockId?inspectReading(question):undefined;
+    if(source&&'action' in source)return {spec:asText(spec,blocks),decision:understand({question})};
     const readers=blocks.flatMap((b,i)=>b.type==='reading'&&(!blockId||b.id===blockId)?[i]:[]);
     // A host may return a reading alongside its prose, even if the question
     // already supplied all the records. Use the input verbatim in this one
     // slot. Do not rewrite history, merge two replies or undo an explicit patch.
-    if(!revised&&!blockId&&readers.length<=1&&readingFromQuestion(question)){
+    if(source&&readers.length<=1){
       const decision=understand({question});
       if(decision.action==='render'&&decision.reading){
         if(!readers.length){
@@ -119,14 +122,17 @@ export function planAnswer(spec:BoardSpec, context:AnswerContext, revised=false)
       }
     }
     if(readers.length===1){
-      const index=readers[0],input=blocks[index],reading=planReading(input);
+      const index=readers[0],given=blocks[index];
+      const target=!blockId&&!revised?requestedReading(question,given as ReadingBlock):undefined;
+      if(target&&'action'in target)return {spec:asText(spec,blocks),decision:{action:target.action,intent:target.subject,source:'answer',reason:target.reason}};
+      const input=target?.block??given,reading=planReading(input);
       if(reading){
         const draft=!blockId&&!revised&&readingDraft(question)===reading.subject;
         const form=draft&&requestedForm(question);
         const block:BlockSpec=draft?{...input,origin:'draft',...(form&&reading.forms.includes(form)?{form}:{})}:input;
-        const projection=draft?{...spec,blocks:blocks.map((b,i)=>i===index?block:b)}:spec;
-        return {spec:projection,index,decision:{action:'render',block,reading:draft?planReading(block):reading,intent:reading.subject,
-          source:draft?'answer':'data',reason:reading.summary||reading.guide,selected:reading.selected}};
+        const projection=draft||target?{...spec,blocks:blocks.map((b,i)=>i===index?block:b)}:spec;
+        return {spec:projection,index,decision:{action:'render',block,goal:reading.goal,reading:draft?planReading(block):reading,intent:reading.subject,
+          source:draft||target?'answer':'data',reason:reading.summary||reading.guide,selected:reading.selected}};
       }
     }
   }
@@ -145,11 +151,12 @@ export function planAnswer(spec:BoardSpec, context:AnswerContext, revised=false)
       const correction=declaredLinks(question,block,g);
       if(correction){
         const {block:fixed,notice}=correction;
+        const intent=readStructure(fixed)!.kind;
         return {spec:{...spec,blocks:blocks.map((b,i)=>i===index?fixed:b)},index,notice,
-          decision:{action:'render',block:fixed,intent:readStructure(fixed)!.kind,source:'question',reason:notice}};
+          decision:{action:'render',block:fixed,intent,...structureGoal(intent,fixed,question),source:'question',reason:notice}};
       }
     }
-    if(g)return {spec,index,decision:{action:'render',block,source:'data',intent:g.kind,
+    if(g)return {spec,index,decision:{action:'render',block,source:'data',intent:g.kind,...structureGoal(g.kind,block,revised||blockId?'':question),
       reason:g.caution??(g.kind==='flow'?'沿动作的先后和去向阅读。':g.kind==='tree'?'按归属查看层级。':'查看每对参与者之间的联系。')}};
   }
   const candidates=blocks.flatMap((b,i)=>seriesTypes.has(b.type!) && (!blockId || b.id===blockId) ? [i] : []);
@@ -199,7 +206,10 @@ export function planAnswer(spec:BoardSpec, context:AnswerContext, revised=false)
     // need not be its peak. Preserve captions already supplied by the host.
     const caption=decision.block.focusRows && b.note==null && decision.block.note &&
       ['columns','trend','chart','heatmap'].includes(b.type!) ? {note:decision.block.note} : {};
-    blocks[index]={...b,...focus,...caption};
+    const projected={...b,...focus,...caption};
+    // Row overrides take precedence in every renderer, including PNG.
+    if(!revised&&!blockId&&decision.block.focus&&!decision.block.focusRows)delete projected.focusRows;
+    blocks[index]=projected;
     spec={...spec,blocks};
   }
   if (source) decision.source='question';
@@ -281,9 +291,21 @@ export function keepQuestionPreview(seed:BlockSpec,spec:BoardSpec):BoardSpec|und
 export function previewPlanner(context?:AnswerContext):(spec:BoardSpec)=>BoardSpec {
   if (!context) return spec=>spec;
   const {question,metric,blockId}=context;
-  if (prefersText(question)) return spec=>({blocks:spec.blocks?.filter(b=>b.type==='text')});
+  const sourceIntent=!metric&&!context.interval&&!blockId?inspectReading(question):undefined;
+  if (prefersText(question)||sourceIntent&&'action'in sourceIntent) return spec=>({blocks:spec.blocks?.filter(b=>b.type==='text')});
   const wanted=metric??requestedMetric(question);
-  if (!wanted || wanted==='value' || wanted==='ambiguous') return spec=>spec;
+  if (!wanted || wanted==='value' || wanted==='ambiguous'){
+    if(!question||metric||context.interval||blockId||sourceIntent)return spec=>spec;
+    return spec=>{
+      const blocks=spec.blocks??[];
+      const readers=blocks.filter(b=>b.type==='reading');
+      if(readers.length!==1)return spec;
+      const target=requestedReading(question,readers[0] as ReadingBlock,true);
+      if(!target)return spec;
+      if('action'in target)return {...spec,blocks:blocks.filter(b=>b!==readers[0])};
+      return {...spec,blocks:blocks.map(b=>b===readers[0]?target.block:b)};
+    };
+  }
   const source=readFacts(question);
   return spec=>{
     const blocks=spec.blocks?.slice()??[];

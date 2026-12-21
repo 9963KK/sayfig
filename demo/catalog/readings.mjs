@@ -1,4 +1,9 @@
 // Examples travel through the same prompt and local planner as a user's own text.
+export const meeting={
+  name:'会议室排期',
+  text:'需求评审 09:00–10:00 在松厅。\n接口联调 09:20–10:20 在竹厅。\n版本复盘 09:45–10:30 在松厅。',
+  task:'哪两场同时使用同一间会议室？',example:'把版本复盘改到10:00–10:45'
+};
 export const materials={
   lists:{
     name:'新旧版功能',
@@ -14,7 +19,7 @@ export const materials={
   directions:{
     name:'广场与书店',
     text:'书店在广场东侧。\n戏院在书店北侧。\n河岸在广场西侧。',
-    task:'按方位标出这些地方，保留没告诉你的距离。',example:'以书店为参照，看周围的方位。',hint:'一行写一对地点和方位，例如「教室在食堂北侧」。只画方向。'
+    task:'按方位标出这些地方，不推断距离。',example:'以书店为参照，看周围的方位。',hint:'一行写一对地点和方位，例如「教室在食堂北侧」。只画方向。'
   },
   options:{
     name:'放映会选址',
@@ -56,8 +61,8 @@ export const samplesBySubject={
 const readingTasks={
   difference:'两份清单有哪些不同？',intersection:'两份清单的交集是什么？',
   firstOnly:'哪些只在第一份清单里？',secondOnly:'哪些只在第二份清单里？',
-  current:'更正后按哪天安排？',history:'请逐条核对更正记录。',bearings:'按方位展示每一对地点。',around:'换个参照点看方位。',eligible:'哪些选项满足全部条件？',gaps:'哪些条件还需要确认？',
-  originalVenue:'原计划中哪些活动共用场地？',overlap:'哪些活动的时间重叠？',rain:'如果下雨，哪些活动要改？',venue:'哪些活动同时共用场地？',
+  current:'更正后按哪天安排？',history:'请逐条核对更正记录。',bearings:'按方位展示每一对地点。',around:'换个参照点看方位。',eligible:'哪些选项满足全部条件？',absent:'哪些选项明确有缺项？',gaps:'哪些条件还需要确认？',
+  originalVenue:'原计划中哪些活动共用场地？',overlap:'哪些活动的时间重叠？',wetOverlap:'下雨后哪些活动时间重叠？',rain:'如果下雨，哪些活动要改？',venue:'哪些活动同时共用场地？',
   rhythm:'这段话的节奏有什么变化？',voices:'各方分别说了什么？',conditions:'谁附带了条件？'
 };
 export const materialPrompt=(subject)=>materials[subject].text+'\n'+materials[subject].task;
@@ -71,7 +76,7 @@ export function readingPrompt(p,forms){
     p.lens==='rhythm'&&p.emphasis?(p.emphasis==='longest'?'哪一句最长？':'哪一句最短？'):
     p.lens==='around'?'以'+p.directions.anchor+'为参照，标出方位。':
     p.lens==='echo'?'「'+p.motif+'」在哪几句出现？':
-    p.lens==='venue'&&p.rain?'下雨后，哪些活动同时共用场地？':readingTasks[p.lens];
+    p.change?p.goal.question:p.lens==='venue'&&p.rain?'下雨后，哪些活动同时共用场地？':readingTasks[p.lens];
   const form=p.forms.length>1?'用'+forms[p.form]+'，':'';
   const details=(p.requirements?'必须有'+p.requirements.join('、')+'，':'')+
     (p.motif&&p.lens!=='echo'?'保留原词「'+p.motif+'」，':'');
@@ -80,7 +85,7 @@ export function readingPrompt(p,forms){
 
 export function readingScene(p,alternate){
   const index=p.lens==='around'?p.directions.names.indexOf(p.directions.anchor):0;
-  return (alternate?'alt-':'')+p.lens.toLowerCase()+'-'+p.form+(index>0?'-p'+index:p.lens==='rhythm'&&p.emphasis?'-'+p.emphasis:'');
+  return (alternate?'alt-':'')+p.lens.toLowerCase()+'-'+p.form+(p.change?'-'+p.change:index>0?'-p'+index:p.lens==='rhythm'&&p.emphasis?'-'+p.emphasis:'');
 }
 export function readingRoute(scene,p){
   const [name,form,pin]=scene.replace(/^alt-/,'').split('-');
@@ -88,10 +93,11 @@ export function readingRoute(scene,p){
   if(!lens||!form)return;
   const anchor=lens==='around'&&/^p\d+$/.test(pin)?p.directions.names[Number(pin.slice(1))]:undefined;
   const emphasis=lens==='rhythm'&&['longest','shortest'].includes(pin)?pin:undefined;
-  return {lens,form,...(anchor?{anchor}:{}),...(emphasis?{emphasis}:{})};
+  const change=lens==='rain'&&['move','stay','cancel','unknown'].includes(pin)?pin:undefined;
+  return {lens,form,...(change?{change}:{}),...(anchor?{anchor}:{}),...(emphasis?{emphasis}:{})};
 }
 
 export const creativePrompts={
   'read-passage':{label:'让 AI 写一段',text:'为展厅闭馆检查写一段四句短文。让「灯」只出现在第一句和最后一句，用分镜标出它出现的位置。'},
-  'read-schedule':{label:'让 AI 拟日程',text:'给社区设计一份半天的旧书交换会日程，安排三场活动，第一场和第二场要有一段时间重叠。写明地点和雨天方案，画出哪些时段重叠。'}
+  'read-schedule':{label:'让 AI 拟日程',text:'拟一份产品发布会的半天日程，安排三场会议，第一场和第二场要有一段时间重叠。写明起止时间和会议室，画出哪些时段重叠。'}
 };

@@ -51,7 +51,7 @@ export function readingControls(index:number,plan:ReadingPlan,change:(view:Readi
     root.replaceChildren(style);
     const labels=p.comparison?{...readingLenses,firstOnly:'仅'+p.comparison.lists[0].name,secondOnly:'仅'+p.comparison.lists[1].name}:
       p.lenses.includes('originalVenue')&&p.lenses.includes('rain')?{...readingLenses,venue:'雨天共用',originalVenue:'原场地共用'}:readingLenses;
-    group('重点','lens',p.lenses,p.lens,labels,lens=>change({lens}));
+    group('重点','lens',p.lenses,p.lens,p.change?{...labels,rain:p.goal.label}:labels,lens=>change({lens}));
     if(p.lens==='around'&&p.directions){
       const {names,anchor}=p.directions;
       group('参照', 'anchor', names,anchor,Object.fromEntries(names.map(s=>[s,s])),anchor=>change({anchor}));
@@ -70,7 +70,7 @@ export function readingControls(index:number,plan:ReadingPlan,change:(view:Readi
       const choice=auto.form===p.form?'选用'+readingForms[p.form]+'。':
         '当前是'+readingForms[p.form]+'，自动推荐'+readingForms[auto.form]+'。';
       for(const [name,value] of [
-        ['原文',notes.material],['重点',notes.question],['读图',notes.guide],['构图',choice+auto.reason]
+        ['原文',notes.material],['重点',notes.question],['依据',notes.evidence],['读图',notes.guide],['构图',choice+auto.reason]
       ]){
         const k=document.createElement('dt'),v=document.createElement('dd');
         k.textContent=name;v.textContent=value;list.append(k,v);

@@ -3,7 +3,7 @@ import {takeDraft} from '../catalog/handoff.mjs';
 import {structures,alternatives} from '../catalog/structures.mjs';
 import {graphQuestions} from '../catalog/structure-questions.mjs';
 import {structureButton} from './structure-dialog.mjs';
-import {materialPrompt} from '../catalog/readings.mjs';
+import {materialPrompt,meeting} from '../catalog/readings.mjs';
 import {readingControls} from '../../dist/chat/reading-controls.js';
 import {mountMessage,readingView,readingFromQuestion,readingDraft,planReadingFollowUp,planFollowUp,planStructureEdit,planStructureQuery,readStructure,structureLines} from '../../dist/chat.js';
 import {isSeries,chartAt,chartOf,chartNames,chartOptions} from '../../dist/chat/charts.mjs';
@@ -33,7 +33,7 @@ const prompts=[
   ['map-flow','看稿件怎么走','我在筹办一本杂志，稿件先选题，再约稿和初审。初审通过就排版付印，没通过就退修，改完再回到初审。能把这个过程画清楚吗？'],
   ['map-tree','梳理编辑部层级',structures.tree.prompt],
   ['map-network','谁和谁协作',structures.network.prompt],
-  ['read-schedule','书展撞场了吗',materialPrompt('schedule')],
+  ['read-schedule','查会议室冲突',meeting.text+'\n'+meeting.task],
   ['dependencies','查服务依赖',alternatives.network.prompt+'订单服务直接依赖哪些服务？'],
   ['read-lists','对比两版功能',materialPrompt('lists')],
   ['read-voices','找出发言前提',materialPrompt('voices')],
@@ -114,7 +114,7 @@ document.addEventListener('focusin',e=>{if(!info.contains(e.target))info.open=fa
 chartPicker(chart,'auto','选择下一条回答的图表类型');
 picker(choice,'auto','选择下一条回答的艺术风格');
 const graphStyle=$('#graph-style'),localMode=$('#local-mode');
-const updateDraft=draftPicker(graphStyle,localMode,chart,choice);
+const updateDraft=draftPicker(graphStyle,localMode,chart,choice,$('#draft-focus'),input);
 
 const find=$('#find'),search=$('#search'),dialog=$('#deletion');
 function searchMode(show) {
@@ -195,7 +195,7 @@ function refresh(style) {
   const graph=!savedDraft&&!attachment&&text.length<=135?currentStructure():undefined;
   const reader=!savedDraft&&!attachment&&text.length<=280?currentReading():undefined;
   const op=text&&(reader?reader.follow(text):graph&&graphRequest(graph,text));
-  updateDraft(text,op&&['inspect','apply'].includes(op.action)?op.action+'-'+(reader?reader.block.subject:op.kind):'',style);
+  updateDraft(text,op&&['inspect','apply'].includes(op.action)?op.action+'-'+(reader?reader.block.subject:op.kind):'',style,op);
   const action=pending?'stop':'send';
   if(send.dataset.action!==action){
     send.innerHTML=icon(action);
@@ -986,6 +986,12 @@ $('#composer').onsubmit=e=>{
     turn.q+=(text?'\n\n':'')+'附件 '+attachment.name+'\n'+attachment.text.trimEnd();
   }
   if(turn.q.length>6000)return notify('问题和附件合计最多 6,000 个字符。');
+  if(e.submitter?.id!=='ask-model'&&$('#draft-focus .tasks')){
+    $('#local-notice span').textContent='可以先选一个问题，或让模型整理这份材料。';
+    $('#local-notice').hidden=false;
+    $('#draft-focus button').focus({preventScroll:true});
+    return;
+  }
   if(e.submitter?.id!=='ask-model'&&tryFollowUp(turn))return;
   run(turn,editing?.view);
 };

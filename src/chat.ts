@@ -162,9 +162,11 @@ export function mountMessage(host:HTMLElement,options:MessageOptions={}):ChatMes
       planReading(block,views[i]?.reading??options.reading)??planReading(block)??null:null);
     const visible=plans.some(Boolean)?{...source,blocks:source.blocks!.map((block,i)=>{
       const p=plans[i];
-      return p?{...block,...readingView(p)}:block;
+      if(!p)return block;
+      const {change,...base}=block;
+      return {...base,...readingView(p)};
     })}:source;
-    const result=draw(board,visible,{...defaults,charts:views.map(v=>v?.chart),artwork:views.map(v=>v?.style),traces:views.map(v=>v?.trace),
+    const result=draw(board,visible,{...defaults,charts:views.map(v=>v?.chart),artwork:views.map(v=>v?.style),traces:visible.blocks?.map((_,i)=>views[i]?.trace??(final&&plan?.index===i?plan?.decision?.trace:undefined)),
       composition:{...options.composition,compact:board.clientWidth>0&&board.clientWidth<530},dates,question:context?.question,decision:final?plan?.decision:undefined,
       target:final?plan?.index:undefined},final);
     if(final){compositions=result;readings=plans}
@@ -200,7 +202,8 @@ export function mountMessage(host:HTMLElement,options:MessageOptions={}):ChatMes
       if(!view.reading||view.style||view.chart||view.trace)throw new RangeError('Use a reading lens or form for this block');
       const {lens=current.lens,motif=current.motif,anchor=current.directions?.anchor,emphasis=current.emphasis}=view.reading;
       const form=view.reading.form??(lens===current.lens?current.form:undefined);
-      const next=planReading(blocks[index],{lens,motif,form,anchor,emphasis});
+      const change=view.reading.change??(lens==='rain'?current.change:undefined);
+      const next=planReading(blocks[index],{lens,motif,form,anchor,emphasis,change});
       if(!next)throw new RangeError('Incompatible reading');
       view={reading:readingView(next)};
     }else if(view.reading)throw new RangeError('This block has no source rows');
@@ -411,6 +414,7 @@ export function mountMessage(host:HTMLElement,options:MessageOptions={}):ChatMes
     }
   };
 }
+export type {DisplayGoal} from './display-goal.js';
 export { understand, type Decision, type InformationInput } from './understand.js';
 export { planComposition, artNames, artIds, type ArtId, type ArtTask, type ArtPreference,
   type CompositionOptions, type CompositionPlan, type CompositionChoice } from './composition.js';
@@ -424,6 +428,7 @@ export { readStructure, structureLines, type Structure, type StructureKind, type
 export { structureNames, planStructure } from './structure-plan.js';
 export { planStructureEdit, type StructureEdit, type StructureEditPlan } from './structure-edit.js';
 export { readingEvidence, type ReadingEvidence } from './reading-evidence.js';
+export type {ReadingGoal,ChangeFocus} from './reading-goal.js';
 export { readingView, explainReading, type ReadingRecommendation } from './reading-composition.js';
 export { revisionChain, type Revision } from './reading-revision.js';
 export { readDirection, directionsOf, type Directions, type Bearing, type Landmark } from './reading-direction.js';

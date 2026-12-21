@@ -1978,10 +1978,12 @@ test('chat traces a route in place, remembers the local question and allows a su
   const list=p.locator('#messages .turn'),first=list.first(),last=list.last();
   const question=first.locator('.trace-question');
   assert.match(await question.textContent(),/选题.+付印/);
+  const original=first.locator('[data-tracing] [data-edge]:not([data-other])');
+  assert.deepEqual(await original.evaluateAll(edges=>edges.map(e=>Number(e.dataset.edge))),[3,4]);
   await question.click();
   const fig=last.locator('.sf-structure'),matching=fig.locator('[data-edge]:not([data-other])');
   await fig.locator('.sf-trace').waitFor({state:'visible'});
-  assert.equal(await first.locator('[data-tracing]').count(),0);
+  assert.deepEqual(await original.evaluateAll(edges=>edges.map(e=>Number(e.dataset.edge))),[3,4]);
   assert.equal(await matching.count(),4);
   assert.equal(await fig.locator('[data-node][data-other]').count(),1);
   assert.match(await last.locator('.text').innerText(),/初审 · 通过 → 排版/);
@@ -2275,7 +2277,7 @@ test('source figures receive complete rows only, retain unaffected nodes and rec
     const selector=controls.querySelector('button[data-lens=rain]');
     selector.focus();selector.click();
     const focus=controls.activeElement?.dataset.lens;
-    message.setView('source',{reading:{form:'proof'}});
+    message.setView('source',{reading:{form:'arcade'}});
     let rejected=0;
     for(const [id,view] of [[0,{chart:'columns'}],[0,{style:'swiss'}],[0,{reading:{lens:'rhythm'}}],[1,{reading:{lens:'source'}}]]){
       try{message.setView(id,view)}catch{rejected++}
@@ -2305,12 +2307,12 @@ test('source figures receive complete rows only, retain unaffected nodes and rec
   assert.deepEqual(result.dismissed,['',[],undefined]);
   assert.deepEqual(result.direct.slice(1),[['1'],'0']);
   assert.equal(result.rejected,4);
-  assert.equal(result.retry,'proof');
-  assert.equal(result.restored,'proof');
-  assert.equal(result.form,'proof');
+  assert.equal(result.retry,'arcade');
+  assert.equal(result.restored,'arcade');
+  assert.equal(result.form,'arcade');
   assert.equal(result.dim[0],410);
   assert.ok(result.dim[1]>160);
-  assert.deepEqual(result.changes,[[0,{reading:{lens:'rain',form:'arcade'}}],[0,{reading:{lens:'rain',form:'proof'}}]]);
+  assert.deepEqual(result.changes,[[0,{reading:{lens:'rain',form:'proof'}}],[0,{reading:{lens:'rain',form:'arcade'}}]]);
 });
 
 test('source geometry, tick marks, hatching and captions fit on phones and desktop',async t=>{
@@ -2397,7 +2399,7 @@ test('a reply opens its editable source inside the existing catalog, then retain
   await root.getByRole('button',{name:'本轮原文'}).waitFor();
   await root.locator('button[data-lens=rain]').click();
   await root.getByRole('button',{name:'应用到本轮画布'}).click();
-  assert.equal(await first.locator('.sf-reading').getAttribute('data-form'),'arcade');
+  assert.equal(await first.locator('.sf-reading').getAttribute('data-form'),'proof');
   await first.getByRole('button',{name:'试改原文'}).click();
   await root.getByRole('textbox',{name:'本地追问或修改'}).fill(materials.schedule.example);
   await root.getByRole('button',{name:'在图上试'}).click();
@@ -2432,7 +2434,8 @@ test('showing the drawing first, inspecting the evidence and reopening a referen
   assert.ok(await figure.locator('figcaption strong').isVisible());
   assert.match(await figure.locator('figcaption strong').innerText(),/^第 4 句最长/);
   await row.locator('[data-reading-controls] summary').click();
-  assert.deepEqual(await row.locator('[data-reading-controls] dt').allTextContents(),['原文','重点','读图','构图']);
+  assert.deepEqual(await row.locator('[data-reading-controls] dt').allTextContents(),['原文','重点','依据','读图','构图']);
+  assert.ok((await row.locator('[data-reading-controls] dd').nth(2).innerText()).trim());
   await row.locator('button[data-form=stamps]').click();
   assert.ok(await row.locator('[data-reading-controls] dl').isVisible());
   await row.locator('button[data-lens=echo]').click();
@@ -2926,4 +2929,101 @@ test('a rechecked reading recommendation previews the chosen drawing on the read
   assert.equal(await turn.locator('.sf-reading').getAttribute('data-form'),'leaves');
   assert.equal(await turn.locator('[data-term="木版画"] svg').count(),1);
   assert.equal(questions.length,1);
+});
+
+test('task recognition asks about bare records before sending and keeps one question across drawings and edits',async t=>{
+  const {meeting,materials}=await import('../demo/catalog/readings.mjs');
+  const {p,questions,turns,submit}=await joinedChat(t,[{blocks:[{type:'text',text:'请核对会议室排期。'}]}]);
+  await p.goto(chatUrl);
+  const input=p.locator('#input'),focus=p.locator('#draft-focus');
+  for(const [subject,n] of [['lists',2],['directions',2],['revisions',2],['voices',2],['schedule',3]]){
+    await input.fill(materials[subject].text);
+    assert.equal(await focus.locator('button').count(),n,subject);
+  }
+  await input.fill(meeting.text);
+  await p.click('#send');
+  assert.equal(await p.locator('#local-notice').isVisible(),true);
+  assert.equal(questions.length,0);
+  await focus.getByRole('button',{name:/同时使用同一场地/}).click();
+  assert.equal(await p.locator('#local-notice').isVisible(),false);
+  assert.equal(questions.length,0);
+  assert.ok((await input.inputValue()).startsWith(meeting.text));
+  assert.match(await p.locator('#local-mode').innerText(),/按原文绘制.*共用场地/);
+  await p.click('#local-mode');
+  assert.match(await focus.innerText(),/时间必须有交集/);
+  await p.click('#send');
+  const row=p.locator('.turn').first(),figure=row.locator('.sf-reading');
+  await row.locator('.message-actions').waitFor();
+  assert.equal(questions.length,1);
+  assert.equal(questions[0].reading,'source-v1');
+  assert.equal(await figure.getAttribute('data-lens'),'venue');
+  assert.match(await figure.innerText(),/09:45–10:00/);
+  assert.deepEqual(await figure.locator('[data-hit]').evaluateAll(rows=>rows.map(n=>n.dataset.record)),['0','2']);
+  const prose=await row.locator('.text').first().elementHandle();
+  await row.locator('button[data-form=timetable]').click();
+  assert.equal(await figure.getAttribute('data-lens'),'venue');
+  assert.equal(await figure.locator('[data-shared]').count(),2);
+  assert.equal(await prose.evaluate(n=>n.isConnected),true);
+  await input.fill('哪些活动时间重叠？');
+  assert.match(await p.locator('#local-mode').innerText(),/时间重叠/);
+  await submit(meeting.example);
+  assert.equal(questions.length,1);
+  assert.equal((await turns()).length,2);
+  assert.equal(await p.locator('.turn:last-child [data-shared]').count(),0);
+  await p.click('.undo-local');
+  assert.equal(await figure.getAttribute('data-form'),'timetable');
+  await input.fill('1月 10 个，2月 20 个，3月 32 个。哪个月增长率最高？');
+  await focus.locator('summary').click();
+  assert.match(await focus.innerText(),/增长率.+[\s\S]*上期/);
+  assert.equal(questions.length,1);
+});
+
+test('task recognition keeps the same sources visible on mobile, including saved form identifiers',async t=>{
+  const {p,questions}=await joinedChat(t);
+  await p.setViewportSize({width:360,height:860});
+  const section=p.locator('#read-schedule'),fig=section.locator('.sf-reading');
+  await p.goto(chatUrl+'features/#read-schedule');
+  await fig.first().waitFor();
+  assert.match(await fig.first().innerText(),/松厅.*15 分钟/);
+  await p.goto(chatUrl+'features/#read-schedule/meeting-venue-overprint-pair');
+  await fig.nth(1).waitFor();
+  assert.deepEqual(await fig.evaluateAll(els=>els.map(n=>[n.dataset.lens,n.querySelectorAll('[data-hit]').length])),[['venue',2],['overlap',3]]);
+  await section.getByText('查看或替换原文',{exact:true}).click();
+  await section.getByRole('textbox',{name:'原文内容'}).fill('评审 09:00–10:00。\n复盘 09:15–09:45。');
+  await section.getByRole('button',{name:'按原文重画'}).click();
+  assert.equal(await fig.count(),1);
+  assert.equal(await fig.first().getAttribute('data-lens'),'source');
+  assert.match(await section.locator('.message').innerText(),/缺少核对「共用场地」的依据/);
+  assert.match(await fig.first().innerText(),/复盘/);
+  for(const form of ['arcade','proof']){
+    await p.goto(chatUrl+'features/#read-schedule/rain-'+form+'-cancel');
+    await section.locator('.sf-reading[data-form='+form+']').waitFor();
+    const panel=fig.first();
+    assert.equal(await panel.locator('.rd-arch,.rd-token,svg').count(),0);
+    assert.equal(await panel.locator('[data-hit]').count(),1);
+    assert.equal(await panel.locator('[data-hit]').getAttribute('data-record'),'2');
+    await panel.locator('[data-record="1"]').hover();
+    assert.equal(await panel.evaluate(el=>el.scrollWidth<=el.clientWidth+1&&
+      [...el.querySelectorAll('.rd-original b')].every(b=>b.getBoundingClientRect().height<32)),true);
+    assert.match(await panel.innerText(),/诗歌朗读取消/);
+    await panel.locator('[data-record="1"]').click();
+    assert.match(await panel.locator('output').innerText(),/版画课.*雨天照常/);
+  }
+  assert.equal(questions.length,0);
+});
+
+test('task recognition holds back an ungrounded model diagram, keeping its prose and the untouched transcript',async t=>{
+  const {materials}=await import('../demo/catalog/readings.mjs');
+  const {block}=understand({question:materials.schedule.text+'\n哪些活动时间重叠？'});
+  const raw={blocks:[block,{type:'text',text:'还要知道到场人数。'}]};
+  const {p,questions,turns,submit}=await joinedChat(t,[raw]);
+  await p.goto(chatUrl);
+  const q=materials.schedule.text+'\n长廊能容纳这么多人吗？';
+  await p.fill('#input',q);
+  assert.match(await p.locator('#draft-focus').innerText(),/人数/);
+  await submit(q);
+  assert.equal(questions.length,1);
+  assert.equal(await p.locator('#messages .sf-reading').count(),0);
+  assert.match(await p.locator('#messages .text').innerText(),/到场人数/);
+  assert.deepEqual((await turns())[0].page,raw);
 });

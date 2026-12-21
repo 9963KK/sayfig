@@ -24,7 +24,7 @@
 
 先看门廊，只有乙馆能直接用。再沿着矩阵的白板一列往下看，需要再打个电话的是甲馆。**哪一家能用**和**哪一项要问**，值得用不同的构图回答。
 
-[对照两种画法](https://9963kk.github.io/sayfig/features/#read-options/check-gaps-doors-forms) · [看看两场活动重叠一分钟时怎么画](https://9963kk.github.io/sayfig/features/#read-schedule/check-venue-overprint-forms) · [原文、构图与依据](docs/READING.zh-CN.md)
+[对照两种画法](https://9963kk.github.io/sayfig/features/#read-options/check-gaps-doors-forms) · [三场会议都重叠，哪两场抢了同一间会议室？](https://9963kk.github.io/sayfig/features/#read-schedule/meeting-venue-overprint-pair) · [原文、构图与依据](docs/READING.zh-CN.md)
 
 ## 哪两项只在新版清单里？
 

@@ -151,7 +151,19 @@ textarea{width:100%;display:block;resize:none;outline:none;line-height:25px;min-
 textarea::placeholder{color:#83837e}
 .tools{margin-top:7px}
 #local-mode{display:flex;gap:7px;align-items:center;margin-left:8px;color:#315949;font-size:13px}
-#local-mode svg{width:22px;height:18px}
+#local-mode svg{width:22px;height:18px;flex:none}
+#local-mode{min-width:0}
+#local-mode span{white-space:normal;text-align:left;overflow-wrap:anywhere}
+#local-mode[aria-expanded] span:after,#draft-focus summary:after{content:"";display:inline-block;width:5px;height:5px;transform:rotate(45deg);border:solid currentColor;border-width:0 1px 1px 0;margin:0 0 3px 8px}
+#local-mode[aria-expanded=true] span:after,#draft-focus details[open] summary:after{transform:rotate(225deg);margin-bottom:0}
+#local-mode:disabled{cursor:default;opacity:1}
+#draft-focus{font-size:13px;line-height:1.6;margin:8px 7px;color:#415a52;overflow-wrap:anywhere}
+#draft-focus summary{display:inline-block;list-style:none;cursor:pointer}
+#draft-focus summary::-webkit-details-marker{display:none}
+#draft-focus p{margin:3px 0;color:#5a635e}
+#draft-focus .tasks{display:flex;gap:6px;flex-wrap:wrap;margin:7px 0 10px}
+#draft-focus .tasks button{font-size:13px;padding:5px 10px;border:1px solid #d6e1d8;border-radius:9px;background:#f7faf6;color:#294c40}
+#draft-focus .tasks button:hover{background:#e7f1e7}
 .controls{gap:5px}
 #send{background:var(--ink);color:white;border-radius:50%}
 #send:disabled{background:#e5e5e1;color:#fff}
@@ -377,6 +389,7 @@ textarea::placeholder{color:#83837e}
           <div id="editing" hidden data-icon="edit">编辑上一条消息<button type="button" id="cancel" class="icon" data-icon="close" aria-label="取消编辑"></button></div>
           <div id="attach" hidden data-icon="file"><span></span><button type="button" id="remove" class="icon" data-icon="close" aria-label="移除附件"></button></div>
           <textarea id="input" rows="1" maxlength="3200" aria-label="发送消息" placeholder="问一个问题，或粘贴一段资料…"></textarea>
+          <div id="draft-focus" hidden></div>
           <div class="tools">
             <div class="controls">
               <input id="upload" type="file" hidden accept=".txt,.csv,.json,.md">
@@ -384,7 +397,7 @@ textarea::placeholder{color:#83837e}
               <button type="button" id="chart" aria-label="选择图表类型"></button>
               <button type="button" id="choice" aria-label="选择艺术风格"></button>
               <button type="button" id="graph-style" aria-label="选择构图" hidden></button>
-              <span id="local-mode" hidden></span>
+              <button type="button" id="local-mode" hidden></button>
             </div>
             <button id="send" class="icon" aria-label="发送消息" disabled></button>
           </div>

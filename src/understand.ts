@@ -1,4 +1,6 @@
-import { readingFromQuestion, readingDraft, qualitativeQuestion } from './material.js';
+import {structureGoal,type StructureTrace} from './structure-query.js';
+import {displayGoal,changeGoal,valueGoal,trendOnly,prefersText,visual,type DisplayGoal} from './display-goal.js';
+import { inspectReading, readingDraft, qualitativeQuestion } from './material.js';
 import { planReading, type ReadingSubject, type ReadingPlan } from './reading.js';
 import { period, readFacts, type Facts } from './facts.js';
 import { isTotal, isRate, sequence, shareProblem } from './relations.js';
@@ -26,6 +28,10 @@ export type InformationInput = {
 type Source = 'data' | 'question' | 'answer' | 'none';
 export type Decision = { intent: Intent; source: Source; reason: string;
   reading?: ReadingPlan;
+  /** Grounded task choices for an input with records but no question. */
+  prompts?:string[];
+  /** Node ids and indices into the displayed graph, never a filtered graph. */
+  trace?:StructureTrace;
   analysis?: Analysis; /** May differ from analysis.metric for a combined question. */
   displayedMetric?: Metric; choices?: Metric[]; focus?: Focus;
   /** Named together with a request for three separate maxima, on the same periods. */
@@ -33,16 +39,10 @@ export type Decision = { intent: Intent; source: Source; reason: string;
   /** Highlighted indices into analysis.points, including ties and empty selections. */
   selected?: number[];
 } & (
-  { action: 'render'; block: BlockSpec } | { action: 'text' | 'clarify'; block?: never }
+  { action: 'render'; block: BlockSpec; goal:DisplayGoal } | { action: 'text' | 'clarify'; block?: never; goal?:never }
 );
 
-const noChart = /只(?:要|用|需|需用|能用)?(?:纯)?(?:文字|文本)|不用(?:画|图)|(?:不要|无需|不必|别)(?:再|给我|用|生成|展示|显示)?(?:画|绘|图|作图|可视化)|纯文本|翻译|润色|改写|写(?:一)?(?:首|篇|封)|\b(?:text only|no charts?|without (?:a )?(?:chart|graph)|translate|rewrite)\b/i;
-const visual = /画(?:出|一|图|成|个)|绘制|可视化|图表|[折柱条饼环线状形程]图|花束|拼图|\b(?:plot|chart|visualize|graph)\b/i;
-
-export function prefersText(q:string) {
-  const request=q.replace(/(?:不要|不想|别|不能)(?:只|仅)(?:给我|用|要)?(?:纯)?(?:文字|文本)/g,'');
-  return noChart.test(request) || /(?:只需要|只想要|只输出|只保留|仅(?:用|需|给我|需要)?)(?:纯)?(?:文字|文本)|不需要(?:作图|画|图|可视化)|(?:只|仅)(?:给我?|说|告诉我|输出|要|需要)(?:一个|最终)?(?:结果|答案|结论|数字|数值)/.test(request);
-}
+export {prefersText} from './display-goal.js';
 
 function intentOf(q:string):Intent | undefined {
   if (prefersText(q)) return 'text';
@@ -63,10 +63,10 @@ function intentOf(q:string):Intent | undefined {
 function clarify(intent:Intent, source:Source, reason:string):Decision {
   return {action:'clarify',intent,source,reason};
 }
-function draw(intent:Intent, source:Source, reason:string, block:BlockSpec):Decision {
+function draw(intent:Exclude<Intent,ReadingSubject|'text'>, source:Source, reason:string, block:BlockSpec, goal=displayGoal(intent)):Decision {
   if (validateSpec({blocks:[block]},{strict:true}).length)
     return clarify(intent,source,'这些记录超出了当前图形的容量或字段限制，请拆分后再画。');
-  return {action:'render',intent,source,reason,block};
+  return {action:'render',intent,source,reason,block,goal};
 }
 
 function structure(intent:'steps'|'timeline', source:Source, text:string):Decision {
@@ -83,11 +83,13 @@ function describeChange(question:string, analysis:Analysis, title:string, rawTre
   const {points, input, metric, unit, formula} = analysis;
   const values = points.map(x=>x.value);
   const requested = changeFocus(question, values);
+  const goal=changeGoal(analysis,requested,question);
+  if(trendOnly(question))return {goal,focus:'none' as const,selected:[],reason:goal.evidence,note:formula};
   const matches = emphasis(values, requested);
   const selected = values.flatMap((value,i)=>matches(value)?[i]:[]);
   const names = selected.map(i=>points[i].label).join('、');
   const result = (reason:string, summary=reason) => ({
-    focus: selected.length ? requested : 'none' as Focus, selected,
+    goal,focus: selected.length ? requested : 'none' as Focus, selected,
     reason: (rawTrend?'图中保留原始走势。':'')+reason, note: formula+' · '+summary
   });
   if (!selected.length) {
@@ -142,7 +144,7 @@ function numeric(data:Facts, source:Source, requested:Intent|undefined, question
     const original=calculateMetric(data,'value');
     if (!original.ok) return clarify(intent,source,original.reason);
     const block={...values,type:'trend',relation:'ordered',measure:'value',focus:'none'};
-    return {...draw('trend',source,periodSummary(comparison),block),
+    return {...draw('trend',source,periodSummary(comparison),block,displayGoal('maxima')),
       analysis:original.analysis,displayedMetric:'value',comparison,focus:'none'};
   }
   if (metric==='ambiguous') return {...clarify('compare',source,'要比较多了多少，还是相对上期增长了百分之几？'),
@@ -170,22 +172,22 @@ function numeric(data:Facts, source:Source, requested:Intent|undefined, question
       const note=items[i].value+unit+' → '+items[j].value+unit;
       const reason=point.label+'，'+note+'，'+title+(Number(amount)!==point.value?'约':'为')+amount+analysis.unit+'。';
       return {...draw('compare',source,reason,{type:'stats',measure:metric,unit:analysis.unit,
-        items:[{label,note,value:point.value}]}),analysis,displayedMetric:metric,selected:[0]};
+        items:[{label,note,value:point.value}]},changeGoal(analysis)),analysis,displayedMetric:metric,selected:[0]};
     }
     const rawTrend = !explicit && analysis.computed && wantsRawTrend(question);
     const showLine = /趋势|走势|折线|trend/i.test(question);
     const points = rawTrend ? series : analysis.points.map(({label,value})=>({label,value}));
-    const type = points.length>16?'heatmap':showLine && points.length>1?'trend':/条形图|横条图/.test(question) && points.length<=10?'chart':'columns';
     const monthly=grain==='month' || grain==='year-month';
     const title=metric==='growthRate'?(monthly?'环比增长率':'相邻增长率'):
       analysis.unit==='个百分点'?'百分点变化':monthly?'增量':'相邻增量';
-    const {reason, note, focus, selected} = describeChange(question,analysis,title,rawTrend);
+    const {goal,reason,note,focus,selected}=describeChange(question,analysis,title,rawTrend);
+    const type = points.length>16?'heatmap':showLine && points.length>1?'trend':/条形图|横条图/.test(question) && points.length<=10?'chart':'columns';
     const block = rawTrend ? {...values,type,
       focusRows:selected.map(i=>analysis.points[i].rows.at(-1)!),
       note:note.length<=80 ? note : analysis.formula} : {type,items:points,unit:analysis.unit,measure:metric,
       focus,
       title,note:note.length<=80 ? note : analysis.formula};
-    return {...draw(showLine?'trend':'compare',source,reason,block),analysis,displayedMetric:rawTrend?'value':metric,
+    return {...draw(showLine?'trend':'compare',source,reason,block,goal),analysis,displayedMetric:rawTrend?'value':metric,
       focus,selected};
   }
   if (items.some(x=>x.target!==undefined) || intent==='progress') {
@@ -217,21 +219,23 @@ function numeric(data:Facts, source:Source, requested:Intent|undefined, question
     return draw('share',source,'问题关注各项占整体的份额，保留原值并标出比例。',{...values,type:ring?'donut':'segments'});
   }
   const comparison=calculateMetric(data,'value');
-  const focus=wantsMinimum(question)?'lowest' as const:'highest' as const;
+  const focus=trend&&trendOnly(question)?'none' as const:wantsMinimum(question)?'lowest' as const:'highest' as const;
+  const goal=valueGoal(question,trend,focus==='lowest');
   const info=comparison.ok?{analysis:comparison.analysis,displayedMetric:'value' as const,
-    focus,selected:comparison.analysis[focus]}:{};
+    focus,selected:focus==='none'?[]:comparison.analysis[focus]}:{};
   if (trend) {
     if (!ordered) return clarify('trend',source,'趋势需要先后顺序，请提供时间或明确的排列顺序。');
     if (gaps)
       return clarify('trend',source,gaps);
-    if (items.length>16) return {...draw('trend',source,'记录较多，用色块按原顺序呈现每项高低。',{...values,type:'heatmap'}),...info};
-    return {...draw('trend',source,'要看相邻记录如何变化，按顺序连接各个数值。',{...values,type:'trend',
-      ...(focus==='lowest'?{focus}:{})}),...info};
+    // The standalone renderer marks a peak by default. Forward the explicit
+    // absence of a target as well as requests for a minimum or maximum.
+    if (items.length>16) return {...draw('trend',source,'记录较多，用色块按原顺序呈现每项高低。',{...values,type:'heatmap',focus},goal),...info};
+    return {...draw('trend',source,'要看相邻记录如何变化，按顺序连接各个数值。',{...values,type:'trend',focus},goal),...info};
   }
-  if (items.length>16) return {...draw('compare',source,'柱状图最多容纳 16 项，改用色块保留全部 '+items.length+' 项及其原值。',{...values,type:'heatmap'}),...info};
+  if (items.length>16) return {...draw('compare',source,'柱状图最多容纳 16 项，改用色块保留全部 '+items.length+' 项及其原值。',{...values,type:'heatmap'},goal),...info};
   const type = /柱状图|柱形图/.test(question) || items.length>10 || (timed && !/条形图|横条图/.test(question)) ? 'columns' : 'chart';
   return {...draw('compare',source,'要比较大小，让每项从同一条基线出发，保留原来的排列顺序。',{...values,type,
-    ...(wantsMinimum(question)?{focus:'lowest'}:{})}),...info};
+    ...(wantsMinimum(question)?{focus:'lowest'}:{})},goal),...info};
 }
 
 /** Local, deterministic decision for one completed set of facts. No DOM or model call. */
@@ -241,10 +245,11 @@ export function understand({question,answer='',data,metric,interval}:Information
   if (requested==='text') return text('这次需要直接给出文字或一个结果，保留原回答。');
   if (!data && !metric && !interval) {
     if(readingDraft(question))return text('等草稿逐条写出后，再按内容作图。');
-    const match=readingFromQuestion(question,answer);
+    const match=inspectReading(question,answer);
+    if (match && 'action' in match) return {action:match.action,intent:match.subject,reason:match.reason,source:'question',...(match.prompts?{prompts:match.prompts}:{})};
     if (match && (match.source==='question' || !/无法(?:核实|确认|确定|获取)|假设|虚构|模拟数据|仅为示例/.test(answer))) {
       const {block,source}=match, reading=planReading(block)!;
-      return {action:'render',intent:block.subject,block,source,reading,selected:reading.selected,
+      return {action:'render',intent:block.subject,block,source,reading,goal:reading.goal,selected:reading.selected,
         reason:reading.summary||reading.guide};
     }
   }
@@ -261,7 +266,11 @@ export function understand({question,answer='',data,metric,interval}:Information
     if(a&&b&&!sameStructure(a,b))
       return clarify(a.kind,'none','提问和回答中的关系不同，请先确认要保留的连接。');
     const facts=a??b;
-    if(facts)return draw(facts.kind,a?'question':'answer',facts.reason,facts.block);
+    if(facts){
+      const {goal,trace}=structureGoal(facts.kind,facts.block,question);
+      const result=draw(facts.kind,a?'question':'answer',facts.reason,facts.block,goal);
+      return trace&&result.action==='render'?{...result,trace}:result;
+    }
     if(kind==='tree'||kind==='network'||kind==='flow'&&requested!=='steps'||requested==='flow'||/[→↔]|->/.test(question))
       return clarify(kind??'flow',answer?'answer':'question',
         kind==='tree'?'请逐项指明上级，或用缩进标出每层归属。':

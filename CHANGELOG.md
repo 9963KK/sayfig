@@ -2,6 +2,9 @@
 
 ## 待发布
 
+- [先确定要回答的问题](docs/UNDERSTAND.zh-CN.md)。`understand` 在可绘制的结果中提供 `goal`。输入框可以核对所需依据，部分材料在问题未明确时给出可选提问。第一轮即可突出流程回路、所属上级或直接联系。
+- [同一份排期](https://9963kk.github.io/sayfig/features/#read-schedule/meeting-venue-overprint-pair)可以分别查时间重叠与会议室共用。调整记录默认前后对照，旧 `arcade` 链接按去向分组。新增 `wetOverlap`、`absent` 和日程调整限定 `change`。预览、换画法与追问复用同一份原文。
+
 - [双清单对照](docs/EXPERIMENTS.zh-CN.md)可以找出同名项和各自独有项。套色拱窗按区域分组，对生叶谱逐项配对。支持逐行预览、核对出处、增删一项、撤销和下载双图。新增 `readList`、`compareLists`。
 - 试读通过新题复核后，清单、条件和排期的建议可在对应功能条目中预览。由读者决定是否应用到对话。
 - 功能清单增加[读图与审美](docs/EVALUATION.zh-CN.md)。在清单、条件、排期、流程、归属、依赖和增减七类任务中比较原文和两种构图，分开记录首次判断与选图偏好。用新题核对本次建议，支持查看原始证据和导出本地记录。新增 `startEvaluation` 和 `evaluate`。

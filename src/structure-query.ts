@@ -1,3 +1,4 @@
+import {displayGoal,type DisplayGoal} from './display-goal.js';
 import { dependencyQuery, hasDirectedCycle, readStructure, structureLines, type Structure, type StructureKind } from './structure.js';
 import { validateSpec } from './tool.js';
 import type { BlockSpec, BoardSpec } from './types.js';
@@ -10,7 +11,7 @@ export type StructureQueryPlan =
 const pass={action:'pass'} as const;
 const clarify=(reason:string):StructureQueryPlan=>({action:'clarify',reason});
 
-type Query={mode:'out'|'in'|'near'|'path'|'pair'|'siblings';first:string;second?:string;label?:string;recursive?:boolean};
+type Query={mode:'out'|'in'|'near'|'path'|'pair'|'siblings'|'return';first:string;second?:string;label?:string;recursive?:boolean};
 function parse({kind,nodes,edges,sharedParents}:Structure,s:string):Query|undefined{
   if(!s||s.length>135||/[\r\n，。；,;]./.test(s))return;
   const q=s.trim().replace(/^(?:请帮我|请|帮我)?(?:只看|查看|高亮|标出|找出)?/,'').replace(/[。！？.?!]$/,'').trim();
@@ -22,13 +23,20 @@ function parse({kind,nodes,edges,sharedParents}:Structure,s:string):Query|undefi
     const peers=q.match(/^谁(?:与|和|跟)(.+?)(?:同(?:属一|一|一个)?组|在同一组)$/)||
       q.match(/^(.+?)(?:与|和|跟)谁(?:同(?:属一|一|一个)?组|在同一组)$/);
     if(peers)return {mode:'siblings',first:peers[1]};
-    const parent=q.match(/^(.+?)(?:的(?:直属)?(?:上级|父节点|上层)(?:是谁|是什么|是哪个组)?|(?:同时)?属于哪(?:个|一|些)(?:组|类|部门|分类)|有哪些上级|(?:归|由)哪(?:个|一)组(?:管|负责)?)$/);
+    const parent=q.match(/^(.+?)(?:的(?:直属)?(?:上级|父节点|上层)(?:是谁|是什么|是哪个组)?|(?:同时)?属于哪(?:个|一|些)(?:组|类|部门|分类)|有哪些上级|(?:归|由)哪(?:个|一)?组(?:管|负责)?)$/);
     const children=q.match(/^(.+?)(?:的(?:直属)?下级(?:有谁|有哪些|是谁)?|下设哪些(?:组|栏目|成员|部门)|包括哪些(?:成员|分类|类别)|有哪些(?:直属)?(?:下级|子节点)|的子节点有哪些)$/);
     if(parent||children)return {mode:parent?'in':'out',first:(parent??children)![1]};
   }
   if(kind==='flow'){
     // A condition is a fact on a particular edge. Check the complete
     // (step, condition) pair before claiming to know its destination.
+    const back=q.match(/^(.+?)后(?:要|需要)?回(?:到)?哪(?:一)?步$/);
+    if(back){
+      const options=edges.filter(e=>e.directed!==false&&e.label===back[1]);
+      if(options.length!==1)return;
+      const edge=options[0],source=nodes.find(n=>n.id===edge.from)!,step=nodes.find(n=>n.id===edge.to)!;
+      return {mode:'return',first:source.label,second:step.label,label:edge.label};
+    }
     const branch=q.match(/^(.+?)后(?:去哪(?:一)?步|到哪(?:一)?步|去哪里|怎么办|下一步是什么)$/);
     if(branch){
       const terms=branch[1].replace(/[「」“”\s]/g,'');
@@ -103,7 +111,12 @@ export function planStructureQuery(block:BlockSpec,request:string,options:{quest
   const links:number[]=[];
   const branch=query.recursive?traceBranch(g,start,query):undefined;
   if(branch)links.push(...branch.links);
-  else if(query.mode==='path'){
+  else if(query.mode==='return'){
+    const go=edges.findIndex(e=>e.from===start&&e.to===end&&e.directed!==false&&e.label===query.label);
+    const back=edges.flatMap((e,i)=>e.from===end&&e.to===start&&e.directed!==false?[i]:[]);
+    if(go<0||back.length!==1)return pass;
+    links.push(go,back[0]);
+  }else if(query.mode==='path'){
     const queue=[start],via=new Map<string,{at:string;k:number}>();
     for(const id of queue){
       if(id===end)break;
@@ -151,6 +164,8 @@ export function planStructureQuery(block:BlockSpec,request:string,options:{quest
     });
     summary=heading+'\n\n'+rows.join('\n');
     if(branch.cycle)summary+='\n\n图中有循环，按最短路径列出每项一次。';
+  }else if(query.mode==='return'){
+    summary='「'+query.label+'」后先到「'+b[0].label+'」，再回到'+first+'。';
   }else if(query.label){
     const names=links.map(k=>nodes.find(n=>n.id===(edges[k].from===start?edges[k].to:edges[k].from))!.label);
     const other=[...new Set(names)].map(name=>'「'+name+'」').join('、');
@@ -175,4 +190,23 @@ export function planStructureQuery(block:BlockSpec,request:string,options:{quest
   const source=structuredClone(block);
   if(source.type==='diagram'&&!source.structure)source.structure=kind;
   return {action:'inspect',kind,trace:{nodes:[...seen],edges:links},summary,spec:{blocks:[source,{type:'text',text:summary}]}};
+}
+
+/** Resolve a focused question against the actual edge order. Never reuse
+ * indices from the prompt on a differently ordered provider graph. */
+export function structureGoal(kind:StructureKind,block:BlockSpec,question:string):{goal:DisplayGoal;trace?:StructureTrace}{
+  const goal=displayGoal(kind);
+  const clauses=question.split(/[。；;！!\n]/u).map(s=>s.trim()).filter(Boolean);
+  const questions=clauses.filter(s=>/[?？]$/u.test(s));
+  if(questions.length>1)return {goal};
+  const ask=questions[0]??clauses.at(-1);
+  if(!ask||ask.length>135||/[→↔]|->/.test(ask))return {goal};
+  const result=planStructureQuery(block,ask,{question});
+  if(result.action!=='inspect')return {goal};
+  const evidence=/路径|怎么走/.test(ask)?'只沿允许的方向查找，按经过的连线数选择最短路径。':
+    /全部|所有|间接/.test(ask)?'沿原文记录的方向逐层查找，每个节点只记录一次。':
+    kind==='flow'?'只标出符合提问条件和方向的步骤及连接。':
+    kind==='tree'?'按直接归属核对成员及上级，保留多重归属。':
+    '按提问中的对象、方向和关系名称核对连线。';
+  return {goal:{...goal,question:ask.replace(/[?？]$/u,'')+'？',evidence},trace:result.trace};
 }

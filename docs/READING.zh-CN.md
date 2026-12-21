@@ -17,7 +17,7 @@
 
 ### 把两种读法放在一起
 
-打开[设备核对](https://9963kk.github.io/sayfig/features/#read-options/check-gaps-doors-forms)，点「先看图」。选中甲馆，另一幅画就会选中同一行。在「对照看」里选择「换个重点」，比较筛选条件和待确认项。选择「同题换画法」，可以检验两种构图给出的答案和依据是否一致。
+打开[设备核对](https://9963kk.github.io/sayfig/features/#read-options/check-gaps-doors-forms)，点「先看图」。选中甲馆，另一幅画就会选中同一行。在「对照看」里选择「换个重点」，切换「符合条件」「明确缺少」「待确认项」。一条记录可以既明确缺少投影，又没写白板，两种标记各有依据。选择「同题换画法」，可以检验两种构图给出的答案和依据是否一致。
 
 输入「把条件改为白板」。这时甲馆从明确缺项变为待确认，乙馆仍然符合要求，丙馆依然缺少白板。修改和撤销会同步更新两幅图。点「下载双图」保存结果，或点「设为主图」把对照图的读法带入对话。
 
@@ -26,7 +26,7 @@
 | 原文与提问 | 从画面中读什么 | 能够核对的范围 |
 | --- | --- | --- |
 | [新旧版清单](https://9963kk.github.io/sayfig/features/#read-lists/difference-arches-forms) · 哪些名称只在一边出现 | 套色拱窗的两侧放独有项，中间放同名项。对生叶谱的每行对应一个名称，叶片在哪边就表示哪一份列出了它 | 逐字核对。清单没提到的功能可能仍然存在，同名也不能证明身份相同 |
-| [书展日程](https://9963kk.github.io/sayfig/features/#read-schedule/overlap-overprint) · 哪些活动碰在一起 | 同一刻度上看斜纹重叠的区间。换成[雨天安排](https://9963kk.github.io/sayfig/features/#read-schedule/rain-arcade)，同一排拱门表示共同去向 | 分清同时举行、同用一地、雨天改址。前一场结束时下一场开始，重叠为零。场地能否容纳仍需人数与容量 |
+| [会议室排期](https://9963kk.github.io/sayfig/features/#read-schedule/meeting-venue-overprint-pair) · 哪间会议室重复预订 | 两张图共用时间刻度。比较时间时，斜纹标出所有重叠。核对会议室时，斜纹只落在同时使用同一场地的记录上 | 起止时间刚好衔接时重叠为零。未注明地点的记录另列 |
 | [入场通知校对](https://9963kk.github.io/sayfig/features/#read-passage) · 「登记」在哪几句出现 | 先核对原文，明确查找词语时才标出位置。按需比较句子字数 | 按字面匹配。字数和出现次数都不代表重要性 |
 | [阅览室夜读](https://9963kk.github.io/sayfig/features/#read-voices/conditions-notation) · 谁的话附带条件 | 同一个人沿用同一剪影，折角和批注标出条件所在的原话 | 发言中的担心、建议和条件原样保留。不能由此推出投票结果 |
 | [放映会选址](https://9963kk.github.io/sayfig/features/#read-options/eligible-doors) · 必须有投影，哪一间可以确定 | 门敞开、上闩和虚线分别表示满足、明确缺少和仍待核实。多项要求可[逐格查证](https://9963kk.github.io/sayfig/features/#read-options/alt-gaps-matrix) | 条件逐项检查。原文没写、表述矛盾或仍待确认时保留问号 |
@@ -37,11 +37,11 @@
 
 ### 一次改动，几处变化
 
-书展中，旧书市集在草坪举办，时间为 14:00–16:00。版画课在长廊举办，时间为 15:30–16:30。重合了半小时，原计划各用一地。下雨时市集搬进长廊，才需要核对共同使用长廊的时间。
+[这三场会议](https://9963kk.github.io/sayfig/features/#read-schedule/meeting-venue-overprint-pair)的时间都有交集。要解决场地冲突，只需挪动其中一场。
 
-1. 选「时间重叠」，看两段斜纹是否在同一位置。
-2. 切换「原场地共用」和「雨天共用」，比较雨天预案带来的变化。
-3. 试改「把版画课改到16:00–17:00」。两场活动刚好衔接，斜纹消失。雨天去向仍然保留。
+1. 看「共用场地」。需求评审和版本复盘在 09:45–10:00 同时使用松厅，重叠 15 分钟。
+2. 对照「时间重叠」。接口联调也在这段时间进行，但在竹厅，毋须为松厅腾地方。
+3. 在图上试「把版本复盘改到10:00–10:45」。松厅的两场安排刚好衔接，共用场地的斜纹消失。只查时间仍有重叠。
 4. 点图中的活动，核对时间和关联原句。键盘可用 Tab 移动焦点，Enter 或空格打开，Esc 关闭。
 
 每个图形只解释能从当前材料读出的内容。点中一场活动时，只追踪与它直接重叠的场次。即使甲与乙、乙与丙都重叠，甲和丙也可能从未见面。
@@ -64,6 +64,7 @@ const block = materialBlock({
 
 if (block) {
   const plan = planReading(block)
+  console.log(plan.goal)                     // 要回答的问题、依据和重点
   console.log(plan.selected)                 // [0]，下标从零开始
   console.log(readingEvidence(plan, 0).line) // 甲馆：没有投影，白板待确认。
   console.log(explainReading(plan))          // 材料、问题、读图规则、实际构图和推荐理由
@@ -119,17 +120,22 @@ if (block) {
 
 `planReadingFollowUp` 会区分可执行的修改 `apply`、查看 `inspect`、需要澄清 `clarify` 和交回宿主处理 `pass`。宿主可保存修改前后的区块，另存 `readingView(plan)` 以恢复视图。`onViewChange` 通知本地视图变化，`controls: false` 适用于自带控件的界面。`readings` 按画布区块下标排列，普通区块对应 `null`。原文区块通过 `reading` 切换重点和构图，旁边的回答不需要重新生成。
 
+编辑时先检查原来的问题能否继续回答。比如原来在查哪两场同时使用松厅，把时间错开后可以确认两场不再重叠。如果删掉所有场地，时间仍然可以比较，场地共用却已无从核对。逐条追问会返回 `clarify` 并保留旧图。功能清单里整份替换原文时会显示新原文，提示缺少的依据。
+
 ### 把一种读法变成两种
 
 `alternateReading(block, 'form', view?)` 保持问题不变，给出另一种合适的画法。`alternateReading(block, 'lens', view?)` 切换阅读重点。两者返回的都是完整的 `ReadingPlan`。若没有相应的替代读法，返回 `undefined`。
 
 ```js
-import { alternateReading } from 'sayfig'
+import { alternateReading, readingView } from 'sayfig'
 
 if (block) {
   const other = alternateReading(block, 'lens')
   const blocks = [{ ...block, id: 'first' }]
-  if (other) blocks.push({ ...block, ...readingView(other), id: 'second' })
+  if (other) {
+    const { change, ...source } = block
+    blocks.push({ ...source, ...readingView(other), id: 'second' })
+  }
   // 将 { blocks } 交给消息组件。两幅图使用同样的 items 和原文下标。
 }
 ```
@@ -162,12 +168,12 @@ stream.finish()
 | `subject` | 可用重点 `lens` | 该重点支持的构图 `form` |
 | --- | --- | --- |
 | `lists` | `difference`、`intersection`、`firstOnly`、`secondOnly` | `arches`、`leaves` |
-| `schedule` | `overlap`、`originalVenue`、`venue` | `overprint`、`timetable` |
-| `schedule` | `rain` | `arcade`、`proof` |
+| `schedule` | `overlap`、`wetOverlap`、`originalVenue`、`venue` | `overprint`、`timetable` |
+| `schedule` | `rain` | `proof`（前后对照）、`arcade`（按去向分组） |
 | `passage` | `rhythm` | `stamps`、`fans` |
 | `passage` | `echo` | `panels`、`scroll` |
 | `voices` | `voices`、`conditions` | `portraits`、`notation` |
-| `options` | `eligible`、`gaps` | `doors`、`matrix` |
+| `options` | `eligible`、`absent`、`gaps` | `doors`、`matrix` |
 | `directions` | `bearings`、`around` | `rose`、`signs` |
 | `revisions` | `current`、`history` | `calendar`、`redline` |
 | 全部 | `source` | `transcript` |
@@ -176,6 +182,8 @@ stream.finish()
 - `lenses` 和 `forms` 列出这份材料实际可用的选项。完整材料超出条件或指定不适用的构图时，`planReading` 返回 `undefined`。`message.setView` 会拒绝不兼容的组合。
 - 清单须有两个不同的标题，每行一个标题，冒号后用顿号或逗号分隔 1–12 项。标题最长 16 个字符，每项最长 24 个字符且至少含一个字母或汉字。同一份内名称不可重复。保留大小写，去除首尾空格，不合并近似名称。省略、待定或数量不明的清单请先补全。第一行到达时先展示该行，只有提交完整的两行后才判断归属。
 - 日程使用同一天的起止时间，活动名唯一。`originalVenue` 采用原地点。有雨天安排时 `venue` 采用已确认的雨天地点，未写明去向的记录另列。`sharedTimes` 在共同参与者变化时分段。
+- `overlap` 对照原定时段，`wetOverlap` 只比较明确照常或换地点的活动。核对调整时用 `lens: 'rain'`，可用 `change` 限定 `move`、`cancel`、`stay` 或 `unknown`。切换画法保留限定，切换到其他问题时清除限定。
+- `eligible` 要求每个条件都明确满足。`absent` 至少有一条明确的否定记录。`gaps` 只看仍不能确定的项目。原文省略某项不能作为缺少的依据。
 - 词语复现需指定 `motif`，按字面从左到右匹配，重叠部分不重复计入。句长按 Unicode 字母和数字计数，汉字计入，标点与空格略去。`emphasis` 可选 `longest` 或 `shortest`，保留所有并列句子。折扇要求每句至多 32 个计数字符，长卷至多 8 句。
 - 选项筛选使用 `requirements` 填 1–4 项明确条件。方位通过 `anchor` 指定原文出现过的参照点。条件的别名、隐喻、跨段指代和复杂的否定关系需要人工确认。
 - 自动推荐遵循当前问题，再检查数量、名称长度和可用空间。例如四句以内、长短差距明显的短文可以推荐折扇，较长的发言则优先页边批注。它们是可调整的设计取舍。选择其他合适构图后，可以在「为什么这样画」中核对当前读法和推荐理由。

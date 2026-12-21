@@ -18,7 +18,7 @@ v0.4.0 · [在线体验](https://9963kk.github.io/sayfig/) · [交互清单](htt
 改动一笔销量，沿着四项看它怎样影响图和结论。
 
 - **[读懂问题](../src/understand.ts)**　`understand`　同一组记录，换个问法，看该比原值、增量还是增长率。　[在清单里试用](https://9963kk.github.io/sayfig/features/#understand)<br>
-  信息理解会说明选图依据。缺期或单位不同会提示核对。问「增长最快」可以选择指标，明确问三项分别何时最高时会一起对照。
+  在对话里输入问题和完整记录，发送前可核对读图重点与依据。问「增长最快」时可以选择比较增量还是增长率。遇到缺期或单位不一致会提示核对。
 
 - **[比较艺术构图](../src/composition.ts)**　`planComposition`　隐去数字，看山脊、花心、色块和织带能否讲清差别。　[在清单里试用](https://9963kk.github.io/sayfig/features/#composition)<br>
   接着用上一步选定的比较口径，按单位和顺序筛选六种艺术构图。可放大、试读和下载 PNG。使用本轮原值时，点「应用到原图」只修改对应图形。
@@ -44,7 +44,7 @@ v0.4.0 · [在线体验](https://9963kk.github.io/sayfig/) · [交互清单](htt
 
 ## 从原文到画面
 
-点「对照看」，让同一段原文同时长成两幅画。试着换个重点，或用两种画法回答同一个问题。点图可核对原句，还能逐行播放、带入对话或下载双图。
+粘贴原文，先选要核对的问题。点「对照看」，可以比较两个问题用到的证据，也能用两种画法回答同一个问题。点图可核对原句，还能逐行播放、带入对话或下载双图。
 
 - **[新版多了什么？](../src/reading-lists.ts)**　`compareLists`　两份清单叠在一起，哪些名称只在一边出现？　[在清单里试用](https://9963kk.github.io/sayfig/features/#read-lists)<br>
   比较清单或名单时，同名项归在一起，各自列出的项目留在两侧。点名称可核对原文和位置。
@@ -55,11 +55,11 @@ v0.4.0 · [在线体验](https://9963kk.github.io/sayfig/) · [交互清单](htt
 - **[从书店看，广场在哪边？](../src/reading-direction.ts)**　`directionsOf`　先读每一对地点的方向。换个参照点，看看哪些方位可以反过来读。　[在清单里试用](https://9963kk.github.io/sayfig/features/#read-directions)<br>
   罗盘只给出方向，不用长短暗示距离。路牌逐条列出原文位置关系，换参照点时只看直接写出的关系。路线、远近和步行时间需要补充资料。
 
-- **[放映会可以选哪一间？](../src/reading-options.ts)**　`checkOptions`　有投影、没有投影、没写投影设备，三个答案对应三种门。　[在清单里试用](https://9963kk.github.io/sayfig/features/#read-options)<br>
-  选项需要同时满足所有硬性条件。门廊保留每一个选项，矩阵按条件逐项核实。没有证据的地方标成待确认，不会被算成缺少。
+- **[放映会可以选哪一间？](../src/reading-options.ts)**　`checkOptions`　哪家有投影，哪家明确没有，哪家还得问？　[在清单里试用](https://9963kk.github.io/sayfig/features/#read-options)<br>
+  切换「符合条件」「明确缺少」「待确认项」。逐格核实条件时，问号表示证据不足，横线表示原文明确写了没有。
 
-- **[下雨时，谁要换场地？](../src/reading.ts)**　`planReading`　读一张书展日程，分清时间重叠、地点变化和共用场地。　[在清单里试用](https://9963kk.github.io/sayfig/features/#read-schedule)<br>
-  横向套印或竖排时段保留每场的起止时间。拱门按雨天目的地分组。只有同一时间、同一地点才计为共用，人数和容量要另查。
+- **[哪间会议室被重复预订了？](../src/reading.ts)**　`planReading`　三场会议在时间上有重叠，只有两场用了同一间会议室。　[在清单里试用](https://9963kk.github.io/sayfig/features/#read-schedule)<br>
+  先查哪段时间共用会议室，再切到「时间重叠」对照。斜纹只标出符合当前条件的时段。试着把版本复盘调到 10:00，核对冲突是否解除。
 
 - **[谁的意见有前提？](../src/material.ts)**　`planReadingFollowUp`　读阅览室的三条发言，分开看愿望、顾虑和附条件的同意。　[在清单里试用](https://9963kk.github.io/sayfig/features/#read-voices)<br>
   同一位发言人沿用同一剪影。页边批注只标出能在原话里找到的条件，保留发言顺序。能看出哪些话有前提，无法据此判定方案是否通过。
@@ -153,7 +153,7 @@ v0.4.0 · [在线体验](https://9963kk.github.io/sayfig/) · [交互清单](htt
 
 - **原文与读法**　`reading`　按日程、清单、短文、发言、选项、方位或更正记录逐条核对。<br>
   subject 决定如何核对原文，lens 选择重点，form 选择支持这一重点的构图。这里用矩阵检查场馆设备。<br>
-  必填 subject、items。可选 origin、lens、form、motif、anchor、emphasis、requirements。requirements 1–4 项。items 2–12 项，每项需 text。
+  必填 subject、items。可选 origin、lens、form、motif、anchor、emphasis、change、requirements。requirements 1–4 项。items 2–12 项，每项需 text。
 
 - **引文**　`quote`　保留原话，标明出处和原文链接。<br>
   适合摘录访谈或文章。引文最多 300 个字符，可附来源名称和链接。<br>

@@ -22,7 +22,7 @@ A screening needs a projector and a whiteboard. Venue A has no projector and has
 
 The doors tell you which venue is ready. The matrix lets you scan the whiteboard column and see who to call. A missing detail at A calls for a different decision from a confirmed absence at C.
 
-[Compare the two drawings](https://9963kk.github.io/sayfig/features/#read-options/check-gaps-doors-forms) · [Spot a one-minute overlap](https://9963kk.github.io/sayfig/features/#read-schedule/check-venue-overprint-forms) · [Drawing from source material (中文)](docs/READING.zh-CN.md)
+[Compare the two drawings](https://9963kk.github.io/sayfig/features/#read-options/check-gaps-doors-forms) · [Three meetings overlap. Which two share a room?](https://9963kk.github.io/sayfig/features/#read-schedule/meeting-venue-overprint-pair) · [Drawing from source material (中文)](docs/READING.zh-CN.md)
 
 ## Which features appear only in the new list?
 

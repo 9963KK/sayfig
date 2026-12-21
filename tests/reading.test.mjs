@@ -58,7 +58,8 @@ test('same schedule has different answers for overlapping time, moving, cancelli
   assert.deepEqual(read('schedule',{lens:'originalVenue'}).shared,[]);
   const shared=read('schedule',{lens:'venue'});
   assert.deepEqual(shared.shared,[{start:930,end:960,rows:[0,1],place:'长廊'}]);
-  assert.match(shared.summary,/人数和场地容量/);
+  assert.match(shared.summary,/旧书市集、版画课同时使用长廊，重叠 30 分钟/);
+  assert.doesNotMatch(shared.summary,/人数|容量/);
   const text='朗读 10:00-11:00 在客厅，雨天照常。舞蹈 10:30–11:30 在客厅。绘画 10:00–11:00 在客厅，雨天取消。';
   const mixed=materialBlock({text,subject:'schedule'});
   assert.deepEqual(planReading(mixed,{lens:'venue'}).missing,[1]);
@@ -297,7 +298,7 @@ test('automatic form follows the information density and task without trampling 
   assert.equal(planReading(raw('passage','小雨。','一'.repeat(40))).form,'stamps');
   assert.equal(planReading(blockFor('passage'),{},true).recommendation,undefined);
   const familiar=blockFor('schedule');
-  assert.equal(planReading(familiar,{lens:'rain'}).form,'arcade');
+  assert.equal(planReading(familiar,{lens:'rain'}).form,'proof');
   assert.equal(planReading(familiar,{lens:'rain',form:'timetable'}),undefined);
   assert.equal(planReading(raw('directions','甲在乙东侧','丙在丁北侧','戊在己西边','庚在辛南侧')).form,'signs');
   assert.equal(planReading(blockFor('revisions')).form,'calendar');

@@ -1,12 +1,14 @@
-import type { ReadingForm, ReadingLens, ReadingPlan, ReadingView } from './reading.js';
+import type {ReadingGoal} from './reading-goal.js';
+import type { ReadingForm, ReadingPlan, ReadingView } from './reading.js';
 
 export type ReadingRecommendation={form:ReadingForm; reason:string};
 
 /** The question constrains geometry first. Density, number of comparisons,
  * repeated speakers and length then break ties. Thresholds are heuristics,
  * not statistical claims. Never override an eligible explicit preference. */
-export function suggestReading(lens:ReadingLens,facts:Partial<ReadingPlan>,lines:string[],forms:ReadingForm[]):ReadingRecommendation {
+export function suggestReading(goal:ReadingGoal,facts:Partial<ReadingPlan>,lines:string[],forms:ReadingForm[]):ReadingRecommendation {
   const suggest=(form:ReadingForm,reason:string):ReadingRecommendation=>({form,reason});
+  const {lens}=goal;
   const n=lines.length;
   switch(lens){
     case 'difference':case 'intersection':case 'firstOnly':case 'secondOnly':{
@@ -17,14 +19,12 @@ export function suggestReading(lens:ReadingLens,facts:Partial<ReadingPlan>,lines
       return lens==='intersection'?suggest('leaves','同一行两边都有叶片，一眼能核对这个名称是否列在两边。'):
         suggest('arches','把相同项放进中间的重叠区域，左右两侧可以直接对照差异。');
     }
-    case 'overlap':case 'venue':case 'originalVenue':
+    case 'overlap':case 'wetOverlap':case 'venue':case 'originalVenue':
       if(n>=6&&n<=9&&facts.events!.every(e=>e.name.length<=8)&&!facts.missing?.length)
         return suggest('timetable','活动多、名字短。把时段竖着排，共用一条时间刻度，比较哪几场同时进行。');
       return suggest('overprint','活动名紧贴各自的时段，斜纹在同一个位置对齐，交叠的起止点容易核对。');
     case 'rain':
-      if(n>5||facts.events!.some(e=>(e.destination??'').length>7||e.name.length>10))
-        return suggest('proof','场次多或名称长。逐行看原场地和调整后的去向，能保留完整名称。');
-      return suggest('arcade','按雨天目的地聚在同一排拱门下，可以看出哪些活动去了同一个地方。');
+      return suggest('proof','逐行对照原安排和调整结果，换场地、取消与待确认分别标出。');
     case 'rhythm':{
       const min=Math.min(...facts.counts!),max=Math.max(...facts.counts!);
       if(forms.includes('fans')&&n<=4&&max>=6&&min*2<=max)
@@ -40,8 +40,8 @@ export function suggestReading(lens:ReadingLens,facts:Partial<ReadingPlan>,lines
       if(n>5||lines.some(l=>l.length>48))
         return suggest('notation','发言较多或单条较长，逐行排版给原话留出阅读空间。');
       return suggest('portraits','同一位发言人始终沿用同一剪影，按原顺序对照每次发言。');
-    case 'eligible':case 'gaps':
-      if(lens==='gaps'||facts.requirements!.length>1||n>4)
+    case 'eligible':case 'absent':case 'gaps':
+      if(lens!=='eligible'||facts.requirements!.length>1||n>4)
         return suggest('matrix','逐项核对条件，能分清哪一项明确缺少，哪一项还要询问。');
       return suggest('doors','只核对一个条件。门的形状区分明确满足、明确缺少和仍不确定的选项。');
     case 'around':case 'bearings':
@@ -57,7 +57,7 @@ export function suggestReading(lens:ReadingLens,facts:Partial<ReadingPlan>,lines
 }
 
 export function readingView(p:ReadingPlan):ReadingView{
-  return {lens:p.lens,form:p.form,...(p.emphasis?{emphasis:p.emphasis}:{}),...(p.motif?{motif:p.motif}:{}),...(p.directions?{anchor:p.directions.anchor}:{})};
+  return {lens:p.lens,form:p.form,...(p.change?{change:p.change}:{}),...(p.emphasis?{emphasis:p.emphasis}:{}),...(p.motif?{motif:p.motif}:{}),...(p.directions?{anchor:p.directions.anchor}:{})};
 }
 
 /** Stated observations, the reader's question, the visual key and the
@@ -88,5 +88,5 @@ export function explainReading(p:ReadingPlan){
   }else if(p.revisions){
     material='关于「'+p.revisions[0].event+'」的 '+p.lines.length+' 版安排。按明确的改期记录连接，公告发布日期单独保留。';
   }
-  return {material,question:p.question,guide:p.guide,form:p.form,recommendation:{...p.recommendation}};
+  return {material,question:p.goal.question,evidence:p.goal.evidence,guide:p.guide,form:p.form,recommendation:{...p.recommendation}};
 }

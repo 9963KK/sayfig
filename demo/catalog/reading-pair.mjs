@@ -79,7 +79,8 @@ export function readingPair({root,grid,toggle,add,button,primary,sync,info}){
       preferred={first:block.lens,lens:plan.lens,form:plan.form};
     const form=mode==='lens'&&plan.forms.includes(preferred.form)?preferred.form:plan.form;
     active=block;
-    second={...block,...readingView(plan),form};
+    const {change,...source}=block;
+    second={...source,...readingView(plan),form};
     const label=p=>block.form===form?readingLenses[p.lens]:readingForms[p.form];
     key.textContent='主图 · '+label(block)+'　对照 · '+label(second);
     if(!other){other=mountMessage(twin,{controls:false});observer.observe(grid)}

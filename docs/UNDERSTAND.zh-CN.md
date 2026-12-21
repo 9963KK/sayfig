@@ -6,6 +6,35 @@
 
 `understand` 根据问题和一组完整记录，返回展示建议、数据出处和原因。它可以在 Node.js 或浏览器里独立运行，不需要模型密钥。在线对话由模型给出记录，客户端可以在收到相邻两期之后逐步画出变化。完整的纯文字回答也可以在本地补图。
 
+## 画之前，先核对这张图要回答什么
+
+把下面三行直接粘到[对话](https://9963kk.github.io/sayfig/)里。输入框会列出能用这份排期核对的问题。点一个问题只会补入草稿。展开「按原文绘制」可先看依据。
+
+```text
+需求评审 09:00–10:00 在松厅。
+接口联调 09:20–10:20 在竹厅。
+版本复盘 09:45–10:30 在松厅。
+```
+
+问「哪些会议同时进行」时，三场都要看。问「哪两场同时使用同一间会议室」时，只有需求评审和版本复盘在松厅重叠 15 分钟。问「松厅能坐得下吗」时，排期里缺少人数和可容纳人数。可以[对照看两个问题](https://9963kk.github.io/sayfig/features/#read-schedule/meeting-venue-overprint-pair)。
+
+```js
+import { understand } from 'sayfig'
+
+function preview(question) {
+  const d = understand({ question })
+  if (d.action === 'render') {
+    // 需要预览时可以先展示问题和依据，绘制时复用同一份 block。
+    return { question: d.goal.question, evidence: d.goal.evidence, block: d.block }
+  }
+  return { reason: d.reason, prompts: d.prompts ?? [] }
+}
+```
+
+每个 `render` 决定提供 `goal.label`、`goal.question` 和 `goal.evidence`。`reason` 还可以包含实际计算结果。比较数量时可由 `analysis.points` 回到原始记录。阅读文字时用 `reading.selected` 核对选中的原文行。关系图若识别出具体的分支、归属或直接联系，`trace` 记录应当突出显示的节点 ID 和连线下标。切换艺术风格时沿用这些依据。
+
+没有明确问题时，能可靠读出的日程、双清单、公告更正、方位和多方发言可以返回 `prompts`。有选项但没说必要条件时，先提示补充条件。普通散文保持原文。宿主主动调用 `materialBlock` 构建图形时仍可指定默认重点。
+
 ## 先确定要比较的量
 
 | 问题 | 口径 `metric` | 参与比较的数值 | 最高值 |

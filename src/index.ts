@@ -17,6 +17,7 @@ export { BoardHistory } from './history.js';
 export type { HistoryState } from './history.js';
 export { CANVAS_THEMES, type CanvasTheme } from './themes.js';
 export { CANVAS_LAYOUTS, type CanvasLayout } from './layouts.js';
+export type {DisplayGoal} from './display-goal.js';
 export { understand, type Decision, type InformationInput, type Intent, type Facts, type Observation } from './understand.js';
 export { calculateMetric, type Metric, type Interval, type Focus, type Measure, type Analysis, type MetricPoint, type MetricResult } from './metrics.js';
 export { planAnswer, type AnswerContext, type AnswerPlan } from './answer.js';
@@ -31,6 +32,7 @@ export { readStructure, structureLines, type Structure, type StructureKind, type
 export { structureNames, planStructure } from './structure-plan.js';
 export { planStructureEdit, type StructureEdit, type StructureEditPlan } from './structure-edit.js';
 export { readingEvidence, type ReadingEvidence } from './reading-evidence.js';
+export type {ReadingGoal,ChangeFocus} from './reading-goal.js';
 export { readingView, explainReading, type ReadingRecommendation } from './reading-composition.js';
 export { revisionChain, type Revision } from './reading-revision.js';
 export { readDirection, directionsOf, type Directions, type Bearing, type Landmark } from './reading-direction.js';

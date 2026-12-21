@@ -20,8 +20,8 @@ export function readingEvidence(p:ReadingPlan,row:number):ReadingEvidence|undefi
       related=shared.flatMap(s=>s.rows);
       detail=shared.map(s=>intervalLabel(s)+' 与'+s.rows.filter(i=>i!==row).map(i=>p.events![i].name).join('、')+
         (s.place?'共用'+s.place:'时间重叠')).join('。');
-      if(!detail)detail=p.missing?.includes(row)?'缺少已确认的场地。':p.rain&&e.rain==='cancel'?'雨天已取消。':
-        p.lens==='overlap'?'与其他场次没有重叠。':'没有查到同时共用场地的记录。';
+      if(!detail)detail=p.missing?.includes(row)?p.lens==='wetOverlap'?'安排尚未确认。':'缺少已确认的场地。':p.rain&&e.rain==='cancel'?'雨天已取消。':
+        p.lens==='overlap'||p.lens==='wetOverlap'?'与其他已知场次没有重叠。':'没有查到同时共用场地的记录。';
     }
   }else if(p.comparison){
     const items=p.comparison.items.filter(x=>x.positions[row]!==null);

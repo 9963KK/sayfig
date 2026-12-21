@@ -1,3 +1,4 @@
+import { readingGoal, changes, type ChangeFocus, type ReadingGoal } from './reading-goal.js';
 import { compareLists, readList, matchesListFocus, listExplanation, type ListComparison, type ListLens } from './reading-lists.js';
 import { sceneCue, markFor, markNames, type SceneCue, type WordMark } from './reading-scenes.js';
 import { suggestReading, type ReadingRecommendation } from './reading-composition.js';
@@ -11,19 +12,19 @@ export const subjects = ['schedule','passage','voices','options','directions','r
 export type ReadingSubject = typeof subjects[number];
 export const readingLenses = {
   difference:'看差异',intersection:'两边都有',firstOnly:'仅第一份',secondOnly:'仅第二份',
-  overlap:'时间重叠', rain:'雨天安排', venue:'共用场地',originalVenue:'原场地',
-  current:'更正结果',history:'逐条核对',bearings:'逐处看方位',around:'换参照点',eligible:'筛选条件', gaps:'待确认项', rhythm:'句子节奏', echo:'词语复现', voices:'各方原话', conditions:'附带条件', source:'原文'
+  overlap:'时间重叠', wetOverlap:'雨天重叠', rain:'安排变更', venue:'共用场地',originalVenue:'原场地',
+  current:'更正结果',history:'逐条核对',bearings:'逐处看方位',around:'换参照点',eligible:'符合条件', absent:'明确缺少', gaps:'待确认项', rhythm:'句子节奏', echo:'词语复现', voices:'各方原话', conditions:'附带条件', source:'原文'
 };
 export const readingForms = {
   arches:'套色拱窗',leaves:'对生叶谱',
-  overprint:'双色套印', timetable:'并排时段', arcade:'剪纸拱廊', proof:'改版校样',
+  overprint:'双色套印', timetable:'并排时段', arcade:'按去向分组', proof:'前后对照',
   stamps:'一字一印', fans:'折扇谱', panels:'分镜', scroll:'写意长卷',
   calendar:'撕页日历',redline:'红笔校勘',rose:'罗盘图',signs:'街角路牌',doors:'门廊剪纸',matrix:'条件矩阵',portraits:'剪影群像', notation:'页边批注', transcript:'文字'
 };
 export type ReadingLens = keyof typeof readingLenses;
 export type ReadingForm = keyof typeof readingForms;
 export type LengthFocus='shortest'|'longest';
-export type ReadingView = { lens?:ReadingLens; form?:ReadingForm; motif?:string; anchor?:string; emphasis?:LengthFocus };
+export type ReadingView = { change?:ChangeFocus; lens?:ReadingLens; form?:ReadingForm; motif?:string; anchor?:string; emphasis?:LengthFocus };
 export type ReadingBlock = ReadingView & {
   type:'reading'; id?:string; subject:ReadingSubject; items:{text:string}[]; requirements?:string[]; origin?:'draft';
 };
@@ -42,6 +43,7 @@ export type ReadingPlan = {
   subject:ReadingSubject; lines:string[]; lens:ReadingLens; lenses:ReadingLens[]; origin?:'draft';
   form:ReadingForm; forms:ReadingForm[]; selected:number[];
   /** A reading goal, its evidence and the visual rule are different decisions. */
+  goal:ReadingGoal; change?:ChangeFocus;
   question:string; summary:string; guide:string;
   events?:ScheduleEvent[]; shared?:SharedTime[]; rain?:boolean; missing?:number[];
   recommendation?:ReadingRecommendation;
@@ -67,6 +69,12 @@ export function minute(s:string){
 
 // Single-day wall times. Never infer a date, travel time or an overnight span.
 const range=/(\d{1,2}[:：]\d\d)\s*(?:[-~～—–至到]|->)\s*(\d{1,2}[:：]\d\d)/u;
+// A correction can quote the previous time many times. A schedule needs
+// two independent intervals before we try to interpret a scheduling task.
+export function hasTimeRanges(s:string){
+  const first=range.exec(s);
+  return !!first&&range.test(s.slice(first.index+first[0].length));
+}
 const clean=(s:string)=>s.trim().replace(/^[，、,：:\s]+|[，、,：:\s]+$/gu,'');
 const shortName=(s:string)=>s.length>0&&s.length<=32&&!/[\r\n。；;<>?？]|[:：]\d|(?:星期|礼拜|周)[一二三四五六日天]|[年月日]\d|\d+[月日号]|(?:今|明|后|次|翌)天|隔日|跨天|凌晨|上午|下午|晚上|[0-9]\s*点/u.test(s);
 
@@ -111,10 +119,11 @@ export function rainPlace(event:ScheduleEvent) {
 
 /** Constant-membership spans. Endpoints that merely touch do not overlap.
  * Group by actual venue before slicing so unrelated events never split a span. */
-export function sharedTimes(events:ScheduleEvent[],venue?:'normal'|'rain'){
+export function sharedTimes(events:ScheduleEvent[],venue?:'normal'|'rain'|'wetTime'){
   const groups=new Map<string,number[]>();
   events.forEach((event,i)=>{
-    const place=!venue?'*':venue==='rain'?rainPlace(event):event.place;
+    if(venue==='wetTime'&&event.rain!=='move'&&event.rain!=='stay')return;
+    const place=!venue||venue==='wetTime'?'*':venue==='rain'?rainPlace(event):event.place;
     if(!place)return;
     if(!groups.has(place))groups.set(place,[]);
     groups.get(place)!.push(i);
@@ -125,7 +134,7 @@ export function sharedTimes(events:ScheduleEvent[],venue?:'normal'|'rain'){
     for(let i=1;i<points.length;i++){
       const start=points[i-1],end=points[i];
       const rows=indices.filter(j=>events[j].start<=start&&events[j].end>=end);
-      if(rows.length>=2)spans.push({start,end,rows,...(venue?{place}:{})});
+      if(rows.length>=2)spans.push({start,end,rows,...(venue&&venue!=='wetTime'?{place}:{})});
     }
   }
   return spans.sort((a,b)=>a.start-b.start||a.end-b.end||a.rows[0]-b.rows[0]);
@@ -168,10 +177,10 @@ export const countLetters=(line:string)=>Array.from(line).filter(isGlyph).length
 const rowLabels=(rows:number[])=>rows.map(i=>i+1).join('、');
 const questions:Record<ReadingLens,string>={
   difference:'两份清单有哪些不同？',intersection:'两份清单都列出了哪些项？',firstOnly:'哪些只在第一份？',secondOnly:'哪些只在第二份？',
-  originalVenue:'原计划中，哪些活动会同时使用同一场地？',overlap:'哪些活动时间重叠？',rain:'下雨时，哪些安排有变化？',venue:'哪些活动会同时使用同一场地？',
+  originalVenue:'原计划中，哪些活动会同时使用同一场地？',overlap:'哪些活动时间重叠？',wetOverlap:'下雨后，哪些活动仍在同一时段举行？',rain:'下雨时，哪些安排有变化？',venue:'哪些活动会同时使用同一场地？',
   current:'更正后按哪一天或几点安排？',history:'哪一条更正了原安排？',
   bearings:'各个地点相对谁，在哪一侧？',around:'从这里看，哪些方位有直接依据？',
-  eligible:'哪些选项已满足全部条件？',gaps:'哪些条件还需要确认？',
+  eligible:'哪些选项已满足全部条件？',absent:'哪些选项明确有缺项？',gaps:'哪些条件还需要确认？',
   rhythm:'哪一句收短了，哪一句展开了？',echo:'同一个词出现在哪里？',
   voices:'各方分别说了什么？',conditions:'哪些话带有前提？',source:'原文写了什么？'
 };
@@ -179,7 +188,7 @@ const guides:Record<ReadingForm,string>={
   arches:'两扇拱窗重叠处是同名项，两侧各放一份清单独有的项。只核对列出的名称。',
   leaves:'每行一项。叶片长在哪边，就在哪份清单里。两边都有叶片表示同名。',
   overprint:'同一时轴上，斜纹标出两场或多场活动的共同时间。',timetable:'沿竖直刻度比较开始和结束时间。',
-  arcade:'相同场地的活动排在同一组拱门里，取消和未定另列。',proof:'左侧为原场地，右侧为明确写出的雨天调整。',
+  arcade:'按调整后的地点分组，取消和未确认的活动单列。',proof:'从左到右核对原安排和调整结果。箭头指向新地点，叉号表示取消。',
   stamps:'每个字母、数字或汉字对应一印，标点与空格不计。',fans:'每字一片，所有折扇的半径与单片角度相同。',
   panels:'按句分镜，花的位置对应原词所在的句子。',scroll:'沿长卷读原句，有花的地方是原词所在句。山水为写意。',
   calendar:'每页是一版安排。事件日期写在页中，公告的发布时间另注。',redline:'划掉被更正的安排，圈出最后一条明确更正。保留各版原文。',
@@ -190,11 +199,11 @@ const guides:Record<ReadingForm,string>={
 };
 const choices:Record<ReadingLens,ReadingForm[]>={
   difference:['arches','leaves'],intersection:['leaves','arches'],firstOnly:['arches','leaves'],secondOnly:['arches','leaves'],
-  originalVenue:['overprint','timetable'],overlap:['overprint','timetable'],rain:['arcade','proof'],venue:['overprint','timetable'],
+  originalVenue:['overprint','timetable'],overlap:['overprint','timetable'],wetOverlap:['overprint','timetable'],rain:['proof','arcade'],venue:['overprint','timetable'],
   rhythm:['stamps','fans'],echo:['panels','scroll'],voices:['portraits','notation'],
   current:['calendar','redline'],history:['redline','calendar'],
   bearings:['rose','signs'],around:['rose','signs'],
-  eligible:['doors','matrix'],gaps:['matrix','doors'],
+  eligible:['doors','matrix'],absent:['matrix','doors'],gaps:['matrix','doors'],
   conditions:['notation','portraits'],source:['transcript']
 };
 
@@ -226,6 +235,8 @@ export function planReading(block:BlockSpec,view:ReadingView={},live=false):Read
   const emphasis=view.emphasis??block.emphasis;
   if(emphasis!==undefined&&(subject!=='passage'||!['shortest','longest'].includes(emphasis)))return;
   const target:ReadingLens|undefined=view.lens??block.lens;
+  const change:ChangeFocus|undefined=view.change??(view.lens&&view.lens!=='rain'?undefined:block.change);
+  if(change!==undefined&&(subject!=='schedule'||target!=='rain'||typeof change!=='string'||!Object.hasOwn(changes,change)))return;
   let lenses:ReadingLens[], selected:number[]=[],summary='';
   const facts:Partial<ReadingPlan>={};
   if(subject==='lists'){
@@ -258,29 +269,42 @@ export function planReading(block:BlockSpec,view:ReadingView={},live=false):Read
     const place=events.some(e=>e.place||e.destination);
     facts.events=events;
     lenses=['overlap'];
-    if(rain||live&&target==='rain')lenses.push('rain');
     if(place||live&&target==='venue')lenses.push('venue');
     if(events.some(e=>e.place)&&rain||live&&target==='originalVenue'||target==='originalVenue'&&place)lenses.push('originalVenue');
+    if(rain||live&&target==='wetOverlap')lenses.push('wetOverlap');
+    if(rain||live&&target==='rain')lenses.push('rain');
     if(target==='rain'){
-      selected=events.flatMap((e,i)=>e.rain==='cancel'||e.rain==='move'?[i]:[]);
+      if(change)facts.change=change;
+      selected=events.flatMap((e,i)=>(change?(e.rain??'unknown')===change:e.rain==='cancel'||e.rain==='move')?[i]:[]);
       const unknown=events.filter(e=>!e.rain||e.rain==='unknown').length;
       const moved=events.filter(e=>e.rain==='move').length,cancel=events.filter(e=>e.rain==='cancel').length;
-      summary=[moved+' 场换地点',cancel+' 场取消',unknown?unknown+' 场安排未确认':''].filter(Boolean).join('，')+'。';
+      if(change){
+        const describe=(e:ScheduleEvent)=>e.name+(change==='move'?'移到'+e.destination:changes[change]);
+        summary=selected.length?selected.map(i=>describe(events[i])).join('，')+'。':
+          change==='unknown'?'各场活动的安排都有说明。':'没有明确写明'+changes[change]+'的活动。';
+        if(unknown&&change!=='unknown')summary+='另有 '+unknown+' 场安排未确认。';
+      }else summary=[moved+' 场换地点',cancel+' 场取消',unknown?unknown+' 场安排未确认':''].filter(Boolean).join('，')+'。';
     }else if(target!=='source'){
-      const byPlace=target==='venue'||target==='originalVenue',wet=rain&&target==='venue';
-      const spans=sharedTimes(events,byPlace?(wet?'rain':'normal'):undefined);
+      const byPlace=target==='venue'||target==='originalVenue',wet=target==='wetOverlap'||rain&&target==='venue';
+      const spans=sharedTimes(events,byPlace?(wet?'rain':'normal'):wet?'wetTime':undefined);
       facts.shared=spans;
       selected=[...new Set(spans.flatMap(span=>span.rows))].sort((a,b)=>a-b);
-      if(byPlace){
+      if(byPlace||wet){
         facts.rain=wet;
-        facts.missing=events.flatMap((e,i)=>(wet?e.rain!=='cancel'&&!rainPlace(e):!e.place)?[i]:[]);
-        summary=(wet?'按已确认的雨天安排，':'按原定场地，')+
-          (spans.length?spans.length+' 段时间有活动共用场地。':'未发现同时共用场地的活动。')+
-          (facts.missing.length?'另有 '+facts.missing.length+' 场的地点待确认。':'')+
-          '是否容得下，还要核实同时在场人数和场地容量。';
+        facts.missing=events.flatMap((e,i)=>(!byPlace?!e.rain||e.rain==='unknown':
+          wet?e.rain!=='cancel'&&!rainPlace(e):!e.place)?[i]:[]);
+      }
+      if(byPlace){
+        const first=spans[0];
+        summary=(wet?'按已确认的雨天安排，':target==='originalVenue'?'按原定场地，':'')+
+          (spans.length===1?first.rows.map(i=>events[i].name).join('、')+'同时使用'+first.place+'，重叠 '+(first.end-first.start)+' 分钟。':
+           spans.length?selected.length+' 场活动在 '+spans.length+' 段时间内共用场地。':
+           facts.missing!.length?'现有记录未显示同时共用场地。':'没有同时共用场地的活动。')+
+          (facts.missing!.length?'另有 '+facts.missing!.length+' 场的地点待确认。':'');
       }else{
         const duration=spans.reduce((n,s)=>n+s.end-s.start,0);
-        summary=duration?'原日程有 '+duration+' 分钟重叠。':'原日程中的活动没有重叠。';
+        summary=(wet?'按已确认的雨天安排，':'')+(duration?'有 '+duration+' 分钟至少两场活动同时进行。':'没有时间重叠。')+
+          (facts.missing?.length?'另有 '+facts.missing.length+' 场安排待确认。':'');
       }
     }
   }else if(subject==='revisions'){
@@ -307,11 +331,12 @@ export function planReading(block:BlockSpec,view:ReadingView={},live=false):Read
     if(!options)return;
     facts.options=options;
     facts.requirements=[...block.requirements];
-    lenses=['eligible','gaps'];
-    const gaps=target==='gaps';
-    selected=options.flatMap((row,i)=>(gaps?row.checks.some(x=>x.state==='unknown'):row.state==='present')?[i]:[]);
+    lenses=['eligible','absent','gaps'];
+    const gaps=target==='gaps',absent=target==='absent';
+    selected=options.flatMap((row,i)=>(gaps?row.checks.some(x=>x.state==='unknown'):
+      row.state===(absent?'absent':'present'))?[i]:[]);
     const names=selected.map(i=>options[i].name).join('、');
-    summary=gaps?(names?names+'有待确认项。':'各项条件在原文中都有明确说明。'):
+    summary=absent?(names?names+'明确缺少至少一项必要条件。':'原文没有明确写出缺项。'):gaps?(names?names+'有待确认项。':'各项条件在原文中都有明确说明。'):
       (names?names+'已满足全部条件。':'暂时没有可以确认满足全部条件的选项。');
     if(options.some(row=>row.checks.some(x=>x.state==='unknown')))summary+='原文未说明或说法不一的项目需再核实。';
   }else if(subject==='passage'){
@@ -361,14 +386,18 @@ export function planReading(block:BlockSpec,view:ReadingView={},live=false):Read
   const lens=target??lenses[0];
   if(!lenses.includes(lens))return;
   if(lens==='source'){summary=''; selected=[]}
-  const forms=choices[lens].filter(form=>{
+  const question=facts.comparison&&lens!=='source'?listExplanation(facts.comparison,lens as ListLens).question:
+    lens==='echo'?'「'+motif+'」在哪几句出现？':lens==='rhythm'&&emphasis?(emphasis==='longest'?'哪一句最长？':'哪一句最短？'):
+    lens==='current'&&facts.revisions?facts.revisions[0].event+'时间改到什么时候了？':questions[lens];
+  const goal=readingGoal(lens,readingLenses[lens],question,facts);
+  const forms=choices[goal.lens].filter(form=>{
     if(form==='fans')return Math.max(...facts.counts!)<=32;
     if(form==='scroll')return lines.length<=8;
     return true;
   });
   const preferred:ReadingForm|undefined=view.form??(view.lens!==undefined&&view.lens!==block.lens?undefined:block.form);
   if(preferred!==undefined&&!forms.includes(preferred)&&!live)return;
-  const recommendation=live?undefined:suggestReading(lens,facts,lines,forms);
+  const recommendation=live?undefined:suggestReading(goal,facts,lines,forms);
   const form=preferred&&forms.includes(preferred)?preferred:recommendation?.form??forms[0];
   let guide=guides[form];
   if(facts.events&&facts.shared){
@@ -382,7 +411,6 @@ export function planReading(block:BlockSpec,view:ReadingView={},live=false):Read
     guide='敞开表示全部满足，门闩表示有缺项，虚线门表示还不能确定。逐项看，勾表示有，横线表示没有，问号表示待确认。';
   if(lens==='voices'&&form==='notation')guide='按发言顺序读原话，右侧注明是否找到明确前提。';
   if(lens==='conditions'&&form==='portraits')guide='剪影对应发言人。带折角的发言含有明确前提，原话中用黄色标出。';
-  if(lens==='rain'&&form==='arcade')guide='同一组拱门通往同一地点。箭头表示移入，斜线表示取消，灰底表示待确认。';
   if(lens==='echo'){
     const symbol=markNames[facts.symbol!];
     guide=(form==='scroll'?'从左到右，每个山尖对应一句，高度与字数成正比。':'一格一句，场景为写意。')+symbol+'标出含「'+motif+'」的句子。';
@@ -390,10 +418,7 @@ export function planReading(block:BlockSpec,view:ReadingView={},live=false):Read
       guide+='小点按字排列，菱形标出原词的起点。';
   }
   if(live&&subject==='lists')guide=lines.length===1?'等第二份清单到齐，再核对同名项。':'两份清单已到，等待提交。';
-  const question=facts.comparison&&lens!=='source'?listExplanation(facts.comparison,lens as ListLens).question:
-    lens==='venue'&&facts.rain?'下雨后，哪些活动会同时用到同一场地？':lens==='echo'?'「'+motif+'」在哪几句出现？':lens==='rhythm'&&emphasis?(emphasis==='longest'?'哪一句最长？':'哪一句最短？'):
-    lens==='current'&&facts.revisions?facts.revisions[0].event+'时间改到什么时候了？':questions[lens];
-  return {...facts,...(block.origin?{origin:block.origin}:{}),subject,lines,lens,lenses,form,forms,question,recommendation,guide,
+  return {...facts,...(block.origin?{origin:block.origin}:{}),subject,lines,lens,lenses,form,forms,goal,question:goal.question,recommendation,guide,
     summary:live?'':summary,selected:live?[]:selected};
 }
 
@@ -405,15 +430,16 @@ export function alternateReading(block:BlockSpec,change:'lens'|'form',view:Readi
   const common={motif:p.motif,anchor:p.directions?.anchor,emphasis:p.emphasis};
   if(change==='form'){
     const form=p.forms.find(f=>f!==p.form);
-    return form?planReading(block,{...common,lens:p.lens,form}):undefined;
+    return form?planReading(block,{...common,lens:p.lens,form,change:p.change}):undefined;
   }
   if(change!=='lens')return;
   const pairs:Partial<Record<ReadingLens,ReadingLens>>={
     difference:'intersection',intersection:'difference',firstOnly:'secondOnly',secondOnly:'firstOnly',
-    overlap:'rain',rain:'overlap',venue:'originalVenue',originalVenue:'venue'
+    overlap:'originalVenue',rain:'venue',wetOverlap:'venue',venue:'originalVenue',originalVenue:'venue'
   };
   const wanted=pairs[p.lens];
-  const lens=wanted&&p.lenses.includes(wanted)?wanted:p.lenses.find(l=>l!==p.lens&&l!=='source');
+  const lens=p.lens==='overlap'&&p.lenses.includes('venue')&&!p.lenses.includes('originalVenue')?'venue':
+    p.lens==='venue'&&!p.lenses.includes('originalVenue')?'overlap':wanted&&p.lenses.includes(wanted)?wanted:p.lenses.find(l=>l!==p.lens&&l!=='source');
   // Build a fresh view so an explicitly selected form can't leak across questions.
   const {form,...source}=block;
   return lens?planReading(source,{...common,lens}):undefined;

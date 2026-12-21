@@ -17,29 +17,6 @@ function rosette(x:number,y:number,size:number,n:number,c:string,face=gold){
     `<ellipse cy="-15" ry="15" rx="${n>9?6:9}" transform="rotate(${i*360/n})" fill="${c}"/>`)}${disk(0,0,9,face)}${disk(0,0,4,ink)}</g>`;
 }
 
-function activity(name:string,index:number){
-  const c=paint(index);
-  if(/书|读物|绘本/.test(name))return list(4,i=>`<g transform="translate(${12+[2,0,-4,5][i]} ${73-17*i}) rotate(${[0,-5,4,-2][i]} 37 8)">
-    ${d('M0 0h72v16H0z',i%2?ink:c)}${d('M7 3h62v10H7z',paper)}${d('M9 7h52v1H9z','#dfd6bf')}${i===2?d('M19 5h10v25l-5-6-5 6z',gold):''}</g>`);
-  if(/版画|印刷|画室|拓印|印章|美术|绘画/.test(name))return `<g transform="rotate(-8 50 50)">
-    ${d('M13 32H84V93H13z',c)}${d('M18 37H79V88H18z',paper)}${rosette(48,62,25,7,c)}
-    <g transform="rotate(25 50 28)">${d('M16 18H86V38H16zM46 1H56V20H46z',ink)}${d('M21 22H81V42H21z',c)}${d('M26 25H78V29H26z',tint(index))}</g></g>`;
-  if(/诗|朗读|朗诵|演讲|音乐|演唱|合唱|访谈|对谈|分享|讲座/.test(name))
-    return `<g transform="rotate(12 50 52)"><rect x="29" y="6" width="42" height="58" rx="21" fill="${c}"/>
-    ${list(5,i=>d('M36 '+(21+i*7)+'h28v3H36z',paper))}
-    ${d('M18 37H24V44A26 26 0 0 0 76 44V37H82V44A32 32 0 0 1 53 76V88H69V94H31V88H47V76A32 32 0 0 1 18 44Z',ink)}</g>`;
-  if(/花|植物|园艺/.test(name))return d('M46 87V12H50V87ZM48 72Q18 72 11 45Q42 45 48 72M48 83Q52 53 84 54Q75 83 48 83','#176c55')+rosette(47,29,28,9,c);
-  if(/电影|影片|放映|摄影|拍照/.test(name))return d('M5 28H95V86H5ZM26 17H64V32H26Z',c)+disk(50,56,24,paper)+disk(50,56,18,ink)+disk(44,48,5,tint(index))+disk(84,38,4,gold);
-  return [rosette(50,51,45,12,c)+d('M35 72H65V79H35z',ink),
-    d('M8 12H50A42 42 0 0 1 92 54H50A42 42 0 0 1 8 12M8 54H50A38 38 0 0 1 88 92H46A38 38 0 0 1 8 54',c)+disk(72,26,15,gold),
-    d('M5 86L50 11L95 86Z',c)+disk(50,61,17,gold)][index%3];
-}
-
-export function eventMark(name:string,index:number,cancel=false){
-  const cut=cancel?`<path d="M9 93L90 8" stroke="${paper}" stroke-width="12"/><path d="M9 93L90 8" stroke="${ink}" stroke-width="5"/>`:'';
-  return svg(100,100,activity(name,index)+cut);
-}
-
 // Portraits identify the order of distinct speakers. They make no inference
 // about appearance, occupation, status, gender or approval from the quote.
 export function profile(index:number){

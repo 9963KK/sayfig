@@ -1,7 +1,7 @@
 import {readingPair} from './reading-pair.mjs';
 import {mountMessage,materialBlock,planReading,readingView,readingFromQuestion,readingForms,planReadingFollowUp} from '../../dist/chat.js';
-import {motifOf} from '../../dist/material.js';
-import {checks,materials,samplesBySubject,readingPrompt,readingScene,readingRoute} from './readings.mjs';
+import {recheckReading} from '../../dist/material.js';
+import {checks,meeting,materials,samplesBySubject,readingPrompt,readingScene,readingRoute} from './readings.mjs';
 
 export function mountReadingTrial(parent,subject,{current,scene,onScene}={}){
   const sample=materials[subject], other=samplesBySubject[subject];
@@ -53,6 +53,7 @@ export function mountReadingTrial(parent,subject,{current,scene,onScene}={}){
   const sources=line();
   sources.role='group';sources.ariaLabel='选择原文';
   const examples=subject==='passage'?[check,...(scene&&!scene.startsWith('check-')?[sample,other]:[])]:
+    subject==='schedule'?[meeting,check,...(scene&&!/^(?:check|meeting)-/.test(scene)?[sample,other]:[])]:
     [sample,other,...(check?[check]:[])];
   const presets=[...(current?[{name:'本轮原文',text:current.block.items.map(r=>r.text).join('\n'),original:true}]:[]),...examples];
   const switches=presets.map(p=>button(sources,p.name,()=>pick(p)));
@@ -128,7 +129,7 @@ export function mountReadingTrial(parent,subject,{current,scene,onScene}={}){
     pair.update(block);
     firstLook(masked,false);
     if(!source.original&&!history.length&&!dirty&&p)
-      onScene?.((source===check?'check-':'')+readingScene(p,source===other)+pair.suffix());
+      onScene?.((source===check?'check-':source===meeting?'meeting-':'')+readingScene(p,source===other)+pair.suffix());
   }
   function show(next,note){
     pause();
@@ -147,10 +148,12 @@ export function mountReadingTrial(parent,subject,{current,scene,onScene}={}){
   function pick(p,route){
     pause();source=p;history=[];dirty=false;
     if(p===check)route=route?.replace(/^check-/,'');
+    if(p===meeting)route=route?.replace(/^meeting-/,'');
     pair.route(route);
     switches.forEach((b,i)=>b.ariaPressed=String(presets[i]===p));
-    const base=p.original?{...current.block,...current.reading}:materialBlock({subject,text:p.text,requirements:p.requirements,
-      ...(p===check?(subject==='passage'?{lens:'source',motif:'登记'}:{lens:subject==='options'?'gaps':'venue'}):
+    const {change,...originalBlock}=current?.block??{};
+    const base=p.original?{...originalBlock,...current.reading}:materialBlock({subject,text:p.text,requirements:p.requirements,
+      ...(p===meeting?{lens:'venue'}:p===check?(subject==='passage'?{lens:'source',motif:'登记'}:{lens:subject==='options'?'gaps':'venue'}):
         subject==='passage'?{lens:'echo',motif:p===other?'风':'灯'}:{})});
     let next=base;
     if(route&&!p.original){
@@ -161,20 +164,17 @@ export function mountReadingTrial(parent,subject,{current,scene,onScene}={}){
     show(next,'本机试读，可逐行播放或切换重点。');
   }
   function renderText(){
-    const text=area.value,lines=text.split(/[。！？?!\n]/);
-    const word=subject==='passage'?(block.motif&&text.includes(block.motif)?block.motif:motifOf('',lines)):undefined;
+    const text=area.value;
     const requirements=criteria?.value.split(/[、，,]/).map(v=>v.trim());
-    const next=materialBlock({subject,text,motif:word,requirements,origin:block.origin});
+    const next=materialBlock({subject,text,lens:'source',requirements,origin:block.origin});
     if(!next){
       info(subject==='lists'?'请写两行，每行一个清单名和冒号，用顿号分开 1 到 12 项。同一份内不能重名，别用「等」省略项目。':'有内容无法逐条核对，请检查原文格式和条数。',true);
       area.focus();return false;
     }
-    const view={...readingView(selected()),motif:word};
-    const {form,...focus}=view;
-    const previous=planReading(next,view)??planReading(next,focus);
+    const previous=selected(),updated=recheckReading(next,previous);
     history.push(block);
-    show(previous?{...next,...readingView(previous)}:next,
-      previous?'原文已更新，沿用当前重点。':'原文已更新，已按新内容选择读法。');
+    show(updated?.block??next,updated?'原文已更新，沿用当前重点。':
+      '新材料缺少核对「'+previous.goal.label+'」的依据。已保留原文，可补充记录或选择其他问题。');
     return true;
   }
   function applyEdit(q){
@@ -242,7 +242,8 @@ export function mountReadingTrial(parent,subject,{current,scene,onScene}={}){
     if(!plan||plan.form!==view.form){
       info('这份材料不支持试读时的画法，已保留原来的画面。',true);return;
     }
-    show({...block,...readingView(plan)},'正在用试读建议核对这份材料。只在这里预览，原对话未改动。');
+    const {change,...base}=block;
+    show({...base,...readingView(plan)},'正在用试读建议核对这份材料。只在这里预览，原对话未改动。');
   }
   function draft(){
     if(stream||dirty)return;
@@ -250,7 +251,7 @@ export function mountReadingTrial(parent,subject,{current,scene,onScene}={}){
     const text=readingPrompt(p,readingForms);
     const fresh=readingFromQuestion(text);
     const match=fresh&&planReading(fresh.block);
-    if(!match||match.subject!==p.subject||match.form!==p.form||match.lens!==p.lens||
+    if(!match||match.subject!==p.subject||match.form!==p.form||match.lens!==p.lens||match.change!==p.change||
        JSON.stringify(match.lines)!==JSON.stringify(p.lines)||
        JSON.stringify(match.requirements)!==JSON.stringify(p.requirements)||
        (p.lens==='around'&&match.directions.anchor!==p.directions.anchor)||
@@ -260,7 +261,7 @@ export function mountReadingTrial(parent,subject,{current,scene,onScene}={}){
     }
     return {text};
   }
-  const chosen=scene?scene.startsWith('check-')&&check?check:scene.startsWith('alt-')?other:sample:presets[0];
+  const chosen=scene?subject==='schedule'&&scene.startsWith('meeting-')?meeting:scene.startsWith('check-')&&check?check:scene.startsWith('alt-')?other:sample:presets[0];
   pick(chosen,scene);
   return {draft,pause,preview,destroy(){pause();pair.destroy();message?.destroy()},get personal(){return !!source.original}};
 }

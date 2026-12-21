@@ -66,7 +66,7 @@ export function directionsOf(lines:string[],focus?:string,live=false):Directions
   return {landmarks,names,anchor,links};
 }
 export function anchorOf(q:string){
-  const raw=q.match(/以[「“『"]?([^，。！？?、；：:「」“”『』"]{1,18}?)[」”』"]?(?:为|作为)(?:中心|参照物?|原点|起点|基准)/u)?.[1]??
+  const raw=q.match(/(?:以|用)[「“『"]?([^，。！？?、；：:「」“”『』"]{1,18}?)[」”』"]?(?:为|作|作为)(?:中心|参照物?|原点|起点|基准)/u)?.[1]??
     q.match(/(?:站在|从|围绕|看一看)[「“『"]?([^，。！？?、；：:「」“”『』"]{1,18}?)[」”』"]?(?:看|出发|周围|四周|附近|往外看)/u)?.[1];
   return raw?.trim();
 }
