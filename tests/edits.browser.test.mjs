@@ -2,14 +2,14 @@ import { sections } from '../demo/catalog/data.mjs';
 import { before, after, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright-core';
-import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { copyFile, mkdtemp, readFile, rm } from 'node:fs/promises';
 import { homedir, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { existsSync } from 'node:fs';
 import { build } from 'esbuild';
 let browser, page,downloadsPath;
 const errors = [];
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
 // On small shared machines initial HTML parsing can be slower than the
 // interaction being tested. Leave all event and action deadlines unchanged.
@@ -275,7 +275,10 @@ test('the offline feature list filters, previews, streams and opens individual e
   const p=await createTestPage({reducedMotion:'reduce'});
   p.on('pageerror',e=>errors.push(e.message));
   try {
-    const url=new URL('../demo/features.html',import.meta.url);
+    // Verify that the standalone file also works outside its checkout.
+    // Sandboxed Chromium may not read the user's hidden checkout directory.
+    const url=pathToFileURL(join(downloadsPath,'features.html'));
+    await copyFile(new URL('../demo/features.html',import.meta.url),url);
     await p.goto(url.href);
     const rows=sections.flatMap(section=>section.rows);
     const visible=p.locator('.entry:visible');
