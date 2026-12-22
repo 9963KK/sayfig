@@ -5,6 +5,12 @@ export const meeting={
   task:'哪两场同时使用同一间会议室？',example:'把版本复盘改到10:00–10:45'
 };
 export const materials={
+  rates:{
+    name:'渠道表现',
+    text:'渠道甲：1000 人访问，60 人下单。\n渠道乙：200 人访问，20 人下单。',
+    task:'哪个渠道表现更好？',example:'把渠道乙的访问人数改为 400 人',
+    hint:'每组写一行，例如「渠道甲：1000 人访问，60 人下单。」也可以比较报名与到场。请用同一时期、同一口径的人数，后一项是前一项中的一部分。'
+  },
   lists:{
     name:'新旧版功能',
     text:'旧版：搜索、批注、导出、分享、书签。\n新版：搜索、分享、同步、协作、书签。',
@@ -50,6 +56,7 @@ export const checks={
   schedule:{name:'一分钟的冲突',text:'早读 08:00–09:00 在大厅，雨天移到小厅。\n签售 08:59–10:00 在小厅，雨天照常。\n观影 19:00–21:00 在小厅，雨天取消。',example:'原计划中哪些活动共用场地？'}
 };
 export const samplesBySubject={
+  rates:{name:'活动到场率',text:'上午场：150 人报名，90 人到场。\n下午场：80 人报名，64 人到场。\n晚场：120 人报名，84 人到场。',example:'把下午场的报名人数改为 100 人'},
   lists:{name:'两天值班表',text:'周六：林青、阿杰、小夏、池羽。\n周日：小夏、乔安、林青、方元。',example:'谁只在周六的名单里？'},
   revisions:{name:'两次改期',text:'原公告：讲座定于6月9日。\n更正公告：讲座从6月9日改到6月11日。\n调整通知：讲座时间由6月11日改为6月19日。',example:'逐条核对更正记录。'},
   directions:{name:'校园方向',text:'食堂在操场东北侧。\n书屋在食堂西南侧。\n图书馆在书屋北边。\n操场的西侧是花园。',example:'以食堂为中心，看方位。'},
@@ -67,12 +74,13 @@ const readingTasks={
 };
 export const materialPrompt=(subject)=>materials[subject].text+'\n'+materials[subject].task;
 
-const subjectLabels={lists:'这两份清单',revisions:'这组公告',directions:'这组方位',options:'这些选项',schedule:'这份日程',passage:'这段短文',voices:'这组发言'};
+const subjectLabels={rates:'这组人数记录',lists:'这两份清单',revisions:'这组公告',directions:'这组方位',options:'这些选项',schedule:'这份日程',passage:'这段短文',voices:'这组发言'};
 
 // Make the proposed message readable before it is sent. Only the user's copy
 // of the draft contains edited content. Public links describe preset views.
 export function readingPrompt(p,forms){
   const query=p.lens==='source'?'请核对'+subjectLabels[p.subject]+'原文。':
+    p.rates?p.goal.question:
     p.lens==='rhythm'&&p.emphasis?(p.emphasis==='longest'?'哪一句最长？':'哪一句最短？'):
     p.lens==='around'?'以'+p.directions.anchor+'为参照，标出方位。':
     p.lens==='echo'?'「'+p.motif+'」在哪几句出现？':
@@ -85,7 +93,7 @@ export function readingPrompt(p,forms){
 
 export function readingScene(p,alternate){
   const index=p.lens==='around'?p.directions.names.indexOf(p.directions.anchor):0;
-  return (alternate?'alt-':'')+p.lens.toLowerCase()+'-'+p.form+(p.change?'-'+p.change:index>0?'-p'+index:p.lens==='rhythm'&&p.emphasis?'-'+p.emphasis:'');
+  return (alternate?'alt-':'')+p.lens.toLowerCase()+'-'+p.form+(p.rank==='lowest'&&p.lens!=='source'?'-lowest':p.change?'-'+p.change:index>0?'-p'+index:p.lens==='rhythm'&&p.emphasis?'-'+p.emphasis:'');
 }
 export function readingRoute(scene,p){
   const [name,form,pin]=scene.replace(/^alt-/,'').split('-');
@@ -94,7 +102,8 @@ export function readingRoute(scene,p){
   const anchor=lens==='around'&&/^p\d+$/.test(pin)?p.directions.names[Number(pin.slice(1))]:undefined;
   const emphasis=lens==='rhythm'&&['longest','shortest'].includes(pin)?pin:undefined;
   const change=lens==='rain'&&['move','stay','cancel','unknown'].includes(pin)?pin:undefined;
-  return {lens,form,...(change?{change}:{}),...(anchor?{anchor}:{}),...(emphasis?{emphasis}:{})};
+  const rank=p.rates&&pin==='lowest'?'lowest':undefined;
+  return {lens,form,...(rank?{rank}:{}),...(change?{change}:{}),...(anchor?{anchor}:{}),...(emphasis?{emphasis}:{})};
 }
 
 export const creativePrompts={

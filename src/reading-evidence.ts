@@ -1,4 +1,5 @@
 import { esc } from './text.js';
+import {rateLabels} from './rates.js';
 import { intervalLabel, rainPlace, type ReadingPlan } from './reading.js';
 
 export type ReadingEvidence={row:number;line:string;detail:string;related:number[]};
@@ -8,7 +9,12 @@ export function readingEvidence(p:ReadingPlan,row:number):ReadingEvidence|undefi
   if(!p.recommendation||p.lens==='source'||!Number.isInteger(row)||!p.lines[row])return;
   const line=p.lines[row];
   let detail='',related:number[]=[];
-  if(p.events){
+  if(p.rates){
+    const {kind,rows}=p.rates,labels=rateLabels(kind),r=rows[row];
+    detail=labels.count+' '+r.count+' 人，'+labels.base+' '+r.base+' 人。'+
+      (r.base?labels.rate+' = '+r.count+' ÷ '+r.base+' '+(r.percent.startsWith('≈')?'':'= ')+r.percent+'。':
+        '分母为 0，'+labels.rate+'无法计算。');
+  }else if(p.events){
     const e=p.events[row];
     if(p.lens==='rain'){
       const place=rainPlace(e);

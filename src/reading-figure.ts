@@ -1,4 +1,5 @@
 import { listFigure } from './reading-list-figure.js';
+import { rateFigure } from './reading-rate-figure.js';
 import { requirementLimit } from './reading-options.js';
 import { revisionsFigure } from './reading-revision-figure.js';
 import { directionFigure } from './reading-direction-figure.js';
@@ -132,22 +133,23 @@ function quotes(p:ReadingPlan){
 export function readingFigure(p:ReadingPlan,live=false){
   const body=p.form==='transcript'?`<ol class="rd-source">${p.lines.map((line,i)=>
     `<li ${record(p,i)}>${esc(line)}</li>`).join('')}</ol>`:
-    p.subject==='lists'?listFigure(p):p.revisions?revisionsFigure(p,live):p.directions?directionFigure(p):p.options?alternativesFigure(p):p.lens==='rain'?rain(p):p.events?schedule(p,live):p.speeches?quotes(p):p.lens==='echo'?echo(p):rhythm(p);
-  const guide=p.guide;
+    p.rates?rateFigure(p):p.subject==='lists'?listFigure(p):p.revisions?revisionsFigure(p,live):p.directions?directionFigure(p):p.options?alternativesFigure(p):p.lens==='rain'?rain(p):p.events?schedule(p,live):p.speeches?quotes(p):p.lens==='echo'?echo(p):rhythm(p);
+  const caption=(text:string)=>p.rates?text.split(/(?<=[。？])/u).map(s=>'<span>'+esc(s)+'</span>').join(''):esc(text);
   return `<figure class="sf-reading ui" data-lens="${p.lens}" data-form="${p.form}" data-subject="${p.subject}">
-    <h3>${esc(p.question)}</h3>${body}
-    <figcaption>${p.summary?'<strong>'+esc(p.summary)+'</strong>':''}
-      <small>${p.origin==='draft'?(p.subject==='schedule'?'拟议日程，实际安排待确认。':'创作草稿。'):''}${esc(guide)}</small></figcaption>${!live&&p.lens!=='source'?'<output aria-live="polite"></output>':''}</figure>`;
+    <h3>${caption(p.question)}</h3>${body}
+    <figcaption>${p.summary?'<strong>'+caption(p.summary)+'</strong>':''}
+      <small>${p.origin==='draft'?(p.subject==='schedule'?'拟议日程，实际安排待确认。':'创作草稿。'):''}${caption(p.guide)}</small></figcaption>${!live&&p.lens!=='source'?'<output aria-live="polite"></output>':''}</figure>`;
 }
 
 export const readingComponent:GenComponent={
   type:'reading',
-  usage:'{subject, lens?, form?, motif?, items:[{text}]} literal source rows only. schedule (same day, unique event name HH:mm–HH:mm, optional 在地点 and 雨天移到/照常/取消), passage (one sentence per row), voices (speaker：statement). Never invent a condition, a motive or a missing venue. For options provide requirements (1–4 exact mandatory terms) and named rows. For directions provide one explicit bearing per row and optionally an anchor. For revisions supply the original announcement and explicit corrections of the same event. For lists use two complete named enumerations (one name：item、item per row, 1–12 distinct terms each). For echo provide the exact original motif. Omit form to choose automatically.',
+  usage:'{subject, lens?, form?, motif?, items:[{text}]} literal source rows only. schedule (same day, unique event name HH:mm–HH:mm, optional 在地点 and 雨天移到/照常/取消), passage (one sentence per row), voices (speaker：statement). Never invent a condition, a motive or a missing venue. For options provide requirements (1–4 exact mandatory terms) and named rows. For directions provide one explicit bearing per row and optionally an anchor. For revisions supply the original announcement and explicit corrections of the same event. For lists use two complete named enumerations (one name：item、item per row, 1–12 distinct terms each). For rates use one group per row (e.g. 渠道甲：1000 人访问，60 人下单。 or 场次甲：120 人报名，90 人到场。). Use only complete pairs of people for the same task. For echo provide the exact original motif. Omit form to choose automatically.',
   schema:{type:'object',required:['subject','items'],additionalProperties:false,properties:{
     origin:{type:'string',enum:['draft']},subject:{type:'string',enum:[...subjects]},lens:{type:'string',enum:Object.keys(readingLenses)},
     form:{type:'string',enum:Object.keys(readingForms)},motif:{type:'string',minLength:1,maxLength:12},
     anchor:{type:'string',minLength:1,maxLength:18},emphasis:{type:'string',enum:['shortest','longest']},
     change:{type:'string',enum:['move','cancel','stay','unknown']},
+    rank:{type:'string',enum:['highest','lowest']},
     requirements:{type:'array',minItems:1,maxItems:requirementLimit,items:{type:'string',minLength:1,maxLength:16}},
     items:{type:'array',minItems:2,maxItems:readingLimit,items:{type:'object',required:['text'],additionalProperties:false,
       properties:{text:{type:'string',minLength:1,maxLength:lineLimit}}}}

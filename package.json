@@ -1,6 +1,6 @@
 {
   "name": "sayfig",
-  "version": "0.4.0",
+  "version": "0.5.0-rc.1",
   "description": "Sayfig 说画 — Real-time visualization for AI conversations. Explore how visual composition makes comparisons, dependencies and decisions easier to read.",
   "type": "module",
   "exports": {
@@ -21,17 +21,14 @@
   "types": "./dist/index.d.ts",
   "files": [
     "dist",
-    "src",
-    "tsconfig.json",
-    "docs",
+    "docs/*.md",
     "README.en.md",
     "CONTRIBUTING.md",
     "CHANGELOG.md",
-    "brand",
-    "examples",
-    "demo"
+    "brand/assets/cover.svg"
   ],
   "sideEffects": [
+    "./src/element.ts",
     "./dist/element.js",
     "./dist/chat.js",
     "./dist/chat/editions.mjs",
@@ -39,7 +36,9 @@
   ],
   "scripts": {
     "build": "tsc -p tsconfig.json && esbuild dist/chat.js --bundle --minify --target=es2022 --format=iife --global-name=Sayfig --outfile=dist/sayfig-chat.global.js",
-    "prepack": "npm run demo",
+    "prepack": "npm run build",
+    "check:package": "node scripts/check-package.mjs",
+    "verify": "npm test && node examples/check-readability.mjs && npm run check:package --",
     "test": "npm run demo && node --test tests/*.test.mjs",
     "pages": "npm run demo -- --pages",
     "demo": "npm run build && npm run build:brand && node demo/build.mjs",

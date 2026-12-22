@@ -32,6 +32,8 @@ export { readStructure, structureLines, type Structure, type StructureKind, type
 export { structureNames, planStructure } from './structure-plan.js';
 export { planStructureEdit, type StructureEdit, type StructureEditPlan } from './structure-edit.js';
 export { readingEvidence, type ReadingEvidence } from './reading-evidence.js';
+export {compareRates,rateBlock,type RateSample,type RatePoint,type RateComparison,type RateKind,type RateMetric,
+  type RateLens,type RateFacts,type RateInput,type RateRank} from './rates.js';
 export type {ReadingGoal,ChangeFocus} from './reading-goal.js';
 export { readingView, explainReading, type ReadingRecommendation } from './reading-composition.js';
 export { revisionChain, type Revision } from './reading-revision.js';

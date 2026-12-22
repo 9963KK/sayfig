@@ -4,16 +4,47 @@
 
 让模型按顺序输出结构化 JSON。浏览器在 JSON 尚未完整时先显示已知字段，随后局部更新 DOM。使用 Web Component 和 Shadow DOM，支持原生页面与组件框架。服务端可单独使用主入口。
 
+## 人数和比例
+
+有两列人数时，直接把每组基数和其中达到目标的人数交给 `sayfig`。下面的代码也能在 Node.js 运行。浏览器可从 `sayfig/chat` 引入同一组接口。
+
+```js
+import { compareRates, rateBlock, planReading } from 'sayfig'
+
+const rows = [
+  { name: '渠道甲', base: 1000, count: 60 },
+  { name: '渠道乙', base: 200, count: 20 }
+]
+const facts = compareRates(rows)
+if (facts) {
+  console.log(facts.leaders.count, facts.leaders.rate) // [0] [1]
+  console.log(facts.rows.map(r => r.percent))         // ['6%', '10%']
+}
+
+const block = rateBlock({ id: 'channels', kind: 'orders', rows })
+if (block) {
+  const plan = planReading(block, { lens: 'rate', rank: 'lowest', form: 'stems' })
+  console.log(plan?.summary) // 渠道甲的转化率最低，6%。
+}
+```
+
+- `compareRates(rows)` 只做计算。至少两行，去掉首尾空白后名称须非空且互不重复。`base` 和 `count` 为非负安全整数，`count ≤ base`。整组输入无效时返回 `undefined`。请确保统计时期与口径相同，且每组达成人数确实属于本组基数。
+- `rows[i].rate` 在 0 到 1 之间，`percent` 为显示文本。基数为零时分别是 `null` 和 `—`。`leaders`、`lowest` 的 `base`、`count`、`rate` 给出原始数组中从 0 开始的下标，保留并列。比例按精确分数排序，显示精度不足时增加小数位或保留分数。可比记录不足两组时，该项下标为空数组。
+- `rateBlock({ kind, rows, id?, lens?, rank?, form? })` 生成含逐行原文的 `reading` 区块，可交给 `message.render({ blocks: [block] })`。支持 `orders`（访问、下单）和 `attendance`（报名、到场）。限 2–12 行，名称 1–24 个字符，使用字母、汉字、数字、中点、下划线、短横线，也可在名称中使用空格或斜线。无效输入返回 `undefined`。
+- `lens` 可选 `countRate`（默认）、`count`、`rate`、`base`。`rank` 可选 `highest`（默认）或 `lowest`。`form` 选 `spread`、`stems` 或省略以自动推荐。只看原文用 `lens: 'source'`，对应 `form: 'transcript'`。`planReading(block, view, true)` 仅预览，完成前不标记最高或最低。
+
+[同题两种画法](https://9963kk.github.io/sayfig/features/#read-rates/countrate-spread-forms) · [识别和追问的边界](UNDERSTAND.zh-CN.md#同一组记录的两个答案) · [验证实际安装包](ITERATION.zh-CN.md)
+
 ## 本地读图与审美比较
 
-从 `sayfig` 或 `sayfig/chat` 引入 `startEvaluation` 和 `evaluate`。题库由接入端提供，按任务记录两种构图和原文的阅读结果，单独征询审美偏好。试读不需要模型。查看[试读方法与接入示例](EVALUATION.zh-CN.md)或[体验七类任务](https://9963kk.github.io/sayfig/features/#evaluation/options)。
+从 `sayfig` 或 `sayfig/chat` 引入 `startEvaluation` 和 `evaluate`。题库由接入端提供，按任务记录两种构图和原文的阅读结果，单独征询审美偏好。试读不需要模型。查看[试读方法与接入示例](EVALUATION.zh-CN.md)或[体验八类任务](https://9963kk.github.io/sayfig/features/#evaluation/options)。
 
 - `startEvaluation(set, random?)` 返回顺序已确定的 `EvaluationSession`。用 `evaluate(set, session).next` 获取下一次呈现的题号和画法。
 - 宿主只需追加 `{ choice, ms, reasons? }` 到 `session.responses`。再次运行 `evaluate` 会从题库重算判定，并返回 `rows`、`votes`、`measures` 和单独的 `check`。复核通过后 `recommendation` 才有值，是否采用由宿主决定。
 
 ## 从原文到画面
 
-`reading` 读入逐条原文，适合两份清单对照、日程、短文、发言、按条件筛选、相对方位和公告更正。查看[读图指南与接入示例](READING.zh-CN.md)或在[功能清单](https://9963kk.github.io/sayfig/features/#read-options/check-gaps-doors-forms)里试用。
+`reading` 读入逐条原文，适合人数与比例、两份清单对照、日程、短文、发言、按条件筛选、相对方位和公告更正。查看[读图指南与接入示例](READING.zh-CN.md)或在[功能清单](https://9963kk.github.io/sayfig/features/#read-options/check-gaps-doors-forms)里试用。
 
 - `readingFromQuestion(question, answer?)` 识别受支持的中文提问。已知材料种类时可直接用 `materialBlock({subject,text})`。两者在无法核对时都会返回 `undefined`。
 - `readList(text)` 解析一行具名清单，返回 `{name,entries}`。每份 1–12 个名称，按字面区分大小写，同一份内不重复。

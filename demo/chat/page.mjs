@@ -34,6 +34,7 @@ const prompts=[
   ['map-tree','梳理编辑部层级',structures.tree.prompt],
   ['map-network','谁和谁协作',structures.network.prompt],
   ['read-schedule','查会议室冲突',meeting.text+'\n'+meeting.task],
+  ['read-rates','比较渠道转化',materialPrompt('rates')],
   ['dependencies','查服务依赖',alternatives.network.prompt+'订单服务直接依赖哪些服务？'],
   ['read-lists','对比两版功能',materialPrompt('lists')],
   ['read-voices','找出发言前提',materialPrompt('voices')],
@@ -76,7 +77,7 @@ for(const el of document.querySelectorAll('[data-icon]')) {
   el.insertAdjacentHTML('afterbegin',icon(el.dataset.icon));
   el.title=el.getAttribute('aria-label')??'';
 }
-const firstExamples=new Set(['flowers','map-flow','trend','read-schedule','read-options','read-lists']);
+const firstExamples=new Set(['flowers','map-flow','trend','read-schedule','read-rates','read-lists']);
 const examples=[];
 for(const [id,label,prompt] of prompts) {
   const el=add($('#prompts'),'button',label,'example');
@@ -205,7 +206,7 @@ function refresh(style) {
   send.title=pending?'停止生成':editing?'重新发送':'发送消息';
   send.setAttribute('aria-label',send.title);
   const hint={flow:'追问去向，或调整流程…',tree:'查找归属，或移动成员…',network:'查找联系，或增删连线…'};
-  const readingHint={lists:'查看共同项，或按名称增删清单内容…',revisions:'核对更正记录，或修改一条公告…',directions:'换个参照点，或修正一条方位…',options:'调整必须具备的条件，或核对待确认项…',schedule:'查重叠，或调整某场的时间…',passage:'换个词追踪，或改写其中一句…',voices:'查找前提，或修改一条发言…'};
+  const readingHint={rates:'换个指标，或修改一组人数…',lists:'查看共同项，或按名称增删清单内容…',revisions:'核对更正记录，或修改一条公告…',directions:'换个参照点，或修正一条方位…',options:'调整必须具备的条件，或核对待确认项…',schedule:'查重叠，或调整某场的时间…',passage:'换个词追踪，或改写其中一句…',voices:'查找前提，或修改一条发言…'};
   input.placeholder=readingHint[reader?.block.subject]??hint[graph?.kind]??(current?'继续追问，或补充信息…':'问一个问题，或粘贴一段资料…');
   input.style.height='auto';
   input.style.height=input.scrollHeight+'px';

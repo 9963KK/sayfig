@@ -20,7 +20,9 @@
 
 在仓库里运行 `npm ci` 和 `npm run build`。免构建网页可以直接复制 [sayfig-chat.global.js](https://9963kk.github.io/sayfig/embed/sayfig-chat.global.js)，使用 `<script src="./sayfig-chat.global.js"></script>`，通过全局变量 `Sayfig` 访问下方的 `mountMessage`。两种构建方式选一种即可。
 
-使用打包工具时，在仓库运行 `npm pack`，在应用目录执行 `npm install /path/to/sayfig-0.4.0.tgz`。将 `<div id="answer"></div>` 放在消息内，在浏览器里运行下面的代码。
+使用打包工具时，在仓库运行 `npm pack`，在应用目录执行 `npm install /path/to/sayfig-0.5.0-rc.1.tgz`。将 `<div id="answer"></div>` 放在消息内，在浏览器里运行下面的代码。
+
+也可以用 `npm run check:package -- --output ./verified` 生成一份安装过并通过检查的包。输出目录须为新目录，其中包括校验记录和浏览器导出的两张 PNG。完整流程见[迭代与验证](ITERATION.zh-CN.md)。
 
 ```js
 import { mountMessage } from 'sayfig/chat'

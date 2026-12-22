@@ -1,4 +1,6 @@
 import { readingGoal, changes, type ChangeFocus, type ReadingGoal } from './reading-goal.js';
+import { rateFacts, rateResult, rateQuestionText } from './reading-rates.js';
+import { rateLabels, rateMetrics, type RateFacts, type RateLens, type RateRank } from './rates.js';
 import { compareLists, readList, matchesListFocus, listExplanation, type ListComparison, type ListLens } from './reading-lists.js';
 import { sceneCue, markFor, markNames, type SceneCue, type WordMark } from './reading-scenes.js';
 import { suggestReading, type ReadingRecommendation } from './reading-composition.js';
@@ -8,14 +10,16 @@ import { checkOptions, type CheckedAlternative } from './reading-options.js';
 import type { BlockSpec } from './types.js';
 
 /** Canonical input stores source clauses, never a generated interpretation. */
-export const subjects = ['schedule','passage','voices','options','directions','revisions','lists'] as const;
+export const subjects = ['schedule','passage','voices','options','directions','revisions','lists','rates'] as const;
 export type ReadingSubject = typeof subjects[number];
 export const readingLenses = {
+  countRate:'两项对照',count:'达成人数',rate:'达成比例',base:'基数',
   difference:'看差异',intersection:'两边都有',firstOnly:'仅第一份',secondOnly:'仅第二份',
   overlap:'时间重叠', wetOverlap:'雨天重叠', rain:'安排变更', venue:'共用场地',originalVenue:'原场地',
   current:'更正结果',history:'逐条核对',bearings:'逐处看方位',around:'换参照点',eligible:'符合条件', absent:'明确缺少', gaps:'待确认项', rhythm:'句子节奏', echo:'词语复现', voices:'各方原话', conditions:'附带条件', source:'原文'
 };
 export const readingForms = {
+  spread:'对开标尺',stems:'点线谱',
   arches:'套色拱窗',leaves:'对生叶谱',
   overprint:'双色套印', timetable:'并排时段', arcade:'按去向分组', proof:'前后对照',
   stamps:'一字一印', fans:'折扇谱', panels:'分镜', scroll:'写意长卷',
@@ -24,7 +28,7 @@ export const readingForms = {
 export type ReadingLens = keyof typeof readingLenses;
 export type ReadingForm = keyof typeof readingForms;
 export type LengthFocus='shortest'|'longest';
-export type ReadingView = { change?:ChangeFocus; lens?:ReadingLens; form?:ReadingForm; motif?:string; anchor?:string; emphasis?:LengthFocus };
+export type ReadingView = { change?:ChangeFocus; lens?:ReadingLens; form?:ReadingForm; motif?:string; anchor?:string; emphasis?:LengthFocus;rank?:RateRank };
 export type ReadingBlock = ReadingView & {
   type:'reading'; id?:string; subject:ReadingSubject; items:{text:string}[]; requirements?:string[]; origin?:'draft';
 };
@@ -49,6 +53,7 @@ export type ReadingPlan = {
   recommendation?:ReadingRecommendation;
   revisions?:Revision[];
   comparison?:ListComparison;
+  rates?:RateFacts;rank?:RateRank;
   directions?:Directions;
   options?:CheckedAlternative[];requirements?:string[];
   speeches?:Speech[]; counts?:number[]; emphasis?:LengthFocus; motif?:string; occurrences?:number[][];
@@ -176,6 +181,7 @@ export const isGlyph=(ch:string)=>/[\p{L}\p{N}]/u.test(ch);
 export const countLetters=(line:string)=>Array.from(line).filter(isGlyph).length;
 const rowLabels=(rows:number[])=>rows.map(i=>i+1).join('、');
 const questions:Record<ReadingLens,string>={
+  countRate:'人数和比例分别谁领先？',count:'哪一组达成人数最多？',base:'哪一组基数最大？',rate:'哪一组比例最高？',
   difference:'两份清单有哪些不同？',intersection:'两份清单都列出了哪些项？',firstOnly:'哪些只在第一份？',secondOnly:'哪些只在第二份？',
   originalVenue:'原计划中，哪些活动会同时使用同一场地？',overlap:'哪些活动时间重叠？',wetOverlap:'下雨后，哪些活动仍在同一时段举行？',rain:'下雨时，哪些安排有变化？',venue:'哪些活动会同时使用同一场地？',
   current:'更正后按哪一天或几点安排？',history:'哪一条更正了原安排？',
@@ -185,6 +191,7 @@ const questions:Record<ReadingLens,string>={
   voices:'各方分别说了什么？',conditions:'哪些话带有前提？',source:'原文写了什么？'
 };
 const guides:Record<ReadingForm,string>={
+  spread:'从零起看每列的长度。',stems:'从零起看每组圆点的高度。',
   arches:'两扇拱窗重叠处是同名项，两侧各放一份清单独有的项。只核对列出的名称。',
   leaves:'每行一项。叶片长在哪边，就在哪份清单里。两边都有叶片表示同名。',
   overprint:'同一时轴上，斜纹标出两场或多场活动的共同时间。',timetable:'沿竖直刻度比较开始和结束时间。',
@@ -198,6 +205,7 @@ const guides:Record<ReadingForm,string>={
   transcript:'沿原文逐句核对。'
 };
 const choices:Record<ReadingLens,ReadingForm[]>={
+  countRate:['spread','stems'],count:['spread','stems'],rate:['spread','stems'],base:['spread','stems'],
   difference:['arches','leaves'],intersection:['leaves','arches'],firstOnly:['arches','leaves'],secondOnly:['arches','leaves'],
   originalVenue:['overprint','timetable'],overlap:['overprint','timetable'],wetOverlap:['overprint','timetable'],rain:['proof','arcade'],venue:['overprint','timetable'],
   rhythm:['stamps','fans'],echo:['panels','scroll'],voices:['portraits','notation'],
@@ -235,11 +243,26 @@ export function planReading(block:BlockSpec,view:ReadingView={},live=false):Read
   const emphasis=view.emphasis??block.emphasis;
   if(emphasis!==undefined&&(subject!=='passage'||!['shortest','longest'].includes(emphasis)))return;
   const target:ReadingLens|undefined=view.lens??block.lens;
+  const rank=view.rank??block.rank;
+  if(rank!==undefined&&(subject!=='rates'||rank!=='highest'&&rank!=='lowest'))return;
   const change:ChangeFocus|undefined=view.change??(view.lens&&view.lens!=='rain'?undefined:block.change);
   if(change!==undefined&&(subject!=='schedule'||target!=='rain'||typeof change!=='string'||!Object.hasOwn(changes,change)))return;
   let lenses:ReadingLens[], selected:number[]=[],summary='';
   const facts:Partial<ReadingPlan>={};
-  if(subject==='lists'){
+  if(subject==='rates'){
+    if(block.origin!==undefined)return;
+    const rates=rateFacts(lines,live);
+    if(!rates)return;
+    facts.rates=rates;
+    facts.rank=rank??'highest';
+    lenses=['countRate','count','rate','base'];
+    if(target&&target!=='source'&&!lenses.includes(target))return;
+    if(!live&&target!=='source'){
+      const result=rateResult(rates,(target??'countRate') as RateLens,facts.rank);
+      selected=result.selected;
+      summary=result.summary;
+    }
+  }else if(subject==='lists'){
     if(block.origin!==undefined)return;
     lenses=['difference','intersection','firstOnly','secondOnly'];
     if(target&&target!=='source'&&!lenses.includes(target))return;
@@ -386,7 +409,8 @@ export function planReading(block:BlockSpec,view:ReadingView={},live=false):Read
   const lens=target??lenses[0];
   if(!lenses.includes(lens))return;
   if(lens==='source'){summary=''; selected=[]}
-  const question=facts.comparison&&lens!=='source'?listExplanation(facts.comparison,lens as ListLens).question:
+  const question=facts.rates&&lens!=='source'?rateQuestionText(facts.rates.kind,lens as RateLens,facts.rank):
+    facts.comparison&&lens!=='source'?listExplanation(facts.comparison,lens as ListLens).question:
     lens==='echo'?'「'+motif+'」在哪几句出现？':lens==='rhythm'&&emphasis?(emphasis==='longest'?'哪一句最长？':'哪一句最短？'):
     lens==='current'&&facts.revisions?facts.revisions[0].event+'时间改到什么时候了？':questions[lens];
   const goal=readingGoal(lens,readingLenses[lens],question,facts);
@@ -400,6 +424,20 @@ export function planReading(block:BlockSpec,view:ReadingView={},live=false):Read
   const recommendation=live?undefined:suggestReading(goal,facts,lines,forms);
   const form=preferred&&forms.includes(preferred)?preferred:recommendation?.form??forms[0];
   let guide=guides[form];
+  if(facts.rates&&lens!=='source'){
+    const labels=rateLabels(facts.rates.kind);
+    guide=form==='spread'?(lens==='countRate'?'从中线向两侧读，左右各用一把标尺。':'横条越长，'+labels[lens as RateLens]+'越'+(lens==='rate'?'高。':'多。')):
+      (lens==='countRate'?'上、下排分开比较，点位越高，数值越大。':'点位越高，数值越大。');
+    if(lens==='rate'||lens==='countRate')guide+=labels.rate+' = '+labels.count+' ÷ '+labels.base+'。';
+    const rows=facts.rates.rows;
+    const metrics=rateMetrics(lens as RateLens);
+    if(metrics.some(m=>rows.some(row=>row[m]===0)))guide+='空心标记表示 0。';
+    if(!live&&metrics.some(m=>{
+      const values=rows.filter(row=>row[m]!==null).map(row=>row[m]!).sort((a,b)=>b-a);
+      return values.some((value,i)=>i>0&&value!==values[i-1]&&values[i-1]-value<values[0]*.01);
+    }))guide+='有些标记很接近，细微差别请核对数字。';
+    if(live)guide+='收齐后再比较。';
+  }
   if(facts.events&&facts.shared){
     const span=Math.max(...facts.events.map(e=>e.end))-Math.min(...facts.events.map(e=>e.start));
     const place=lens==='venue'||lens==='originalVenue';
@@ -427,13 +465,14 @@ export function planReading(block:BlockSpec,view:ReadingView={},live=false):Read
 export function alternateReading(block:BlockSpec,change:'lens'|'form',view:ReadingView={}):ReadingPlan|undefined{
   const p=planReading(block,view);
   if(!p||p.lens==='source')return;
-  const common={motif:p.motif,anchor:p.directions?.anchor,emphasis:p.emphasis};
+  const common={motif:p.motif,anchor:p.directions?.anchor,emphasis:p.emphasis,rank:p.rank};
   if(change==='form'){
     const form=p.forms.find(f=>f!==p.form);
     return form?planReading(block,{...common,lens:p.lens,form,change:p.change}):undefined;
   }
   if(change!=='lens')return;
   const pairs:Partial<Record<ReadingLens,ReadingLens>>={
+    count:'rate',rate:'count',countRate:'rate',base:'count',
     difference:'intersection',intersection:'difference',firstOnly:'secondOnly',secondOnly:'firstOnly',
     overlap:'originalVenue',rain:'venue',wetOverlap:'venue',venue:'originalVenue',originalVenue:'venue'
   };

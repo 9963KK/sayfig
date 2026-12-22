@@ -1,4 +1,6 @@
 import type {DisplayGoal} from './display-goal.js';
+import {rateLabels,type RateLens} from './rates.js';
+import {rateEvidence} from './reading-rates.js';
 import type {ReadingLens,ReadingPlan,ReadingSubject,ScheduleEvent} from './reading.js';
 
 // The task can be resolved from the request and the supplied facts. It cannot
@@ -11,6 +13,7 @@ export type ChangeFocus=NonNullable<ScheduleEvent['rain']>;
 export const changes={move:'换场地',cancel:'取消',stay:'照常',unknown:'待确认'} as const;
 
 const bases:Record<ReadingLens,string>={
+  countRate:'分别比较人数和比例。',count:'核对达成人数。',base:'核对基数。',rate:'逐组计算比例。',
   difference:'核对每个名称在哪一份清单出现。',intersection:'同一个名称要在两份清单中都能找到。',
   firstOnly:'第一份有这个名称，第二份没有列出。',secondOnly:'第二份有这个名称，第一份没有列出。',
   overlap:'比较起止时间。前一场结束时下一场开始，重合为零。',
@@ -28,6 +31,11 @@ const changeQuestion:Record<ChangeFocus,string>={
   move:'哪些活动换了场地？',cancel:'哪些活动取消了？',stay:'哪些活动照常举行？',unknown:'哪些活动的安排还要确认？'
 };
 export function readingGoal(lens:ReadingLens,label:string,question:string,facts:Partial<ReadingPlan>):ReadingGoal{
+  if(facts.rates&&lens!=='source'){
+    const {kind}=facts.rates;
+    const metric=lens as RateLens;
+    return {lens,label:rateLabels(kind)[metric]+(facts.rank==='lowest'?' · 最低值':''),question,evidence:rateEvidence(kind,metric)};
+  }
   if(lens==='around'&&facts.directions)question='以'+facts.directions.anchor+'为参照，其他地点在哪个方向？';
   if(facts.requirements&&lens!=='source'){
     const names=facts.requirements.join('、');

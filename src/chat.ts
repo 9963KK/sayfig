@@ -2,7 +2,9 @@ import { plannedRows, emptyReading } from './chat/reading-preview.js';
 import { readingView } from './reading-composition.js';
 import { planReading, type ReadingView, type ReadingPlan } from './reading.js';
 import { readingControls } from './chat/reading-controls.js';
-import { GenBoard, type ImageOptions, type DownloadOptions } from './element.js';
+// Registration must survive bundlers that remove imports referenced only by types.
+import './element.js';
+import type { GenBoard, ImageOptions, DownloadOptions } from './element.js';
 import { resolvePage, type PageResult } from './page.js';
 import { materializePage } from './data.js';
 import { startStream, type BoardStream, type StreamOptions } from './stream.js';
@@ -203,7 +205,8 @@ export function mountMessage(host:HTMLElement,options:MessageOptions={}):ChatMes
       const {lens=current.lens,motif=current.motif,anchor=current.directions?.anchor,emphasis=current.emphasis}=view.reading;
       const form=view.reading.form??(lens===current.lens?current.form:undefined);
       const change=view.reading.change??(lens==='rain'?current.change:undefined);
-      const next=planReading(blocks[index],{lens,motif,form,anchor,emphasis,change});
+      const rank=view.reading.rank??current.rank;
+      const next=planReading(blocks[index],{lens,motif,form,anchor,emphasis,change,rank});
       if(!next)throw new RangeError('Incompatible reading');
       view={reading:readingView(next)};
     }else if(view.reading)throw new RangeError('This block has no source rows');
@@ -428,6 +431,8 @@ export { readStructure, structureLines, type Structure, type StructureKind, type
 export { structureNames, planStructure } from './structure-plan.js';
 export { planStructureEdit, type StructureEdit, type StructureEditPlan } from './structure-edit.js';
 export { readingEvidence, type ReadingEvidence } from './reading-evidence.js';
+export {compareRates,rateBlock,type RateSample,type RatePoint,type RateComparison,type RateKind,type RateMetric,
+  type RateLens,type RateFacts,type RateInput,type RateRank} from './rates.js';
 export type {ReadingGoal,ChangeFocus} from './reading-goal.js';
 export { readingView, explainReading, type ReadingRecommendation } from './reading-composition.js';
 export { revisionChain, type Revision } from './reading-revision.js';

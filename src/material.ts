@@ -1,4 +1,6 @@
 import {prefersText} from './display-goal.js';
+import {rateQuestion,rateEdit,rateGap,rateProblem} from './reading-rates.js';
+import {rateIntent,rateScope} from './rate-query.js';
 import {readingView} from './reading-composition.js';
 import {revisionChain} from './reading-revision.js';
 import {scheduleIntent, wetQuery, changeFocus, requestedScope, evidenceGap, type ReadingGap} from './reading-goal.js';
@@ -47,6 +49,7 @@ function lengthFocus(q:string){
   return longer===shorter?undefined:longer?'longest':'shortest';
 }
 const subjectsByLens:Partial<Record<ReadingLens,ReadingSubject>>={
+  countRate:'rates',count:'rates',rate:'rates',base:'rates',
   wetOverlap:'schedule',originalVenue:'schedule',current:'revisions',history:'revisions',bearings:'directions',around:'directions',eligible:'options',absent:'options',gaps:'options',venue:'schedule',rain:'schedule',overlap:'schedule',echo:'passage',rhythm:'passage',voices:'voices',conditions:'voices'
 };
 const formNames=Object.entries(readingForms) as [ReadingForm,string][];
@@ -111,7 +114,7 @@ function speechLines(source:string){
   return result;
 }
 
-export function materialBlock({text,subject,lens,form,motif,anchor,requirements,emphasis,change,origin}:MaterialInput):ReadingBlock|undefined{
+export function materialBlock({text,subject,lens,form,motif,anchor,requirements,emphasis,change,origin,rank}:MaterialInput):ReadingBlock|undefined{
   if(typeof text!=='string'||text.length>6000||!text.trim()||/~~~|\x60\x60\x60/.test(text))return;
   const s=text.trim().replace(/\r\n?/g,'\n');
   let lines=(s.match(subject==='passage'?sentence:line)??[]).map(t=>subject==='passage'?t.trim():strip(t)).filter(Boolean);
@@ -131,6 +134,7 @@ export function materialBlock({text,subject,lens,form,motif,anchor,requirements,
   if(lines.length<2||lines.length>readingLimit||lines.some(t=>t.length>lineLimit))return;
   const items=lines.map(text=>({text}));
   const block:ReadingBlock={type:'reading',subject,items,...(change!==undefined?{change}:{}),...(origin?{origin}:{}),...(emphasis?{emphasis}:{}),...(anchor?{anchor}:{}),...(requirements?{requirements}:{}),...(lens?{lens}:{}),...(form?{form}:{}),...(motif?{motif}:{})};
+  if(rank!==undefined)block.rank=rank;
   return planReading(block)?block:undefined;
 }
 
@@ -236,6 +240,15 @@ export function readingFromQuestion(question:string,answer=''):ReadingMatch|unde
 export function inspectReading(question:string,answer=''):ReadingMatch|ReadingGap|undefined{
   if(!question||question.length>12000||answer.length>12000||/~~~|\x60\x60\x60/.test(question+answer))return;
   if(prefersText(question)||readingDraft(question))return;
+  const rate=rateQuestion(question,answer);
+  if(rate){
+    if('action' in rate)return rate;
+    const {lines,lens,query,source}=rate;
+    const form=lens==='source'?undefined:requestedForm(query);
+    const block:ReadingBlock={type:'reading',subject:'rates',lens,...(rate.rank?{rank:rate.rank}:{}),
+      ...(form==='spread'||form==='stems'?{form}:{}),items:lines.map(text=>({text}))};
+    return planReading(block)?{block,source}:undefined;
+  }
   const pair=listQuestion(question);
   if(pair){
     const {lines,lens,query}=pair;
@@ -306,6 +319,16 @@ export function requestedReading(question:string,input:ReadingBlock,live=false):
   const gap=evidenceGap(subject,scope);
   if(gap)return gap;
   let lens=intent(scope,subject);
+  let rank=input.rank;
+  if(subject==='rates'){
+    const rates=planReading(input,{},live)?.rates;
+    if(!rates)return;
+    const target=rateIntent(q,rates,live);
+    if(target&&'action' in target)return target;
+    if(!target)return {subject,action:'clarify',reason:'请确认要比较人数还是比例，以及要看最高值还是最低值。'};
+    lens=target.lens;
+    rank=target.rank??'highest';
+  }
   if(subject==='lists'&&lens!=='source'){
     const comparison=planReading(input,{},live)?.comparison;
     if(comparison)lens=listFocus(scope,comparison);
@@ -315,6 +338,7 @@ export function requestedReading(question:string,input:ReadingBlock,live=false):
   if(!lens||lens!=='source'&&subject!=='lists'&&subjectsByLens[lens]!==subject)return;
   const {form,change,...source}=input;
   const block:ReadingBlock={...source,lens};
+  if(rank)block.rank=rank;
   if(lens==='rain'){
     const focus=changeFocus(scope);
     if(focus)block.change=focus;
@@ -346,11 +370,13 @@ export type ReadingFollowUp=
 export function recheckReading(next:ReadingBlock,previous:ReadingPlan){
   if(next.subject!==previous.subject)return;
   const {form,...view}=readingView(previous);
-  const {lens,anchor,motif,emphasis,change,form:unused,...source}=next;
+  const {lens,anchor,motif,emphasis,change,rank,form:unused,...source}=next;
   if(view.motif&&view.lens!=='echo'&&!source.items.some(row=>row.text.includes(view.motif!)))delete view.motif;
   if(view.lens!=='around')delete view.anchor;
   const evaluate=()=>planReading(source,{...view,form})??planReading(source,view);
   let plan=evaluate();
+  if(previous.rates&&(!plan?.rates||previous.rates.kind!==plan.rates.kind||
+    previous.lens!=='source'&&rateScope(plan.rates)))return;
   if(previous.lens==='venue'&&plan?.rain!==previous.rain){
     if(previous.rain||!plan?.lenses.includes('originalVenue'))return;
     view.lens='originalVenue';
@@ -367,6 +393,7 @@ export function planReadingFollowUp(block:ReadingBlock,q:string,current:ReadingV
   const {subject,lines}=previous;
   const items=lines.map(text=>({text}));
   const next:ReadingBlock={type:'reading',subject,items,lens:previous.lens,
+    ...(previous.rank?{rank:previous.rank}:{}),
     ...(previous.change?{change:previous.change}:{}),
     ...(previous.origin?{origin:previous.origin}:{}),
     ...(previous.emphasis?{emphasis:previous.emphasis}:{}),
@@ -377,11 +404,17 @@ export function planReadingFollowUp(block:ReadingBlock,q:string,current:ReadingV
   let edited=false;
   const scope=requestedScope(ask);
   const gap=subject!=='lists'?evidenceGap(subject,scope):undefined;
+  const cell=previous.rates&&rateEdit(ask,previous.rates);
   const slot=/^(?:请)?(?:把|将)?(.{1,32}?)(?:的)?(?:时段|时间)?(?:改成|改到|改为|调到|挪到|换成)\s*(\d{1,2}[:：]\d{2}\s*[-~～—–至到]\s*\d{1,2}[:：]\d{2})$/u.exec(ask);
   const replace=/^(?:请)?(?:把|将)?第([一二三四五六七八九十]{1,2}|\d{1,2})(句|条|行)(?:话|发言|记录)?(?:改成|改为|换成)\s*(.+)$/u.exec(ask);
   const insert=subject==='lists'?ask.match(/^(?:请)?(?:把|将)(.+?)(?:加到|放到|加入|添加到)(.+)$/u):null;
   const remove=subject==='lists'?ask.match(/^(?:请)?从(.+?)(?:移除|删去|删除|去掉)(.+)$/u):null;
-  if((insert||remove)&&previous.comparison){
+  if(cell){
+    if(cell.reason)return clarify(cell.reason);
+    if(cell.i===undefined)return clarify(rateGap);
+    items[cell.i]={text:cell.text};
+    edited=true;
+  }else if((insert||remove)&&previous.comparison){
     const plain=(s:string)=>s.trim().replace(/^[「“『"]|[」”』"]$/gu,'');
     const name=plain(insert?insert[2]:remove![1]),value=plain(insert?insert[1]:remove![2]);
     const index=previous.comparison.lists.findIndex(l=>l.name===name);
@@ -415,6 +448,23 @@ export function planReadingFollowUp(block:ReadingBlock,q:string,current:ReadingV
     if(!/[。！？?!；;]$/u.test(word))word+=lines[index].match(/[。！？?!；;]$/u)?.[0]??'';
     items[index]={text:word};
     edited=true;
+  }else if(previous.rates){
+    if(ask.length>100||/[\d：:]/u.test(ask))return pass;
+    const form=requestedForm(ask);
+    const direction=/^(?:请)?(?:只看|换成|改看|切换到|看|标出)?(最高|最低|最多|最少)值?$/u.exec(ask);
+    const task=direction&&previous.lens!=='source'?{lens:previous.lens,rank:/最高|最多/.test(direction[1])?'highest' as const:'lowest' as const}:
+      rateIntent(ask,previous.rates);
+    if(task&&'action' in task){
+      if(task.action==='text'||!/渠道|哪[组个场边]|谁|访问|下单|转化率|到场|报名/.test(ask))return pass;
+      return clarify(task.reason);
+    }
+    if(!task&&(!form||!/^(?:请)?(?:换成|改成|切换到|用|看)?(?:对开标尺|点线谱)$/u.test(ask)))return pass;
+    if(task){
+      next.lens=task.lens;
+      if(task.rank)next.rank=task.rank;
+    }
+    if(form)next.form=form;
+    else if(next.lens!=='source'&&previous.lens!=='source')next.form=previous.form;
   }else if(gap){
     return gap.action==='text'?pass:clarify(gap.reason);
   }else if(subject==='lists'&&previous.comparison){
@@ -466,6 +516,10 @@ export function planReadingFollowUp(block:ReadingBlock,q:string,current:ReadingV
   if(edited){
     const updated=recheckReading(next,previous);
     if(updated)return {action:'apply',spec:{blocks:[updated.block]},summary:updated.plan.summary||updated.plan.question};
+    if(previous.rates){
+      const rates=planReading(next)?.rates;
+      return clarify(rates&&rateScope(rates)||rateProblem(items.map(r=>r.text),previous.rates.kind));
+    }
     const source=planReading({type:'reading',subject,items,requirements:next.requirements,lens:'source'});
     if(source)return clarify('改完后缺少核对「'+previous.goal.label+'」的依据。请补充原文，或先切回原文再改。');
     return clarify(subject==='lists'?'请检查两份清单。每行写清单名、冒号和不重复的名称。':'修改后无法完整读取，请检查原文、活动名称和起止时间。');

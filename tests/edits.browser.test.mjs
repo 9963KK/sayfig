@@ -11,13 +11,22 @@ let browser, page,downloadsPath;
 const errors = [];
 import { fileURLToPath } from 'node:url';
 
+// On small shared machines initial HTML parsing can be slower than the
+// interaction being tested. Leave all event and action deadlines unchanged.
+async function createTestPage(options){
+  const p=await browser.newPage(options);
+  const limit=Number(process.env.SAYFIG_NAVIGATION_TIMEOUT);
+  if(Number.isSafeInteger(limit)&&limit>0)p.setDefaultNavigationTimeout(limit);
+  return p;
+}
+
 before(async () => {
   const bin = process.env.CHROME_PATH || ['/usr/bin/chromium', '/snap/bin/chromium', '/usr/bin/google-chrome'].find(existsSync);
   // Snap Chromium's /tmp is private. Use a directory visible to both processes.
   const snap=join(homedir(),'snap/chromium/common');
   downloadsPath=await mkdtemp(join(bin?.startsWith('/snap/')&&existsSync(snap)?snap:tmpdir(),'sayfig-test-'));
   browser=await chromium.launch({executablePath:bin,downloadsPath,timeout:90000,args:['--disable-dev-shm-usage']});
-  page=await browser.newPage({reducedMotion:'reduce'});
+  page=await createTestPage({reducedMotion:'reduce'});
   page.on('pageerror', e=>errors.push(e.message));
   const result=await build({stdin:{contents:`import './dist/element.js';
     import * as C from './dist/index.js';
@@ -98,7 +107,7 @@ test('a failed custom renderer cannot replace a committed page',async()=>{
 });
 
 test('standalone editing demo reopens the same history and works at desktop and phone widths',async()=>{
-  const p=await browser.newPage({reducedMotion:'reduce'});
+  const p=await createTestPage({reducedMotion:'reduce'});
   p.on('pageerror',e=>errors.push(e.message));
   const html=await readFile(new URL('../demo/offline.html', import.meta.url),'utf8');
   await p.route('**/*',route=>route.fulfill({contentType:'text/html',body:html}));
@@ -174,7 +183,7 @@ test('layout changes preserve a bound series, slide position on patch, and live 
 });
 
 test('the Sayfig demo streams one record at a time and preserves existing artwork on patch',async()=>{
-  const p=await browser.newPage({reducedMotion:'reduce'});
+  const p=await createTestPage({reducedMotion:'reduce'});
   try {
     p.on('pageerror',e=>errors.push(e.message));
     await p.setContent(await readFile(new URL('../demo/sayfig.html',import.meta.url),'utf8'));
@@ -263,7 +272,7 @@ test('the Sayfig demo streams one record at a time and preserves existing artwor
 });
 
 test('the offline feature list filters, previews, streams and opens individual entries on mobile',async()=>{
-  const p=await browser.newPage({reducedMotion:'reduce'});
+  const p=await createTestPage({reducedMotion:'reduce'});
   p.on('pageerror',e=>errors.push(e.message));
   try {
     const url=new URL('../demo/features.html',import.meta.url);
@@ -332,7 +341,7 @@ test('the offline feature list filters, previews, streams and opens individual e
 });
 
 test('chat streams a board, changes artwork locally, sends context and reopens its history',async()=>{
-  const p=await browser.newPage({reducedMotion:'reduce'});
+  const p=await createTestPage({reducedMotion:'reduce'});
   p.on('pageerror',e=>errors.push(e.message));
   const requests=[];
   try {
@@ -397,7 +406,7 @@ test('chat streams a board, changes artwork locally, sends context and reopens i
 });
 
 test('changing one chart preserves mixed units, adjacent artwork, prose and open sources',async()=>{
-  const p=await browser.newPage({viewport:{width:1240,height:1024}});
+  const p=await createTestPage({viewport:{width:1240,height:1024}});
   p.on('pageerror',e=>errors.push(e.message));
   const url='https://9963kk.github.io/sayfig/';
   try{
@@ -464,7 +473,7 @@ test('changing one chart preserves mixed units, adjacent artwork, prose and open
 });
 
 test('chart choice reaches the server, keeps structure under art changes and explains missing charts',async()=>{
-  const p=await browser.newPage({viewport:{width:320,height:750},reducedMotion:'reduce'});
+  const p=await createTestPage({viewport:{width:320,height:750},reducedMotion:'reduce'});
   p.on('pageerror',e=>errors.push(e.message));
   const requests=[];
   const url='https://9963kk.github.io/sayfig/';
@@ -519,7 +528,7 @@ test('chart choice reaches the server, keeps structure under art changes and exp
 });
 
 test('chat stops, retries and edits the last turn without losing the draft or duplicating history',async()=>{
-  const p=await browser.newPage({viewport:{width:390,height:820}});
+  const p=await createTestPage({viewport:{width:390,height:820}});
   p.on('pageerror',e=>errors.push(e.message));
   try{
     const body=await readFile(new URL('../demo/chat.html',import.meta.url),'utf8');
@@ -584,7 +593,7 @@ test('chat stops, retries and edits the last turn without losing the draft or du
 });
 
 test('every turn has web access without a switch, and only provider sources become links',async()=>{
-  const p=await browser.newPage({viewport:{width:320,height:680},reducedMotion:'reduce'});
+  const p=await createTestPage({viewport:{width:320,height:680},reducedMotion:'reduce'});
   p.on('pageerror',e=>errors.push(e.message));
   const url='https://9963kk.github.io/sayfig/';
   const requests=[];
@@ -627,7 +636,7 @@ test('every turn has web access without a switch, and only provider sources beco
 });
 
 test('standalone chat script streams into one message and downloads only the selected artwork',async()=>{
-  const p=await browser.newPage({viewport:{width:360,height:790},reducedMotion:'reduce',acceptDownloads:true});
+  const p=await createTestPage({viewport:{width:360,height:790},reducedMotion:'reduce',acceptDownloads:true});
   p.on('pageerror',e=>errors.push(e.message));
   try{
     await p.setContent('<main><p id="other">Host message</p><article></article></main>');
@@ -704,7 +713,7 @@ test('standalone chat script streams into one message and downloads only the sel
 });
 
 test('the understanding demo changes the question without changing the evidence',async()=>{
-  const p=await browser.newPage({viewport:{width:375,height:810},reducedMotion:'reduce'});
+  const p=await createTestPage({viewport:{width:375,height:810},reducedMotion:'reduce'});
   p.on('pageerror',e=>errors.push(e.message));
   const calls=[];
   await p.route(/^https?:/,r=>{calls.push(r.request().url());return r.abort()});
@@ -733,7 +742,7 @@ test('the understanding demo changes the question without changing the evidence'
 });
 
 test('chat supplements a finished text reply once, preserves sources and original history, and respects opt-out',async()=>{
-  const p=await browser.newPage({reducedMotion:'reduce'});
+  const p=await createTestPage({reducedMotion:'reduce'});
   p.on('pageerror',e=>errors.push(e.message));
   const requests=[];
   const url='https://9963kk.github.io/sayfig/';
@@ -774,7 +783,7 @@ test('chat supplements a finished text reply once, preserves sources and origina
 });
 
 test('contextual streaming projects sealed changes, preserves raw data and follows chart ids across edits',async()=>{
-  const p=await browser.newPage({viewport:{width:780,height:820},reducedMotion:'reduce'});
+  const p=await createTestPage({viewport:{width:780,height:820},reducedMotion:'reduce'});
   p.on('pageerror',e=>errors.push(e.message));
   try{
     await p.setContent('<article></article>');
@@ -831,7 +840,7 @@ test('contextual streaming projects sealed changes, preserves raw data and follo
 });
 
 test('comparison study on mobile recomputes the winning month and lets readers resolve ambiguous growth',async()=>{
-  const p=await browser.newPage({viewport:{width:320,height:740},reducedMotion:'reduce'});
+  const p=await createTestPage({viewport:{width:320,height:740},reducedMotion:'reduce'});
   p.on('pageerror',e=>errors.push(e.message));
   try{
     await p.setContent(await readFile(new URL('../demo/understand.html',import.meta.url),'utf8'));
@@ -862,7 +871,7 @@ test('comparison study on mobile recomputes the winning month and lets readers r
 });
 
 test('a chat visitor can inspect all three metrics locally, save the original reply and restore the selection',async()=>{
-  const p=await browser.newPage({viewport:{width:390,height:845},reducedMotion:'reduce'});
+  const p=await createTestPage({viewport:{width:390,height:845},reducedMotion:'reduce'});
   p.on('pageerror',e=>errors.push(e.message));
   const url='https://9963kk.github.io/sayfig/';
   const requests=[];
@@ -906,7 +915,7 @@ test('a chat visitor can inspect all three metrics locally, save the original re
 });
 
 test('the composition lab edits one dataset, links all six figures and hides value and answer cues',async()=>{
-  const p=await browser.newPage({viewport:{width:1360,height:920},reducedMotion:'reduce'});
+  const p=await createTestPage({viewport:{width:1360,height:920},reducedMotion:'reduce'});
   const calls=[];
   p.on('pageerror',e=>errors.push(e.message));
   await p.route(/^https?:/,r=>{calls.push(r.request().url());return r.abort()});
@@ -965,7 +974,7 @@ test('the composition lab edits one dataset, links all six figures and hides val
 });
 
 test('composition previews defer final shares and highlights, then export all six drawings locally',async()=>{
-  const p=await browser.newPage({viewport:{width:390,height:810},reducedMotion:'reduce'});
+  const p=await createTestPage({viewport:{width:390,height:810},reducedMotion:'reduce'});
   p.on('pageerror',e=>errors.push(e.message));
   try{
     await p.setContent(await readFile(new URL('../demo/composition.html',import.meta.url),'utf8'));
@@ -1010,7 +1019,7 @@ test('composition previews defer final shares and highlights, then export all si
 });
 
 test('the number-free reading trial randomizes seven plates and keeps the local record separate from liking',async()=>{
-  const p=await browser.newPage({viewport:{width:360,height:808},reducedMotion:'reduce'});
+  const p=await createTestPage({viewport:{width:360,height:808},reducedMotion:'reduce'});
   p.on('pageerror',e=>errors.push(e.message));
   const calls=[];
   await p.route(/^https?:/,r=>{calls.push(r.request().url());return r.abort()});
@@ -1051,7 +1060,7 @@ test('the number-free reading trial randomizes seven plates and keeps the local 
 });
 
 test('real chat previews a question ahead of headers and paints complete streamed rows before done',async()=>{
-  const p=await browser.newPage({viewport:{width:1090,height:820},reducedMotion:'reduce'});
+  const p=await createTestPage({viewport:{width:1090,height:820},reducedMotion:'reduce'});
   const url='https://9963kk.github.io/sayfig/';
   p.on('pageerror',e=>errors.push(e.message));
   try{
@@ -1147,7 +1156,7 @@ test('real chat previews a question ahead of headers and paints complete streame
 });
 
 test('an incoming drawing stays in view through the last text and jump resumes following',async()=>{
-  const p=await browser.newPage({viewport:{width:1110,height:780},reducedMotion:'reduce'});
+  const p=await createTestPage({viewport:{width:1110,height:780},reducedMotion:'reduce'});
   const url='https://9963kk.github.io/sayfig/';
   p.on('pageerror',e=>errors.push(e.message));
   try{
@@ -1224,7 +1233,7 @@ test('an incoming drawing stays in view through the last text and jump resumes f
 });
 
 test('explicit date guides reserve positions only, survive retries and yield to actual observations',async()=>{
-  const p=await browser.newPage({viewport:{width:1040,height:872},reducedMotion:'reduce'});
+  const p=await createTestPage({viewport:{width:1040,height:872},reducedMotion:'reduce'});
   p.on('pageerror',e=>errors.push(e.message));
   try{
     await p.setContent('<article></article>');
@@ -1293,7 +1302,7 @@ test('explicit date guides reserve positions only, survive retries and yield to 
 });
 
 test('explicit stream slots follow the host clock and restore the last commit on cancellation',async()=>{
-  const p=await browser.newPage({viewport:{width:980,height:820},reducedMotion:'reduce'});
+  const p=await createTestPage({viewport:{width:980,height:820},reducedMotion:'reduce'});
   try{
     await p.setContent('<article></article>');
     await p.addScriptTag({path:fileURLToPath(new URL('../dist/sayfig-chat.global.js',import.meta.url))});
@@ -1345,7 +1354,7 @@ test('explicit stream slots follow the host clock and restore the last commit on
 });
 
 test('one timeline links three readings, editing, blind playback, zoom, mobile and PNG without a network',async()=>{
-  const p=await browser.newPage({viewport:{width:1320,height:910},reducedMotion:'reduce'});
+  const p=await createTestPage({viewport:{width:1320,height:910},reducedMotion:'reduce'});
   p.on('pageerror',e=>errors.push(e.message));
   const requests=[];
   try{
@@ -1424,7 +1433,7 @@ test('one timeline links three readings, editing, blind playback, zoom, mobile a
 });
 
 test('mountComparison protects its committed drawing and selection through live prefixes, invalid input and cancellation',async()=>{
-  const p=await browser.newPage({viewport:{width:1024,height:800},reducedMotion:'reduce'});
+  const p=await createTestPage({viewport:{width:1024,height:800},reducedMotion:'reduce'});
   p.on('pageerror',e=>errors.push(e.message));
   try{
     await p.setContent('<article></article>');
@@ -1478,7 +1487,7 @@ const sampleSales={blocks:[
 ]};
 
 async function joinedChat(t,outputs=[sampleSales]){
-  const p=await browser.newPage({viewport:{width:1240,height:936},reducedMotion:'reduce',locale:'zh-CN'});
+  const p=await createTestPage({viewport:{width:1240,height:936},reducedMotion:'reduce',locale:'zh-CN'});
   t.after(()=>p.close());
   p.setDefaultTimeout(9000);
   p.on('pageerror',e=>errors.push(e.message));
@@ -1797,7 +1806,7 @@ import {structures,alternatives} from '../demo/catalog/structures.mjs';
 import {understand,structureLines,readStructure} from '../dist/index.js';
 
 test('structural stream uses complete nodes, preserves DOM, receipts and the last committed graph on retry or cancel',async t=>{
-  const p=await browser.newPage({viewport:{width:882,height:770},locale:'zh-CN'});
+  const p=await createTestPage({viewport:{width:882,height:770},locale:'zh-CN'});
   t.after(()=>p.close());
   p.on('pageerror',error=>errors.push(error.message));
   await p.setContent('<article></article>');
@@ -2101,7 +2110,7 @@ test('a local diagram can grow from the catalog entry for the current answer wit
 });
 
 test('branch and merge captions, hierarchy labels and named contacts stay distinct in desktop and phone layouts',async t=>{
-  const p=await browser.newPage({locale:'zh-CN',reducedMotion:'reduce'});
+  const p=await createTestPage({locale:'zh-CN',reducedMotion:'reduce'});
   t.after(()=>p.close());
   p.on('pageerror',e=>errors.push(e.message));
   await p.setContent('<style>body{margin:0;font-family:system-ui}</style><main></main>');
@@ -2173,7 +2182,7 @@ test('sharing a department member changes the local visual grammar and switches 
 });
 
 test('editing a graph in a host never reuses stale edge indices in a trace',async t=>{
-  const p=await browser.newPage({reducedMotion:'reduce'});
+  const p=await createTestPage({reducedMotion:'reduce'});
   t.after(()=>p.close());
   await p.setContent('<article></article>');
   await p.addScriptTag({path:fileURLToPath(new URL('../dist/sayfig-chat.global.js',import.meta.url))});
@@ -2240,7 +2249,7 @@ test('a dependency branch is readable in chat, the current drawing and the servi
 });
 
 test('source figures receive complete rows only, retain unaffected nodes and recover from cancelled updates',async t=>{
-  const p=await browser.newPage({reducedMotion:'reduce'});
+  const p=await createTestPage({reducedMotion:'reduce'});
   t.after(()=>p.close());
   p.on('pageerror',e=>errors.push(e.message));
   await p.setContent('<article style="width:690px"></article>');
@@ -2316,7 +2325,7 @@ test('source figures receive complete rows only, retain unaffected nodes and rec
 });
 
 test('source geometry, tick marks, hatching and captions fit on phones and desktop',async t=>{
-  const p=await browser.newPage({reducedMotion:'reduce'});
+  const p=await createTestPage({reducedMotion:'reduce'});
   t.after(()=>p.close());
   p.on('pageerror',e=>errors.push(e.message));
   const {materialPrompt,materials}=await import('../demo/catalog/readings.mjs');
@@ -2489,7 +2498,7 @@ test('an explicitly requested draft travels from the catalog to chat without cla
 });
 
 test('an explicit writing request reserves empty places and keeps the first complete illustration still as the rest arrive',async t=>{
-  const p=await browser.newPage({reducedMotion:'reduce'});
+  const p=await createTestPage({reducedMotion:'reduce'});
   t.after(()=>p.close());
   p.on('pageerror',e=>errors.push(e.message));
   await p.setContent('<article style="width:760px"></article>');
@@ -3026,4 +3035,108 @@ test('task recognition holds back an ungrounded model diagram, keeping its prose
   assert.equal(await p.locator('#messages .sf-reading').count(),0);
   assert.match(await p.locator('#messages .text').innerText(),/到场人数/);
   assert.deepEqual((await turns())[0].page,raw);
+});
+
+test('channel counts and rates can be refocused and edited inside a chat without changing the provider message',async t=>{
+  const reply={blocks:[{id:'prose',type:'text',text:'请根据目标选择比较口径。'}]};
+  const {p,questions,submit,turns}=await joinedChat(t,[reply]);
+  await p.goto(chatUrl);
+  await p.getByRole('button',{name:'比较渠道转化',exact:true}).click();
+  assert.match(await p.locator('#local-mode').textContent(),/按原文绘制.*两项对照/);
+  assert.equal(questions.length,0);
+  await submit(await p.inputValue('#input'));
+  assert.equal(questions[0].reading,'source-v1');
+  const first=p.locator('#messages .turn').first(),last=p.locator('#messages .turn').last();
+  const fig=first.locator('.sf-reading');
+  const prose=await first.locator('gen-board .text').elementHandle();
+  assert.equal(await fig.getAttribute('data-form'),'spread');
+  const original=await fig.locator('figcaption strong').innerText();
+  assert.match(original,/渠道甲.*60 人.*渠道乙.*10%/);
+  await first.locator('button[data-form=stems]').click();
+  assert.equal(await fig.getAttribute('data-form'),'stems');
+  assert.equal(await fig.locator('figcaption strong').innerText(),original);
+  await first.locator('button[data-lens=rate]').click();
+  assert.equal(await fig.locator('[data-hit]').getAttribute('data-record'),'1');
+  const lowest=first.locator('button[data-rank=lowest]');
+  await lowest.press('Enter');
+  assert.ok(await lowest.evaluate(el=>el.getRootNode().activeElement===el));
+  assert.equal(await fig.locator('[data-hit]').getAttribute('data-record'),'0');
+  await first.locator('button[data-form=stems]').click();
+  assert.match(await fig.locator('figcaption strong').innerText(),/甲.*最低/);
+  await first.locator('button[data-rank=highest]').click();
+  await fig.locator('[data-record="1"]').press('Enter');
+  assert.match(await fig.locator('output').innerText(),/20 ÷ 200 = 10%/);
+  assert.ok(await prose.evaluate(n=>n.isConnected&&n.innerText.includes('比较口径')));
+  assert.deepEqual((await turns())[0].page,reply);
+  await submit('把渠道乙的访问人数改为400人');
+  assert.equal((await turns()).at(-1).reading,'apply');
+  assert.equal(await last.locator('[data-hit]').getAttribute('data-record'),'0');
+  assert.equal(await last.locator('[data-record="1"] .rd-measure b').innerText(),'5%');
+  assert.equal(await fig.locator('[data-record="1"] .rd-measure b').innerText(),'10%');
+  await submit('只看下单人数');
+  assert.equal((await turns()).at(-1).reading,'inspect');
+  assert.equal(await last.locator('.sf-reading').getAttribute('data-lens'),'count');
+  await last.locator('.undo-local').click();
+  await p.reload();
+  await p.locator('#saved button').first().click();
+  assert.equal(await last.locator('.sf-reading').getAttribute('data-lens'),'rate');
+  await last.getByRole('button',{name:'试改原文'}).click();
+  const group=p.locator('#feature-dialog #read-rates');
+  await group.getByRole('button',{name:'本轮原文'}).waitFor();
+  assert.equal(await group.locator('[data-record="1"] .rd-measure b').innerText(),'5%');
+  assert.equal(questions.length,1);
+});
+
+test('rate drawings compare the same observations, hide answers during playback and connect to a blind reading',async t=>{
+  const {p,questions}=await joinedChat(t);
+  await p.goto(chatUrl+'features/#read-rates/countrate-spread-forms');
+  const row=p.locator('#read-rates'),boards=row.locator('.sf-reading');
+  const button=name=>row.getByRole('button',{name,exact:true});
+  const left=boards.first(),right=boards.nth(1);
+  await right.waitFor();
+  assert.deepEqual(await boards.evaluateAll(nodes=>nodes.map(n=>n.dataset.form)),['spread','stems']);
+  const read=()=>boards.locator('figcaption strong').allTextContents();
+  const [a,b]=await read();
+  assert.equal(a,b);
+  assert.match(a,/渠道乙.*10%/);
+  await right.locator('[data-record="1"]').press('Enter');
+  for(const board of [left,right])assert.match(await board.locator('output').innerText(),/20 ÷ 200 = 10%/);
+  await button('先看图').click();
+  assert.equal(await boards.locator('figcaption strong:visible,.rd-measure b:visible').count(),0);
+  assert.equal(await boards.locator('[data-mark]:visible').count(),8);
+  await button('揭开答案').click();
+  await button('在图上试').click();
+  assert.ok((await read()).every(s=>s.includes('甲的转化率最高')));
+  await button('撤销').click();
+  assert.deepEqual(await read(),[a,b]);
+  await button('逐行播放').click();
+  await left.locator('[data-record]').first().waitFor();
+  assert.equal(await boards.locator('[data-leader],figcaption strong').count(),0);
+  await button('停止播放').click();
+  assert.deepEqual(await read(),[a,b]);
+  await row.locator('summary').filter({hasText:'查看或替换原文'}).click();
+  const input=row.getByRole('textbox',{name:'原文内容'});
+  const original=await input.inputValue();
+  await input.fill(original.replace('200 人访问，',''));
+  await button('按原文重画').click();
+  assert.match(await row.locator('.message').innerText(),/渠道乙.*访问人数/);
+  await input.fill('本月'+original.replace('渠道乙','上月渠道乙'));
+  await button('按原文重画').click();
+  assert.match(await row.locator('.message').innerText(),/时期/);
+  assert.equal(await boards.first().isVisible(),false);
+  await input.fill(original);
+  await button('按原文重画').click();
+  assert.deepEqual(await read(),[a,b]);
+  await button('活动到场率').click();
+  assert.match(await left.locator('figcaption strong').innerText(),/上午场.*90 人.*下午场.*80%/);
+  await button('在图上试').click();
+  assert.match(await left.locator('figcaption strong').innerText(),/晚场.*70%/);
+  await p.setViewportSize({width:320,height:940});
+  await row.getByRole('button',{name:'试读同类题'}).click();
+  const trial=p.locator('#evaluation');
+  assert.equal(await trial.locator('[data-task=rates]').getAttribute('aria-pressed'),'true');
+  assert.equal(await trial.locator('.frame .rd-measure b:visible').count(),0);
+  assert.equal(await trial.locator('.frame [data-mark]:visible').count(),12);
+  assert.equal(await trial.locator('.frame').evaluate(n=>n.clientWidth<n.scrollWidth-1),false);
+  assert.equal(questions.length,0);
 });

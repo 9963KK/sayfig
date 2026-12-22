@@ -1,12 +1,10 @@
 import { REGISTRY } from './components.js';
+import { validName } from './schema.js';
+export { validName };
 import type { BlockSpec, BoardSpec, Datasets } from './types.js';
 
 export const isRecord = (x: unknown): x is Record<string, unknown> =>
   !!x && typeof x === 'object' && !Array.isArray(x);
-
-export function validName(name: unknown): name is string {
-  return typeof name === 'string' && !!name.trim() && name.length <= 128;
-}
 
 export function datasetErrors(data: unknown): string[] {
   if (data === undefined) return [];

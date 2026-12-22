@@ -35,6 +35,7 @@ const marks={
   'read-revisions':()=>rect(5,7,38,31,black)+rect(7,15,34,21,'#faf8f1')+rect(5,5,38,10,red)+rect(11,2,4,9,black)+rect(33,2,4,9,black)+path('M14 25L21 31L33 19',green,3),
   'read-directions':()=>dot(24,20,18,yellow)+path('M10 34L20 15L38 6L29 24Z',blue)+path('M10 34L20 15L29 24Z',red)+dot(24,20,3,black),
   'read-options':()=>path('M3 34V18A10 10 0 0 1 23 18V34Z',green)+path('M27 34V18A9 9 0 0 1 45 18V34Z',red)+rect(24,21,23,5,black)+dot(13,17,5,yellow),
+  'read-rates':()=>rect(2,7,19,9,blue)+rect(11,24,10,9,blue)+rect(26,7,8,9,red)+dot(34,11.5,4.5,red)+rect(26,24,16,9,red)+dot(42,28.5,4.5,red),
   'read-schedule':()=>rect(4,6,25,8,blue)+rect(21,18,21,8,red)+rect(4,30,14,6,green)+rect(21,6,8,20,yellow),
   'read-passage':()=>path('M24 35L3 17Q11 4 24 4Z',blue)+path('M24 35V4Q38 4 45 17Z',red)+dot(24,34,4,black),
   'read-voices':()=>dot(14,10,8,blue)+path('M2 33Q12 6 26 33Z',blue)+dot(34,16,7,red)+path('M22 37Q33 10 46 37Z',green),

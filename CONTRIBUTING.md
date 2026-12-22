@@ -2,11 +2,13 @@
 
 欢迎从一项可以复现的任务开始。比如「把周六的 28 拆成两个片段，先到的 2 不应该改变里程」，或者「在 360 像素宽的窗口里，图注挡住了最后一个点」。
 
+先看[迭代流程](docs/ITERATION.zh-CN.md)。从能在独立项目里复现的问题开始。在仓库运行 `npm run check:package` 可以把真实安装包放进一个空项目，核对公开接口、类型、实时绘图与下载。
+
 ## 本地验证
 
 项目使用 Node.js 22。在根目录运行 `npm ci` 和 `npm test`。测试会编译 TypeScript、构建演示并启动本地 Chromium。浏览器位于其他位置时可以运行 `CHROME_PATH=/path/to/chrome npm test`。
 
-- 组件和校验逻辑在 `src/`。运行时接口从 `src/index.ts` 和 `src/element.ts` 导出。
+- 组件和校验逻辑在 `src/`。三个公开入口分别为 `src/index.ts`、`src/chat.ts` 和 `src/element.ts`。
 - `demo/art/` 是自定义绘制示例。调整示例后运行 `npm run demo`，打开 `demo/sayfig.html`。生成的 HTML 由模板和脚本构建，修改源文件即可。
 - 功能清单的说明和预览数据在 `demo/catalog/data.mjs`。运行 `npm run demo` 会同时生成 `demo/features.html` 和 `docs/FEATURES.zh-CN.md`。新增组件时，请提供可以通过严格校验的示例。
 - 对话中的功能清单与 `/features/` 共用 `demo/catalog/controller.mjs`。四项体验通过 `demo/catalog/series.mjs` 同步记录。修改时可检查从草稿打开清单、改数、保留新一轮、撤销和重开历史，也请验证旧示例链接的定位。

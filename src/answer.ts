@@ -1,5 +1,6 @@
 import {structureGoal} from './structure-query.js';
 import { planReading, type ReadingBlock } from './reading.js';
+import type { RateFacts } from './rates.js';
 import { inspectReading, requestedReading, readingDraft, requestedForm } from './material.js';
 import { materializePage } from './data.js';
 import { period, readFacts, type Facts } from './facts.js';
@@ -91,6 +92,42 @@ function declaredLinks(question:string,b:BlockSpec,g:Structure):{block:BlockSpec
     notice:'模型返回的连接与提问不一致。图中已按你的原文连线，请核对回答中的说明。'};
 }
 
+// A provider may echo the two columns as a reading, one series or several.
+// Use the supplied observations exactly once. Other measures and the host's
+// original blocks remain available. A partial response cannot overrule them.
+function rateProjection(seed:BlockSpec,facts:RateFacts,blocks:BlockSpec[],live=false){
+  const names=new Set(facts.rows.map(row=>row.name));
+  const topic=facts.kind==='orders'?/下单|转化|访问|访客/:/报名|到场/;
+  const matches=blocks.flatMap((b,i)=>{
+    if(b.type==='reading'&&b.subject==='rates'){
+      const given=planReading(b,{},live)?.rates;
+      return (!given&&live||given?.kind===facts.kind&&given.rows.some(row=>names.has(row.name)))?[i]:[];
+    }
+    if(!seriesTypes.has(b.type!)||b.relation==='metrics'||!Array.isArray(b.items))return [];
+    const title=String(b.title??'').trim();
+    if(title&&!topic.test(title)&&!/^(?:各)?(?:渠道|场次|活动|组)(?:表现|比较|对比|数据|情况)?$/u.test(title))return [];
+    const labels=new Set<string>();
+    for(const row of b.items){
+      if(!/^(?:人|%|％)?$/u.test(String(row?.unit??b.unit??'').trim()))return [];
+      const label=String(row?.label??'').trim();
+      if(names.has(label))labels.add(label);
+      else if(!live||!facts.rows.some(r=>r.name.startsWith(label)))return [];
+    }
+    return live||labels.size===names.size||labels.size>0&&topic.test(title)?[i]:[];
+  });
+  const index=matches[0]??0;
+  const id=matches.length?blocks[index].id:undefined;
+  const block=id?{...seed,id}:seed;
+  const changed=matches.some(i=>blocks[i].type==='reading'&&
+    JSON.stringify(blocks[i].items)!==JSON.stringify(seed.items));
+  const merged=matches.some(i=>blocks[i].type!=='reading');
+  const notice=changed?'回答里的材料和提问有出入。画布沿用你提供的原文，请对照核实。':
+    merged?'同组图表已合并。画布按你提供的人数计算，请核对回答中的说明。':undefined;
+  const kept=blocks.filter((_,i)=>!matches.includes(i));
+  kept.splice(index,0,block);
+  return {blocks:kept,block,index,notice,matched:!!matches.length};
+}
+
 /** Interpret one *completed, validated* reply. No requests, no edits to model data.
  * A patch explicitly replaces earlier facts, so it can supersede numbers in the prompt. */
 export function planAnswer(spec:BoardSpec, context:AnswerContext, revised=false):AnswerPlan {
@@ -105,9 +142,15 @@ export function planAnswer(spec:BoardSpec, context:AnswerContext, revised=false)
     // A host may return a reading alongside its prose, even if the question
     // already supplied all the records. Use the input verbatim in this one
     // slot. Do not rewrite history, merge two replies or undo an explicit patch.
-    if(source&&readers.length<=1){
+    if(source&&(readers.length<=1||source.block.subject==='rates')){
       const decision=understand({question});
       if(decision.action==='render'&&decision.reading){
+        if(decision.reading.rates){
+          const view=rateProjection(decision.block,decision.reading.rates,blocks);
+          if(view.blocks.length>10)return clarification(spec,'画布已满，请先拆分回答。');
+          return {spec:{...spec,blocks:view.blocks},index:view.index,decision:{...decision,block:view.block},
+            ...(view.notice?{notice:view.notice}:{})};
+        }
         if(!readers.length){
           if(blocks.length>=10)return clarification(spec,'画布已满，请先拆分回答。');
           return {spec:{...spec,blocks:[decision.block,...blocks]},index:0,decision};
@@ -248,6 +291,12 @@ export function questionPreview(context:AnswerContext) {
 export function keepQuestionPreview(seed:BlockSpec,spec:BoardSpec):BoardSpec|undefined {
   const blocks=spec.blocks?.slice()??[];
   if(seed.type==='reading'){
+    if(seed.subject==='rates'){
+      const facts=planReading(seed)?.rates;
+      if(!facts)return;
+      const view=rateProjection(seed,facts,blocks,true);
+      return view.blocks.length<=10?{...spec,blocks:view.blocks}:undefined;
+    }
     const readers=blocks.flatMap((b,i)=>b.type==='reading'?[i]:[]);
     if(!readers.length&&blocks.length<10)return {...spec,blocks:[seed,...blocks]};
     if(readers.length===1){
@@ -293,6 +342,13 @@ export function previewPlanner(context?:AnswerContext):(spec:BoardSpec)=>BoardSp
   const {question,metric,blockId}=context;
   const sourceIntent=!metric&&!context.interval&&!blockId?inspectReading(question):undefined;
   if (prefersText(question)||sourceIntent&&'action'in sourceIntent) return spec=>({blocks:spec.blocks?.filter(b=>b.type==='text')});
+  if(sourceIntent?.block.subject==='rates'){
+    const seed=sourceIntent.block,facts=planReading(seed)?.rates;
+    if(facts)return spec=>{
+      const view=rateProjection(seed,facts,spec.blocks??[],true);
+      return view.matched?{...spec,blocks:view.blocks}:spec;
+    };
+  }
   const wanted=metric??requestedMetric(question);
   if (!wanted || wanted==='value' || wanted==='ambiguous'){
     if(!question||metric||context.interval||blockId||sourceIntent)return spec=>spec;

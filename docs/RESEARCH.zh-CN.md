@@ -8,7 +8,7 @@
 
 ## 和直接读原文相比，画面帮了什么忙
 
-[试读记录与判定方法](EVALUATION.zh-CN.md)把读者的第一判断、用时与画面偏好分开。七类任务各有原文参照和两种构图。例如[设备核对](https://9963kk.github.io/sayfig/features/#read-options/check-gaps-doors-forms)中，两个场馆虽然都缺设备，但只有一处的白板还未核实。门廊需要同时画出整体结果和各项证据。可见性检查已经能复现修正前后的差别，读者效果仍需实际作答。
+[试读记录与判定方法](EVALUATION.zh-CN.md)把读者的第一判断、用时与画面偏好分开。八类任务各有原文参照和两种构图。例如[设备核对](https://9963kk.github.io/sayfig/features/#read-options/check-gaps-doors-forms)中，两个场馆虽然都缺设备，但只有一处的白板还未核实。门廊需要同时画出整体结果和各项证据。可见性检查已经能复现修正前后的差别，读者效果仍需实际作答。
 
 ## 一条线能不能回答问题
 

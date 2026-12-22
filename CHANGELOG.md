@@ -1,6 +1,12 @@
 # 版本记录
 
-## 待发布
+## 0.5.0-rc.1 · 候选版
+
+- 新增 [`compareRates` 与 `rateBlock`](docs/API.zh-CN.md#人数和比例)。逐组核对基数、人数与比例，保留并列和零分母，支持最高、最低与两项对照。浏览器可以在对开标尺和点线谱之间切换，按完整记录预览，修改原始人数后重新计算，导出 PNG。
+- 对话和功能清单使用相同的[渠道与到场率示例](https://9963kk.github.io/sayfig/features/#read-rates/countrate-spread-forms)。同一组记录在提问和模型图表中重复出现时，合并对应图表，保留说明和其他指标。新增第八组[试读题](https://9963kk.github.io/sayfig/features/#evaluation/rates)。
+- 加入[独立安装验证](docs/ITERATION.zh-CN.md)。在空项目内安装压缩包并校验三个公开入口、严格类型、流式更新与图片导出。打包时只构建库和浏览器脚本。示例站、大图和工程源文件留在源码仓库，已有 `sayfig`、`sayfig/chat` 和 `sayfig/element` 导入路径保持不变。
+
+### 自 0.4.0 以来的其他改动
 
 - [先确定要回答的问题](docs/UNDERSTAND.zh-CN.md)。`understand` 在可绘制的结果中提供 `goal`。输入框可以核对所需依据，部分材料在问题未明确时给出可选提问。第一轮即可突出流程回路、所属上级或直接联系。
 - [同一份排期](https://9963kk.github.io/sayfig/features/#read-schedule/meeting-venue-overprint-pair)可以分别查时间重叠与会议室共用。调整记录默认前后对照，旧 `arcade` 链接按去向分组。新增 `wetOverlap`、`absent` 和日程调整限定 `change`。预览、换画法与追问复用同一份原文。

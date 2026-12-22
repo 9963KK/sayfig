@@ -141,6 +141,16 @@ function checkTask(task,x){
     const max=Math.max(...block.items.map(v=>v.value));
     assert.deepEqual(block.items.filter(v=>v.value===max).map(i=>i.label),[answer]);
     assert.deepEqual(lines,block.items.map(i=>i.label+'  '+(i.value>0?'+':'')+i.value+' 件'));
+  }else if(task==='rates'){
+    assert.deepEqual(block.items.map(i=>i.text),lines);
+    const samples=lines.map(s=>{
+      const [,name,base,count]=/^(.+)：(\d+) 人访问，(\d+) 人下单。$/u.exec(s);
+      return {name,ratio:Number(count)/Number(base)};
+    });
+    const best=Math.max(...samples.map(s=>s.ratio));
+    assert.deepEqual(samples.filter(s=>s.ratio===best).map(s=>s.name),[answer]);
+    assert.ok(x.proof.includes(Math.round(best*100)+'%'));
+    assert.deepEqual(planReading(block).rates.leaders.rate,[samples.findIndex(s=>s.name===answer)]);
   }else if(task==='lists'){
     assert.deepEqual(block.items.map(i=>i.text),lines);
     const [one,two]=lines.map(line=>line.slice(0,-1).split('：'));
@@ -183,8 +193,8 @@ function checkTask(task,x){
     }
   }
 }
-test('seven practical judgements have distinct, independently keyed sources, readable with either real rendering plan',()=>{
-  assert.deepEqual(Object.keys(evaluations).sort(),['change','flow','lists','network','options','schedule','tree']);
+test('eight practical judgements have distinct, independently keyed sources, readable with either real rendering plan',()=>{
+  assert.deepEqual(Object.keys(evaluations).sort(),['change','flow','lists','network','options','rates','schedule','tree']);
   for(const [task,set] of Object.entries(evaluations)){
     startEvaluation(set);
     const all=[...set.items,set.example];

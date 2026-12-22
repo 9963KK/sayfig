@@ -16,6 +16,14 @@
 
 在 Sayfig（说画）里，画面随着 AI 的回答一点点成形。我们从绘画和书刊设计中汲取灵感，试着为不同的内容找到恰当的构图，让画面的美感来自信息本身。
 
+## 哪个渠道表现更好？
+
+甲有 1,000 人访问，60 人下单。乙有 200 人访问，20 人下单。摊开[两把标尺](https://9963kk.github.io/sayfig/features/#read-rates/countrate-spread-forms)，向左看，下单的人在甲更多。向右看，乙的转化率更高，10% 对 6%。
+
+试着把乙的访问人数改为 400。左边的两条都不动。右边乙的转化率减半，降到 5%，甲的红条成了较长的那一条。[换个问题](https://9963kk.github.io/sayfig/features/#read-rates/count-spread-pair)或[换种画法](https://9963kk.github.io/sayfig/features/#read-rates/countrate-spread-forms)，随时能点回那两个原数。
+
+在自己的应用中，用 [`compareRates` 和 `rateBlock`](docs/API.zh-CN.md#人数和比例) 就能复用这套计算和构图。[迭代流程与安装验证](docs/ITERATION.zh-CN.md)
+
 ## 自带投影仪，还要向哪家场馆确认白板？
 
 放映会需要投影和白板。甲馆没有投影，白板待确认。乙馆两样都有。丙馆有投影，明确没有白板。
@@ -188,7 +196,7 @@ board.patch(
 
 **先看效果。** [下载源码](https://github.com/9963KK/sayfig/archive/refs/heads/main.zip) 并解压，用浏览器打开 `demo/features.html`。搜索「占比」，展开组件，查看渲染效果和对应的 JSON。打开 `demo/offline.html` 可以试换图、撤销、重做和失败回滚。
 
-**接入已有应用。** 当前版本 0.4.0 从源码安装。使用 Node.js 22 构建本地包。
+**接入已有应用。** 用 Node.js 22 从源码构建候选版 0.5.0-rc.1。
 
 ```sh
 git clone https://github.com/9963KK/sayfig.git
@@ -197,7 +205,7 @@ npm ci
 npm pack
 ```
 
-在你的前端项目里运行 `npm install /path/to/sayfig-0.4.0.tgz`，在页面上放置 `<gen-board></gen-board>`。让后端转发模型生成的画布 JSON 片段，前端用下面的函数接收响应。
+在你的前端项目里运行 `npm install /path/to/sayfig-0.5.0-rc.1.tgz`，在页面上放置 `<gen-board></gen-board>`。让后端转发模型生成的画布 JSON 片段，前端用下面的函数接收响应。
 
 ```js
 import 'sayfig/element'

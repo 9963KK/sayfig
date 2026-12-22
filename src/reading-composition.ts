@@ -1,4 +1,5 @@
 import type {ReadingGoal} from './reading-goal.js';
+import {rateLabels} from './rates.js';
 import type { ReadingForm, ReadingPlan, ReadingView } from './reading.js';
 
 export type ReadingRecommendation={form:ReadingForm; reason:string};
@@ -11,6 +12,14 @@ export function suggestReading(goal:ReadingGoal,facts:Partial<ReadingPlan>,lines
   const {lens}=goal;
   const n=lines.length;
   switch(lens){
+    case 'base':case 'count':case 'rate':case 'countRate':{
+      const rows=facts.rates!.rows;
+      const lower=facts.rank==='lowest';
+      if(n>=3&&n<=5&&rows.every(r=>Array.from(r.name).length<=5&&r.base>0))
+        return suggest('stems','组数不多，名称简短。各组的位置固定，沿同一排找'+(lower?'最低':'最高')+'点。');
+      return suggest('spread',lens==='countRate'?'同一组占一行。两项从中线分别向外延伸，能看出两边最'+(lower?'短':'长')+'的条是否落在同一行。':
+        '每组从同一条基线出发，名称、人数与标尺逐行对齐。');
+    }
     case 'difference':case 'intersection':case 'firstOnly':case 'secondOnly':{
       const entries=facts.comparison!.items;
       if(entries.some(x=>Array.from(x.name).length>6)||facts.comparison!.lists.some(l=>l.name.length>6))
@@ -57,7 +66,7 @@ export function suggestReading(goal:ReadingGoal,facts:Partial<ReadingPlan>,lines
 }
 
 export function readingView(p:ReadingPlan):ReadingView{
-  return {lens:p.lens,form:p.form,...(p.change?{change:p.change}:{}),...(p.emphasis?{emphasis:p.emphasis}:{}),...(p.motif?{motif:p.motif}:{}),...(p.directions?{anchor:p.directions.anchor}:{})};
+  return {lens:p.lens,form:p.form,...(p.rank?{rank:p.rank}:{}),...(p.change?{change:p.change}:{}),...(p.emphasis?{emphasis:p.emphasis}:{}),...(p.motif?{motif:p.motif}:{}),...(p.directions?{anchor:p.directions.anchor}:{})};
 }
 
 /** Stated observations, the reader's question, the visual key and the
@@ -66,7 +75,10 @@ export function readingView(p:ReadingPlan):ReadingView{
 export function explainReading(p:ReadingPlan){
   if(!p.recommendation)return;
   let material='';
-  if(p.events){
+  if(p.rates){
+    const labels=rateLabels(p.rates.kind);
+    material=p.lines.length+' 组记录，各自给出'+labels.base+'和'+labels.count+'。分母只取本组人数。';
+  }else if(p.events){
     const n=p.events.length;
     const venues=p.events.filter(e=>e.place).length;
     const wet=p.events.filter(e=>e.rain&&e.rain!=='unknown').length;

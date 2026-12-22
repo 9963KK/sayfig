@@ -1,4 +1,5 @@
 import { explainReading } from '../reading-composition.js';
+import {rateLabels} from '../rates.js';
 import { readingLenses, readingForms, type ReadingPlan, type ReadingView } from '../reading.js';
 
 /** Both the chat sample and embeddable controls use the same allowed views.
@@ -17,6 +18,7 @@ export function readingControls(index:number,plan:ReadingPlan,change:(view:Readi
       white-space:normal;line-height:1.45;background:none;border-radius:15px;min-height:31px}
     button:hover{background:var(--gb-tile)}
     button[aria-pressed=true]{background:var(--gb-tile2);font-weight:600}
+    div:has([data-lens=countRate]) button{padding-inline:7px}
     [data-form][aria-pressed=true]{box-shadow:inset 0 0 0 1px var(--gb-line);background:var(--gb-bg)}
     [data-form][aria-pressed=true]:before{content:"";display:inline-block;vertical-align:middle;background:#e04c26;
       border-radius:50%;width:7px;height:7px;margin-right:6px}
@@ -29,7 +31,7 @@ export function readingControls(index:number,plan:ReadingPlan,change:(view:Readi
     dt,dd{margin:0;line-height:1.7;overflow-wrap:anywhere}
     dt{font-weight:500}dd{color:var(--gb-fg)}
     @media (pointer:coarse){button{min-height:36px}}`;
-  const group=<T extends string>(name:string,key:'lens'|'form'|'anchor'|'emphasis',values:T[],selected:T,labels:Record<T,string>,select:(v:T)=>void)=>{
+  const group=<T extends string>(name:string,key:'lens'|'form'|'anchor'|'emphasis'|'rank',values:readonly T[],selected:T,labels:Record<T,string>,select:(v:T)=>void)=>{
     const row=document.createElement('div');
     row.role='group';row.setAttribute('aria-label',name);
     const label=document.createElement('span');label.textContent=name;
@@ -49,9 +51,11 @@ export function readingControls(index:number,plan:ReadingPlan,change:(view:Readi
     const active=(root.activeElement as HTMLElement|null)?.dataset;
     const expanded=root.querySelector('details')?.open;
     root.replaceChildren(style);
-    const labels=p.comparison?{...readingLenses,firstOnly:'仅'+p.comparison.lists[0].name,secondOnly:'仅'+p.comparison.lists[1].name}:
+    const labels=p.rates?{...readingLenses,...rateLabels(p.rates.kind)}:
+      p.comparison?{...readingLenses,firstOnly:'仅'+p.comparison.lists[0].name,secondOnly:'仅'+p.comparison.lists[1].name}:
       p.lenses.includes('originalVenue')&&p.lenses.includes('rain')?{...readingLenses,venue:'雨天共用',originalVenue:'原场地共用'}:readingLenses;
     group('重点','lens',p.lenses,p.lens,p.change?{...labels,rain:p.goal.label}:labels,lens=>change({lens}));
+    if(p.rank&&p.lens!=='source')group('标出','rank',['highest','lowest'] as const,p.rank,{highest:'最高值',lowest:'最低值'},rank=>change({rank}));
     if(p.lens==='around'&&p.directions){
       const {names,anchor}=p.directions;
       group('参照', 'anchor', names,anchor,Object.fromEntries(names.map(s=>[s,s])),anchor=>change({anchor}));
@@ -79,7 +83,7 @@ export function readingControls(index:number,plan:ReadingPlan,change:(view:Readi
       root.append(details);
     }
     if(active){
-      const name=active.form?'form':active.anchor?'anchor':active.emphasis?'emphasis':'lens';
+      const name=active.form?'form':active.anchor?'anchor':active.emphasis?'emphasis':active.rank?'rank':'lens';
       const buttons=Array.from(root.querySelectorAll<HTMLButtonElement>('button'));
       const button=buttons.find(b=>b.dataset[name]===active[name])??buttons.find(b=>b.ariaPressed==='true');
       button?.focus({preventScroll:true});

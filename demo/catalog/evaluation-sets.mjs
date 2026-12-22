@@ -147,6 +147,28 @@ const changes=[
     block:{type:'columns',unit:'件',measure:'delta',relation:'ordered',items}};
 });
 
+// The task is deliberately about the rate while both measures are present.
+// Vary whether the largest count points to the same group as the largest rate.
+const rates=[
+  ['站内 搜索 推荐',[[1200,84],[400,48],[900,72]],'搜索','12%'],
+  ['海报 传单 橱窗',[[200,18],[500,30],[300,21]],'海报','9%'],
+  ['邮件 首页 社群',[[800,64],[500,45],[900,99]],'社群','11%'],
+  ['书评 专栏 直播',[[600,36],[800,80],[1200,96]],'专栏','10%'],
+  ['西店 北店 东店',[[1000,120],[900,90],[500,45]],'西店','12%'],
+  ['展厅 大堂 书店',[[1500,90],[600,48],[400,44]],'书店','11%'],
+  ['期刊 周报 目录',[[300,36],[600,54],[900,90]],'期刊','12%'],
+  ['问答 访谈 短片',[[700,42],[1200,108],[500,35]],'访谈','9%'],
+  ['橱窗 专页 新品',[[600,54],[900,63],[400,40]],'新品','10%'],
+  ['渠道甲 渠道乙 渠道丙',[[1000,60],[200,20],[1600,80]],'渠道乙','10%']
+].map(([title,pairs,answer,rate],i)=>{
+  const names=words(title);
+  const lines=pairs.map(([base,count],j)=>names[j]+'：'+base+' 人访问，'+count+' 人下单。');
+  const [base,count]=pairs[names.indexOf(answer)];
+  return {question:'哪个渠道的下单转化率最高？',choices:turn(names,i%2),answer,lines,
+    proof:answer+'有 '+base+' 人访问，'+count+' 人下单。'+count+' ÷ '+base+' = '+rate+'，在三组中最高。',
+    block:reading('rates','countRate',lines)};
+});
+
 function turn(items,i){
   const k=i%items.length;
   return items.slice(k).concat(items.slice(0,k));
@@ -159,6 +181,7 @@ function set(task,name,headline,forms,items){
 }
 
 export const evaluations={
+  rates:set('rates','看转化','人数最多和转化率最高，能分开看吗？',['spread','stems'],rates),
   options:set('options','核条件','明确缺少和还没确认，能分清吗？',['doors','matrix'],rooms),
   schedule:set('schedule','查排期','换了场地，时间还会撞在一起吗？',['overprint','timetable'],agenda),
   flow:set('flow','走流程','遇到分岔，下一步该往哪走？',['swiss','shanshui'],flows),
@@ -168,5 +191,5 @@ export const evaluations={
   change:set('change','比增减','最大的降幅和最大的增幅，能一眼分清吗？',['swiss','weave'],changes)
 };
 
-export const evaluationLinks={'read-lists':'lists','read-schedule':'schedule','read-options':'options','map-flow':'flow',
+export const evaluationLinks={'read-rates':'rates','read-lists':'lists','read-schedule':'schedule','read-options':'options','map-flow':'flow',
   'map-tree':'tree','map-network':'network',composition:'change','period-comparison':'change'};

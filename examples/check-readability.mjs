@@ -35,10 +35,24 @@ try{
       const view=drawEvaluation(host,item,form,{blind:true});
       const root=view.board.shadowRoot;
       if(host.scrollWidth>host.clientWidth+1)warn('horizontal overflow');
-      if(!root.querySelector('svg,.rd-matrix,.rd-flat,.rd-upright'))warn('missing drawing');
+      if(!root.querySelector('svg,.rd-matrix,.rd-flat,.rd-upright,.rd-rates'))warn('missing drawing');
       if(!view.board.inert||[...root.querySelectorAll('figcaption strong')].some(visible))warn('answer exposed');
-      const texts=[...root.querySelectorAll('.sf-structure svg text,.edition svg text,.rd-axis time,.rd-label b,.rd-arches [data-record] b,.rd-leaves [data-record] b')].filter(visible);
+      const texts=[...root.querySelectorAll('.sf-structure svg text,.edition svg text,.rd-axis time,.rd-label b,.rd-arches [data-record] b,.rd-leaves [data-record] b,.rd-rate-name b')].filter(visible);
       const labels=texts.map(t=>t.textContent);
+      if(set.task==='rates'){
+        const exposed=[...root.querySelectorAll('.rd-rate-name small,.rd-measure b')]
+          .some(el=>visible(el)&&getComputedStyle(el).visibility==='visible');
+        if(exposed)warn('numeric cue');
+        // Recover the answer from the length of the rendered rate marks
+        // alone, without the renderer's values, selected indices or CSS flags.
+        const axis=form==='spread'?'width':'height';
+        const marks=texts.map(t=>({
+          name:t.textContent,
+          size:t.closest('[data-record]')?.querySelector('[data-metric=rate] [data-mark]')?.getBoundingClientRect()[axis]
+        })).sort((a,b)=>b.size-a.size);
+        if(marks.length!==item.lines.length||marks.some(m=>!m.size)||marks[0].name!==item.answer||
+          marks[0].size-marks[1].size<1)warn('rate not legible from geometry',labels);
+      }
       if(set.task==='lists'){
         const lists=item.lines.map(line=>line.split('：')[1].replace(/。$/u,'').split('、'));
         const expected=new Set(lists.flat());

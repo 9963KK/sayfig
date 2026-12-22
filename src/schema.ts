@@ -1,3 +1,7 @@
+export function validName(name: unknown): name is string {
+  return typeof name === 'string' && !!name.trim() && name.length <= 128;
+}
+
 /** 用到的 JSON Schema 子集（足够描述工具参数） */
 export type JSONSchema = {
   type?: 'object' | 'string' | 'number' | 'integer' | 'boolean' | 'array';

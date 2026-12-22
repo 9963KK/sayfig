@@ -1,13 +1,13 @@
 <!-- Generated from demo/catalog/data.mjs by npm run demo. -->
 # Sayfig 说画 · 功能清单
 
-v0.4.0 · [在线体验](https://9963kk.github.io/sayfig/) · [交互清单](https://9963kk.github.io/sayfig/features/) · [项目首页](../README.md) · [API 手册](API.zh-CN.md) · [下载交互版与源码](https://github.com/9963KK/sayfig/archive/refs/heads/main.zip)
+v0.5.0-rc.1 · [在线体验](https://9963kk.github.io/sayfig/) · [交互清单](https://9963kk.github.io/sayfig/features/) · [项目首页](../README.md) · [API 手册](API.zh-CN.md) · [下载交互版与源码](https://github.com/9963KK/sayfig/archive/refs/heads/main.zip)
 
 在[对话](https://9963kk.github.io/sayfig/)中点「功能清单」，可以比较数据、追踪关系，或把一段话换两种画法。试试[对照新旧版清单](https://9963kk.github.io/sayfig/features/#read-lists/difference-arches-forms)、[核对缺项和待确认项](https://9963kk.github.io/sayfig/features/#read-options/check-gaps-doors-forms)，也可以[比较原文与图形](https://9963kk.github.io/sayfig/features/#evaluation/options)，分别记录判断和审美偏好。下载并解压源码后，离线打开 `demo/features.html` 可以预览组件和复制画布 JSON。
 
-[七类原文的读图指南](READING.zh-CN.md) · [探索总览与实验记录](EXPERIMENTS.zh-CN.md)
+[八类原文的读图指南](READING.zh-CN.md) · [探索总览与实验记录](EXPERIMENTS.zh-CN.md)
 
-[数值与时间 4](#数值与时间) · [流程、层级与关系 3](#流程层级与关系) · [从原文到画面 7](#从原文到画面) · [读图与审美 1](#读图与审美)
+[数值与时间 4](#数值与时间) · [流程、层级与关系 3](#流程层级与关系) · [从原文到画面 8](#从原文到画面) · [读图与审美 1](#读图与审美)
 
 [艺术构图示例 3](#艺术构图示例) · [数据图表 8](#数据图表) · [图文与交互 10](#图文与交互) · [结构与流程 6](#结构与流程)
 
@@ -46,6 +46,9 @@ v0.4.0 · [在线体验](https://9963kk.github.io/sayfig/) · [交互清单](htt
 
 粘贴原文，先选要核对的问题。点「对照看」，可以比较两个问题用到的证据，也能用两种画法回答同一个问题。点图可核对原句，还能逐行播放、带入对话或下载双图。
 
+- **[下单的人多，转化率就高吗？](../src/rates.ts)**　`compareRates · rateBlock`　甲有 60 人下单，乙有 20 人。把访问人数也放进图里，看看谁的转化率更高。　[在清单里试用](https://9963kk.github.io/sayfig/features/#read-rates)<br>
+  人数看规模，比例看每组自己的分母。用对开标尺或点线谱分开比较。试着只改乙的访问人数，再看哪一边会变。也可用报名和到场记录。
+
 - **[新版多了什么？](../src/reading-lists.ts)**　`compareLists`　两份清单叠在一起，哪些名称只在一边出现？　[在清单里试用](https://9963kk.github.io/sayfig/features/#read-lists)<br>
   比较清单或名单时，同名项归在一起，各自列出的项目留在两侧。点名称可核对原文和位置。
 
@@ -72,7 +75,7 @@ v0.4.0 · [在线体验](https://9963kk.github.io/sayfig/) · [交互清单](htt
 先看能不能判断对，再看喜欢哪种画法。可以直接读原文。
 
 - **[换种构图，更好读吗？](../src/evaluation.ts)**　`evaluate`　拿原文和两种画法做一次比较。　[在清单里试用](https://9963kk.github.io/sayfig/features/#evaluation)<br>
-  可试清单异同、排期、条件、流程、归属、依赖和数值增减。只用内置题目。结果留在本页，不影响聊天。
+  可试人数与转化率、清单异同、排期、条件、流程、归属、依赖和数值增减。只用内置题目。结果留在本页，不影响聊天。
 
 ## 艺术构图示例
 
@@ -151,9 +154,9 @@ v0.4.0 · [在线体验](https://9963kk.github.io/sayfig/) · [交互清单](htt
   每张卡可加副标题、正文、标签和链接。站内路径交给应用处理，外部 HTTP(S) 链接在新标签页打开。<br>
   必填 items。items 1–8 项，每项需 title。
 
-- **原文与读法**　`reading`　按日程、清单、短文、发言、选项、方位或更正记录逐条核对。<br>
+- **原文与读法**　`reading`　按人数与比例、日程、清单、短文、发言、选项、方位或更正记录逐条核对。<br>
   subject 决定如何核对原文，lens 选择重点，form 选择支持这一重点的构图。这里用矩阵检查场馆设备。<br>
-  必填 subject、items。可选 origin、lens、form、motif、anchor、emphasis、change、requirements。requirements 1–4 项。items 2–12 项，每项需 text。
+  必填 subject、items。可选 origin、lens、form、motif、anchor、emphasis、change、rank、requirements。requirements 1–4 项。items 2–12 项，每项需 text。
 
 - **引文**　`quote`　保留原话，标明出处和原文链接。<br>
   适合摘录访谈或文章。引文最多 300 个字符，可附来源名称和链接。<br>
