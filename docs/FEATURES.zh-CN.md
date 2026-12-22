@@ -1,13 +1,13 @@
 <!-- Generated from demo/catalog/data.mjs by npm run demo. -->
 # Sayfig 说画 · 功能清单
 
-v0.5.0-rc.1 · [在线体验](https://9963kk.github.io/sayfig/) · [交互清单](https://9963kk.github.io/sayfig/features/) · [项目首页](../README.md) · [API 手册](API.zh-CN.md) · [下载交互版与源码](https://github.com/9963KK/sayfig/archive/refs/heads/main.zip)
+v0.5.0-rc.2 · [在线体验](https://9963kk.github.io/sayfig/) · [交互清单](https://9963kk.github.io/sayfig/features/) · [项目首页](../README.md) · [API 手册](API.zh-CN.md) · [下载交互版与源码](https://github.com/9963KK/sayfig/archive/refs/heads/main.zip)
 
 在[对话](https://9963kk.github.io/sayfig/)中点「功能清单」，可以比较数据、追踪关系，或把一段话换两种画法。试试[对照新旧版清单](https://9963kk.github.io/sayfig/features/#read-lists/difference-arches-forms)、[核对缺项和待确认项](https://9963kk.github.io/sayfig/features/#read-options/check-gaps-doors-forms)，也可以[比较原文与图形](https://9963kk.github.io/sayfig/features/#evaluation/options)，分别记录判断和审美偏好。下载并解压源码后，离线打开 `demo/features.html` 可以预览组件和复制画布 JSON。
 
-[八类原文的读图指南](READING.zh-CN.md) · [探索总览与实验记录](EXPERIMENTS.zh-CN.md)
+[九类原文的读图指南](READING.zh-CN.md) · [探索总览与实验记录](EXPERIMENTS.zh-CN.md)
 
-[数值与时间 4](#数值与时间) · [流程、层级与关系 3](#流程层级与关系) · [从原文到画面 8](#从原文到画面) · [读图与审美 1](#读图与审美)
+[数值与时间 4](#数值与时间) · [流程、层级与关系 3](#流程层级与关系) · [从原文到画面 9](#从原文到画面) · [读图与审美 1](#读图与审美)
 
 [艺术构图示例 3](#艺术构图示例) · [数据图表 8](#数据图表) · [图文与交互 10](#图文与交互) · [结构与流程 6](#结构与流程)
 
@@ -46,6 +46,9 @@ v0.5.0-rc.1 · [在线体验](https://9963kk.github.io/sayfig/) · [交互清单
 
 粘贴原文，先选要核对的问题。点「对照看」，可以比较两个问题用到的证据，也能用两种画法回答同一个问题。点图可核对原句，还能逐行播放、带入对话或下载双图。
 
+- **[三份通知，哪一处不同？](../src/sources.ts)**　`compareSources · sourceBlock`　官网和邀请函写着周五，海报写着周六。三处说法能确定日期吗？　[在清单里试用](https://9963kk.github.io/sayfig/features/#read-sources)<br>
+  对位表逐行核对来源。剪报栏把相同写法归在一起。补充海报的更正，看看周六那条记录去了哪里。
+
 - **[下单的人多，转化率就高吗？](../src/rates.ts)**　`compareRates · rateBlock`　甲有 60 人下单，乙有 20 人。把访问人数也放进图里，看看谁的转化率更高。　[在清单里试用](https://9963kk.github.io/sayfig/features/#read-rates)<br>
   人数看规模，比例看每组自己的分母。用对开标尺或点线谱分开比较。试着只改乙的访问人数，再看哪一边会变。也可用报名和到场记录。
 
@@ -75,7 +78,7 @@ v0.5.0-rc.1 · [在线体验](https://9963kk.github.io/sayfig/) · [交互清单
 先看能不能判断对，再看喜欢哪种画法。可以直接读原文。
 
 - **[换种构图，更好读吗？](../src/evaluation.ts)**　`evaluate`　拿原文和两种画法做一次比较。　[在清单里试用](https://9963kk.github.io/sayfig/features/#evaluation)<br>
-  可试人数与转化率、清单异同、排期、条件、流程、归属、依赖和数值增减。只用内置题目。结果留在本页，不影响聊天。
+  可试来源分歧、人数与转化率、清单异同、排期、条件、流程、归属、依赖和数值增减。只用内置题目。结果留在本页，不影响聊天。
 
 ## 艺术构图示例
 

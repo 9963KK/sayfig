@@ -169,6 +169,28 @@ const rates=[
     block:reading('rates','countRate',lines)};
 });
 
+// The odd one out identifies a disagreement. Do not ask the reader to decide
+// which source is true. A later explicit correction affects its own source.
+const sources=[
+  ['开幕日期','官网 海报 邀请函','周五 周六 周五','海报'],
+  ['集合地点','群公告 报名页 行程单','东门 北门 北门','群公告'],
+  ['会议时间','邮件 日历 议程','10:00 10:00 10:30','议程'],
+  ['签到入口','手册 展板 短信','南门 正门 南门','展板'],
+  ['负责人','通讯录 值班表 公告栏','小王 小方 小林','通讯录','公告栏更正：负责人从小林改为小方。'],
+  ['交稿日期','约稿函 合同 邮件','周一 周二 周三','邮件','约稿函更正：交稿日期从周一改为周二。'],
+  ['报到地点','指南 邀请函 服务台','一楼 一楼 二楼','指南','邀请函更正：报到地点从一楼改为二楼。'],
+  ['放映时间','节目单 海报 影票','19:00 18:00 18:00','海报','影票更正：放映时间从18:00改为19:00。'],
+  ['面试会场','通知 官网 邮件','竹厅 松厅 梅厅','邮件','官网更正：面试会场从松厅改为竹厅。'],
+  ['集合时间','车票 短信 确认信','08:30 08:30 09:00','车票','短信更正：集合时间从08:30改为09:00。']
+].map(([field,source,values,answer,revision],i)=>{
+  const names=words(source),entries=words(values);
+  const lines=names.map((name,j)=>name+'：'+field+'为'+entries[j]+'。');
+  if(revision)lines.push(revision);
+  return {question:'哪一处的'+field+'与另外两处不同？',choices:turn(names,i%3),answer,lines,
+    proof:answer+'写的是「'+entries[names.indexOf(answer)]+'」。'+(revision??'')+'只核对写法，不能凭多数决定实际安排。',
+    block:reading('sources','agreement',lines)};
+});
+
 function turn(items,i){
   const k=i%items.length;
   return items.slice(k).concat(items.slice(0,k));
@@ -181,6 +203,7 @@ function set(task,name,headline,forms,items){
 }
 
 export const evaluations={
+  sources:set('sources','核来源','哪一处仍有不同写法？',['register','clippings'],sources),
   rates:set('rates','看转化','人数最多和转化率最高，能分开看吗？',['spread','stems'],rates),
   options:set('options','核条件','明确缺少和还没确认，能分清吗？',['doors','matrix'],rooms),
   schedule:set('schedule','查排期','换了场地，时间还会撞在一起吗？',['overprint','timetable'],agenda),
@@ -191,5 +214,5 @@ export const evaluations={
   change:set('change','比增减','最大的降幅和最大的增幅，能一眼分清吗？',['swiss','weave'],changes)
 };
 
-export const evaluationLinks={'read-rates':'rates','read-lists':'lists','read-schedule':'schedule','read-options':'options','map-flow':'flow',
+export const evaluationLinks={'read-sources':'sources','read-rates':'rates','read-lists':'lists','read-schedule':'schedule','read-options':'options','map-flow':'flow',
   'map-tree':'tree','map-network':'network',composition:'change','period-comparison':'change'};

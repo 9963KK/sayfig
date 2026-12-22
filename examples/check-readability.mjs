@@ -35,10 +35,24 @@ try{
       const view=drawEvaluation(host,item,form,{blind:true});
       const root=view.board.shadowRoot;
       if(host.scrollWidth>host.clientWidth+1)warn('horizontal overflow');
-      if(!root.querySelector('svg,.rd-matrix,.rd-flat,.rd-upright,.rd-rates'))warn('missing drawing');
+      if(!root.querySelector('svg,.rd-matrix,.rd-flat,.rd-upright,.rd-rates,.rd-clippings,.rd-register'))warn('missing drawing');
       if(!view.board.inert||[...root.querySelectorAll('figcaption strong')].some(visible))warn('answer exposed');
-      const texts=[...root.querySelectorAll('.sf-structure svg text,.edition svg text,.rd-axis time,.rd-label b,.rd-arches [data-record] b,.rd-leaves [data-record] b,.rd-rate-name b')].filter(visible);
+      const texts=[...root.querySelectorAll('.sf-structure svg text,.edition svg text,.rd-axis time,.rd-label b,.rd-arches [data-record] b,.rd-leaves [data-record] b,.rd-rate-name b,.rd-register b,.rd-clippings b,.rd-clippings h4')].filter(visible);
       const labels=texts.map(t=>t.textContent);
+      if(set.task==='sources'){
+        const placed=[];
+        for(const el of root.querySelectorAll('[data-record]')){
+          const name=el.querySelector('b');
+          if(!visible(name))warn('missing source',labels);
+          if(getComputedStyle(name).textDecorationLine.includes('line-through'))continue;
+          const mark=form==='register'?el.querySelector('i'):el.closest('section');
+          if(!mark||!visible(mark)){warn('source without mark',labels);continue}
+          const box=mark.getBoundingClientRect();
+          placed.push({name:name.textContent,pos:form==='register'?Math.round(box.left+box.width/2):[box.left,box.top].join('/')});
+        }
+        const single=placed.filter(a=>placed.filter(b=>a.pos===b.pos).length===1);
+        if(placed.length!==3||single.length!==1||single[0]?.name!==item.answer)warn('ambiguous source group',labels);
+      }
       if(set.task==='rates'){
         const exposed=[...root.querySelectorAll('.rd-rate-name small,.rd-measure b')]
           .some(el=>visible(el)&&getComputedStyle(el).visibility==='visible');

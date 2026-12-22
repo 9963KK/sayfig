@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {understand,compareRates,rateBlock,planReading,validateSpec,planReadingFollowUp} from 'sayfig';
+import {understand,compareRates,rateBlock,compareSources,sourceBlock,planReading,validateSpec,planReadingFollowUp} from 'sayfig';
 
 assert.equal(typeof document,'undefined');
 const rows=[{name:'甲',base:1000,count:60},{name:'乙',base:200,count:20}];
@@ -20,3 +20,10 @@ assert.equal(chart.analysis.points[chart.selected[0]].label,'4月');
 const tree=understand({question:'画一张组织架构图。编辑部下设内容组、视觉组。内容组下设访谈、专题。视觉组下设摄影、插画。插画由哪组负责？'});
 assert.equal(tree.intent,'tree');
 assert.equal(tree.trace.edges.length,1);
+const statements=[{source:'页面',field:'集合地点',value:'北门'},{source:'邮件',field:'集合地点',value:'南门'}];
+assert.equal(compareSources(statements).status,'conflict');
+const draft=sourceBlock({rows:statements,form:'register'});
+const correction=planReadingFollowUp(draft,'补充「邮件更正：集合地点从南门改为北门。」');
+assert.equal(correction.action,'apply');
+assert.deepEqual(planReading(correction.spec.blocks[0]).sources.links,[{from:1,to:2}]);
+assert.equal(planReading(draft).sources.status,'conflict');

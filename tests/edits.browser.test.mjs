@@ -3140,3 +3140,98 @@ test('rate drawings compare the same observations, hide answers during playback 
   assert.equal(await trial.locator('.frame').evaluate(n=>n.clientWidth<n.scrollWidth-1),false);
   assert.equal(questions.length,0);
 });
+
+test('two source drawings link the same original, preserve amended statements and allow a blind retry on mobile',async t=>{
+  const {p,questions}=await joinedChat(t);
+  await p.goto(chatUrl+'features/#read-sources/agreement-register-forms');
+  const group=p.locator('#read-sources'),figures=group.locator('.sf-reading');
+  const button=name=>group.getByRole('button',{name,exact:true});
+  const left=figures.first(),right=figures.nth(1);
+  await right.waitFor();
+  assert.deepEqual(await figures.evaluateAll(all=>all.map(n=>n.dataset.form)),['register','clippings']);
+  assert.equal(await left.locator('.rd-register [data-record] i').count(),3);
+  assert.equal(await right.locator('.rd-clippings section').count(),2);
+  const read=()=>figures.locator('figcaption strong').allTextContents();
+  const before=await read();
+  assert.equal(before[0],before[1]);
+  assert.match(before[0],/2 种写法/);
+  // The poster is second in the source ledger and last in the grouped layout.
+  await right.locator('[data-record="1"]').press('Enter');
+  for(const figure of [left,right]){
+    assert.match(await figure.locator('output').innerText(),/海报.*周六/);
+    assert.equal(await figure.locator('[data-record="1"]').getAttribute('aria-pressed'),'true');
+  }
+  await button('先看图').click();
+  assert.equal(await figures.locator('figcaption strong:visible').count(),0);
+  assert.equal(await figures.locator('[data-statement=open]:visible').count(),6);
+  await button('揭开答案').click();
+  await button('在图上试').click();
+  for(const figure of [left,right]){
+    assert.equal(await figure.locator('[data-statement=open]').count(),3);
+    assert.equal(await figure.locator('[data-statement=withdrawn]').getAttribute('data-record'),'1');
+    assert.match(await figure.locator('figcaption strong').innerText(),/都.*周五/);
+  }
+  await left.locator('[data-record="1"]').press('Enter');
+  assert.deepEqual(await right.locator('.rd-clippings h4').allTextContents(),['周五']);
+  assert.equal(await right.locator('.rd-amendments del').innerText(),'周六');
+  assert.equal(await right.locator('.rd-amendments ins').innerText(),'周五');
+  assert.equal(await left.locator('.rd-register-head [data-old]').innerText(),'周六');
+  for(const figure of [left,right]){
+    assert.match(await figure.locator('output').innerText(),/第 4 条更正/);
+    assert.equal(await figure.locator('[data-record="3"][data-linked]').count(),1);
+  }
+  await button('撤销').click();
+  assert.deepEqual(await read(),before);
+  await button('逐行播放').click();
+  await left.locator('[data-record]').first().waitFor();
+  assert.equal(await figures.locator('[data-hit],figcaption strong').count(),0);
+  await button('停止播放').click();
+  await button('集合地点').click();
+  assert.match(await left.locator('figcaption strong').innerText(),/2 种写法/);
+  await button('在图上试').click();
+  assert.match(await left.locator('figcaption strong').innerText(),/东门/);
+  await p.setViewportSize({width:320,height:935});
+  assert.ok(await figures.evaluateAll(all=>all.every(f=>f.scrollWidth<=f.clientWidth+1)));
+  await group.getByRole('button',{name:'试读同类题'}).click();
+  const study=p.locator('#evaluation');
+  assert.equal(await study.locator('[data-task=sources]').getAttribute('aria-pressed'),'true');
+  assert.equal(await study.locator('.frame [data-statement=open]:visible').count(),6);
+  assert.ok(await study.locator('.frame').evaluate(n=>n.scrollWidth<=n.clientWidth+1));
+  assert.equal(await study.locator('.frame figcaption strong:visible').count(),0);
+  assert.equal(questions.length,0);
+});
+
+test('the same source conflict travels through chat, correction, local evidence, undo and history',async t=>{
+  const reply={blocks:[{type:'text',text:'请向活动方核实开幕日期。'}]};
+  const {p,questions,submit,turns}=await joinedChat(t,[reply]);
+  await p.goto(chatUrl);
+  await p.getByRole('button',{name:'核对不同来源',exact:true}).click();
+  const sample=await p.inputValue('#input');
+  assert.match(sample,/官网.*周五/);
+  assert.match(await p.locator('#local-mode').innerText(),/按原文绘制.*各处写法/);
+  await submit(sample);
+  const first=p.locator('#messages .turn').first(),last=p.locator('#messages .turn').last();
+  assert.equal(questions[0].reading,'source-v1');
+  assert.match(await first.locator('figcaption strong').innerText(),/2 种写法/);
+  const prose=await first.locator('gen-board .text').elementHandle();
+  await first.locator('button[data-form=register]').click();
+  await first.locator('button[data-lens=outlier]').click();
+  assert.equal(await first.locator('[data-hit]').getAttribute('data-record'),'1');
+  assert.ok(await prose.evaluate(n=>n.isConnected&&n.innerText.includes('核实开幕日期')));
+  await submit('补充「海报更正：开幕日期从周六改为周五。」');
+  assert.equal((await turns()).at(-1).reading,'apply');
+  assert.match(await last.locator('figcaption strong').innerText(),/都.*周五/);
+  assert.equal(await last.locator('[data-record]').count(),4);
+  assert.equal(await first.locator('[data-record]').count(),3);
+  await submit('哪些原记录已被更正？');
+  assert.equal((await turns()).at(-1).reading,'inspect');
+  assert.equal(await last.locator('[data-hit]').getAttribute('data-record'),'1');
+  assert.equal(await last.locator('[data-record="1"]').getAttribute('data-statement'),'withdrawn');
+  await last.locator('.undo-local').click();
+  await p.reload();
+  await p.locator('#saved button').first().click();
+  assert.equal(await last.locator('.sf-reading').getAttribute('data-lens'),'agreement');
+  assert.equal(await last.locator('[data-record]').count(),4);
+  assert.deepEqual((await turns())[0].page,reply);
+  assert.equal(questions.length,1);
+});

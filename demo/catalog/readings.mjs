@@ -5,6 +5,12 @@ export const meeting={
   task:'哪两场同时使用同一间会议室？',example:'把版本复盘改到10:00–10:45'
 };
 export const materials={
+  sources:{
+    name:'开幕日期',
+    text:'官网：开幕日期为周五。\n海报：开幕日期为周六。\n邀请函：开幕日期为周五。',
+    task:'各来源的开幕日期一致吗？',example:'补充「海报更正：开幕日期从周六改为周五。」',
+    hint:'每行写一处来源，同一个事项使用同一个名称，如「官网：开幕日期为周五。」更正只替换同一来源明确指出的原写法。'
+  },
   rates:{
     name:'渠道表现',
     text:'渠道甲：1000 人访问，60 人下单。\n渠道乙：200 人访问，20 人下单。',
@@ -56,6 +62,8 @@ export const checks={
   schedule:{name:'一分钟的冲突',text:'早读 08:00–09:00 在大厅，雨天移到小厅。\n签售 08:59–10:00 在小厅，雨天照常。\n观影 19:00–21:00 在小厅，雨天取消。',example:'原计划中哪些活动共用场地？'}
 };
 export const samplesBySubject={
+  sources:{name:'集合地点',text:'报名页：集合地点为北门。\n会务邮件：集合地点为南门。\n报名页更正：集合地点从北门改为东门。',
+    example:'补充「会务邮件更正：集合地点从南门改为东门。」'},
   rates:{name:'活动到场率',text:'上午场：150 人报名，90 人到场。\n下午场：80 人报名，64 人到场。\n晚场：120 人报名，84 人到场。',example:'把下午场的报名人数改为 100 人'},
   lists:{name:'两天值班表',text:'周六：林青、阿杰、小夏、池羽。\n周日：小夏、乔安、林青、方元。',example:'谁只在周六的名单里？'},
   revisions:{name:'两次改期',text:'原公告：讲座定于6月9日。\n更正公告：讲座从6月9日改到6月11日。\n调整通知：讲座时间由6月11日改为6月19日。',example:'逐条核对更正记录。'},
@@ -74,13 +82,13 @@ const readingTasks={
 };
 export const materialPrompt=(subject)=>materials[subject].text+'\n'+materials[subject].task;
 
-const subjectLabels={rates:'这组人数记录',lists:'这两份清单',revisions:'这组公告',directions:'这组方位',options:'这些选项',schedule:'这份日程',passage:'这段短文',voices:'这组发言'};
+const subjectLabels={sources:'这组来源',rates:'这组人数记录',lists:'这两份清单',revisions:'这组公告',directions:'这组方位',options:'这些选项',schedule:'这份日程',passage:'这段短文',voices:'这组发言'};
 
 // Make the proposed message readable before it is sent. Only the user's copy
 // of the draft contains edited content. Public links describe preset views.
 export function readingPrompt(p,forms){
   const query=p.lens==='source'?'请核对'+subjectLabels[p.subject]+'原文。':
-    p.rates?p.goal.question:
+    p.rates||p.sources?p.goal.question:
     p.lens==='rhythm'&&p.emphasis?(p.emphasis==='longest'?'哪一句最长？':'哪一句最短？'):
     p.lens==='around'?'以'+p.directions.anchor+'为参照，标出方位。':
     p.lens==='echo'?'「'+p.motif+'」在哪几句出现？':

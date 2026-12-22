@@ -4,6 +4,40 @@
 
 让模型按顺序输出结构化 JSON。浏览器在 JSON 尚未完整时先显示已知字段，随后局部更新 DOM。使用 Web Component 和 Shadow DOM，支持原生页面与组件框架。服务端可单独使用主入口。
 
+## 核对来源与更正
+
+`compareSources(rows)` 在 Node.js 或浏览器里逐字比较同一事项的不同说法。`sourceBlock({ rows, ... })` 把它们变成可以播放、追问和导出图片的区块。两者均可从 `sayfig` 与 `sayfig/chat` 导入。
+
+```js
+import { compareSources, sourceBlock, planReading } from 'sayfig'
+
+const rows = [
+  { source: '官网', field: '开幕日期', value: '周五' },
+  { source: '海报', field: '开幕日期', value: '周六' },
+  { source: '邀请函', field: '开幕日期', value: '周五' }
+]
+const first = compareSources(rows)
+console.log(first?.status, first?.outlier) // 'conflict', 1
+
+const corrected = [
+  ...rows,
+  { source: '海报', field: '开幕日期', replaces: '周六', value: '周五' }
+]
+const card = sourceBlock({ rows: corrected, id: 'opening', form: 'register' })
+if (card) {
+  const view = planReading(card)
+  console.log(view?.sources?.active) // [0, 2, 3]
+  console.log(view?.sources?.links)  // [{ from: 1, to: 3 }]
+}
+```
+
+- `SourceClaim` 的 `source` 是发布方或材料名称，`field` 是同一事项，`value` 是本条写法，`replaces` 是明确更正的原写法。至少两个不同来源。比较采用输入顺序和完全相同的文字。把「星期五」写成「周五」也会显示差异，调用方可以在录入前决定如何处理别名。
+- `SourceComparison` 保留 `rows`、`active`、`withdrawn` 与 `links`，位置从 0 开始。`groups` 只列当前的不同写法及其行号。`status` 为 `agree` 或 `conflict`，流式计划在提交前是 `pending`。只有三处各有一条当前说法且两处相同时，才有 `outlier`。来源的多少、先后、名称均不表示可信程度。
+- 同一来源明确更正才会撤下旧说法。缺少原话、跨来源更正、同一来源重复写出仍有效的相同内容、混合不同事项等无效输入会返回 `undefined`。这一接口不验证网页真实性，不推断来源的权威程度。
+- `sourceBlock` 还要求原文可安全往返于材料格式，最多 12 条。`source`、`field`、`value` 与 `replaces` 为最长 24 个字符的明确短语。`lens` 可为 `agreement`（默认）、`outlier`、`withdrawn` 或 `source`。`form` 可为 `register`（对位表，含旧值最多四种写法）或 `clippings`（剪报栏）。原文视图只用 `transcript`。可省略画法自动选择。
+
+[试读来源分歧](https://9963kk.github.io/sayfig/features/#read-sources/agreement-register-forms) · [追问和补充更正](READING.zh-CN.md#谁更正了哪一句)
+
 ## 人数和比例
 
 有两列人数时，直接把每组基数和其中达到目标的人数交给 `sayfig`。下面的代码也能在 Node.js 运行。浏览器可从 `sayfig/chat` 引入同一组接口。
@@ -37,7 +71,7 @@ if (block) {
 
 ## 本地读图与审美比较
 
-从 `sayfig` 或 `sayfig/chat` 引入 `startEvaluation` 和 `evaluate`。题库由接入端提供，按任务记录两种构图和原文的阅读结果，单独征询审美偏好。试读不需要模型。查看[试读方法与接入示例](EVALUATION.zh-CN.md)或[体验八类任务](https://9963kk.github.io/sayfig/features/#evaluation/options)。
+从 `sayfig` 或 `sayfig/chat` 引入 `startEvaluation` 和 `evaluate`。题库由接入端提供，按任务记录两种构图和原文的阅读结果，单独征询审美偏好。试读不需要模型。查看[试读方法与接入示例](EVALUATION.zh-CN.md)或[体验九类任务](https://9963kk.github.io/sayfig/features/#evaluation/options)。
 
 - `startEvaluation(set, random?)` 返回顺序已确定的 `EvaluationSession`。用 `evaluate(set, session).next` 获取下一次呈现的题号和画法。
 - 宿主只需追加 `{ choice, ms, reasons? }` 到 `session.responses`。再次运行 `evaluate` 会从题库重算判定，并返回 `rows`、`votes`、`measures` 和单独的 `check`。复核通过后 `recommendation` 才有值，是否采用由宿主决定。

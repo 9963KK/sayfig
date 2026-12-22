@@ -12,6 +12,15 @@ export function suggestReading(goal:ReadingGoal,facts:Partial<ReadingPlan>,lines
   const {lens}=goal;
   const n=lines.length;
   switch(lens){
+    case 'agreement':case 'outlier':case 'withdrawn':{
+      const {rows,links}=facts.sources!;
+      if(lens==='withdrawn'&&links.length)
+        return suggest('clippings','当前写法按栏对齐，原来的说法和后来的更正成对保留在下方。');
+      if(!forms.includes('register')||lens!=='withdrawn'&&rows.some(r=>Array.from(r.value).length>6))
+        return suggest('clippings','把相同写法收在一栏，较长的内容只需读一遍。');
+      return lens==='agreement'?suggest('clippings','按写法归拢来源，能直接看到仍有几种说法。'):
+        suggest('register','把每条来源排在同一条坐标线上，沿列核对偏离的位置或已更正的原话。');
+    }
     case 'base':case 'count':case 'rate':case 'countRate':{
       const rows=facts.rates!.rows;
       const lower=facts.rank==='lowest';
@@ -75,7 +84,9 @@ export function readingView(p:ReadingPlan):ReadingView{
 export function explainReading(p:ReadingPlan){
   if(!p.recommendation)return;
   let material='';
-  if(p.rates){
+  if(p.sources){
+    material=new Set(p.sources.rows.map(r=>r.source)).size+' 处来源，围绕「'+p.sources.field+'」的 '+p.lines.length+' 条记录。';
+  }else if(p.rates){
     const labels=rateLabels(p.rates.kind);
     material=p.lines.length+' 组记录，各自给出'+labels.base+'和'+labels.count+'。分母只取本组人数。';
   }else if(p.events){

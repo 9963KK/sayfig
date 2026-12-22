@@ -4,7 +4,7 @@
 
 例如，用户问「哪个月卖出的面包最多？」。聊天端可以沿用自己的头像、消息正文和引用列表，只把六个月的销量交给 Sayfig。每张图都能单独换图、换风格和下载。模型请求、鉴权和会话历史由原应用管理。
 
-原文里没有数值时，可以从[两份清单、短文、发言、日程、方位、条件和更正记录](READING.zh-CN.md)开始。将整条用户提问放进 `context.question`，配合 `previewQuestion: true`，就能先画出可以核对的部分，等模型接着写说明。若对话端已有整理好的材料，可直接传入 `reading` 区块，按原文逐条显示。
+原文里没有数值时，可以从[多处说法、两份清单、短文、发言、日程、方位、条件和更正记录](READING.zh-CN.md)开始。将整条用户提问放进 `context.question`，配合 `previewQuestion: true`，就能先画出可以核对的部分，等模型接着写说明。若对话端已有整理好的材料，可直接传入 `reading` 区块，按原文逐条显示。
 
 ## 选一种接入方式
 
@@ -14,15 +14,15 @@
 | React、Vue 可自定义消息组件 | 客户端挂载，一个消息 ID 对应一个组件实例 | [React](../examples/SayfigMessage.jsx) · [Vue](../examples/SayfigMessage.vue) |
 | Markdown 可以扩展代码块 | 注册 `sayfig` 围栏，将 JSON 交给挂载实例 | [Markdown 接口](#markdown-和工具消息) |
 | Agent 能发工具参数或结构化事件 | 识别工具名和调用 ID，按调用分别转发 JSON 片段 | [流式输出](#流式输出) |
-| 机器人只允许图片附件 | 在受控的浏览器进程里生成 PNG，再交给机器人的附件上传接口 | [Node 示例](../examples/render-png.mjs) |
+| 机器人只允许图片附件 | 在受控的浏览器进程里生成 PNG，再交给机器人的附件上传接口 | [Node 示例](https://github.com/9963KK/sayfig/blob/main/examples/render-png.mjs) |
 
 ## 从一条消息开始
 
 在仓库里运行 `npm ci` 和 `npm run build`。免构建网页可以直接复制 [sayfig-chat.global.js](https://9963kk.github.io/sayfig/embed/sayfig-chat.global.js)，使用 `<script src="./sayfig-chat.global.js"></script>`，通过全局变量 `Sayfig` 访问下方的 `mountMessage`。两种构建方式选一种即可。
 
-使用打包工具时，在仓库运行 `npm pack`，在应用目录执行 `npm install /path/to/sayfig-0.5.0-rc.1.tgz`。将 `<div id="answer"></div>` 放在消息内，在浏览器里运行下面的代码。
+使用打包工具时，在仓库运行 `npm pack`，在应用目录执行 `npm install /path/to/sayfig-0.5.0-rc.2.tgz`。将 `<div id="answer"></div>` 放在消息内，在浏览器里运行下面的代码。
 
-也可以用 `npm run check:package -- --output ./verified` 生成一份安装过并通过检查的包。输出目录须为新目录，其中包括校验记录和浏览器导出的两张 PNG。完整流程见[迭代与验证](ITERATION.zh-CN.md)。
+也可以用 `npm run check:package -- --output ./verified` 生成一份安装过并通过检查的包。输出目录须为新目录，其中包括校验记录、两张渠道对比图和四张更正前后的来源核对图。完整流程见[迭代与验证](ITERATION.zh-CN.md)。
 
 ```js
 import { mountMessage } from 'sayfig/chat'
@@ -45,6 +45,39 @@ if (result?.warnings.length) console.warn(result.warnings)
 ```
 
 `render` 接收完整画布对象，也支持 `update` 和 `patch`。要保留宿主的原生正文，只传图形块。需要让 Sayfig 一起排版时，可以把 `{type:'text',text:'六月卖出 236 个。'}` 加进 `blocks`。切换图表只影响选中的块。卸载或虚拟列表回收消息时，调用 `message.destroy()`。
+
+## 核对多处说法
+
+已有应用可以直接用 `sourceBlock` 构建一张画布，正文和引用列表继续由应用管理。下面的两段输入模拟更正记录到达时的先后顺序。可以用同样的方式把真实流中的每段内容交给 `write`。
+
+```js
+import { mountMessage, sourceBlock } from 'sayfig/chat'
+
+const message = mountMessage(document.querySelector('#answer'))
+const rows = [
+  { source: '官网', field: '开幕日期', value: '周五' },
+  { source: '海报', field: '开幕日期', value: '周六' },
+  { source: '邀请函', field: '开幕日期', value: '周五' }
+]
+const first = sourceBlock({ id: 'notice', rows })
+if (first) message.render({ blocks: [first] })
+const next = sourceBlock({ id: 'notice', rows: [
+  ...rows, { source: '海报', field: '开幕日期', replaces: '周六', value: '周五' }
+] })
+if (next) {
+  const stream = message.begin()
+  const text = JSON.stringify({ blocks: [next] })
+  stream.write(text.slice(0, -5))
+  stream.flush() // 末条还没收齐，保留三处原话
+  stream.write(text.slice(-5))
+  stream.finish()
+  message.setView('notice', { reading: { form: 'clippings' } })
+  const file = await message.toPNG({ block: 'notice', width: 820, scale: 1 })
+  console.log(file.type, message.readings[0].sources.links)
+}
+```
+
+[看两种构图](https://9963kk.github.io/sayfig/features/#read-sources/agreement-register-forms) · [支持的事项与更正条件](API.zh-CN.md#核对来源与更正) · [独立应用的完整测试](https://github.com/9963KK/sayfig/blob/main/tests/consumer/client.ts)
 
 ## 让同一条消息支持几种比较
 

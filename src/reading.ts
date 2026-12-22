@@ -1,5 +1,7 @@
 import { readingGoal, changes, type ChangeFocus, type ReadingGoal } from './reading-goal.js';
 import { rateFacts, rateResult, rateQuestionText } from './reading-rates.js';
+import {sourceFacts,sourceResult} from './reading-sources.js';
+import type {SourceComparison} from './sources.js';
 import { rateLabels, rateMetrics, type RateFacts, type RateLens, type RateRank } from './rates.js';
 import { compareLists, readList, matchesListFocus, listExplanation, type ListComparison, type ListLens } from './reading-lists.js';
 import { sceneCue, markFor, markNames, type SceneCue, type WordMark } from './reading-scenes.js';
@@ -10,15 +12,17 @@ import { checkOptions, type CheckedAlternative } from './reading-options.js';
 import type { BlockSpec } from './types.js';
 
 /** Canonical input stores source clauses, never a generated interpretation. */
-export const subjects = ['schedule','passage','voices','options','directions','revisions','lists','rates'] as const;
+export const subjects = ['schedule','passage','voices','options','directions','revisions','lists','rates','sources'] as const;
 export type ReadingSubject = typeof subjects[number];
 export const readingLenses = {
+  agreement:'各处写法',outlier:'单独的写法',withdrawn:'已更正项',
   countRate:'两项对照',count:'达成人数',rate:'达成比例',base:'基数',
   difference:'看差异',intersection:'两边都有',firstOnly:'仅第一份',secondOnly:'仅第二份',
   overlap:'时间重叠', wetOverlap:'雨天重叠', rain:'安排变更', venue:'共用场地',originalVenue:'原场地',
   current:'更正结果',history:'逐条核对',bearings:'逐处看方位',around:'换参照点',eligible:'符合条件', absent:'明确缺少', gaps:'待确认项', rhythm:'句子节奏', echo:'词语复现', voices:'各方原话', conditions:'附带条件', source:'原文'
 };
 export const readingForms = {
+  register:'对位表',clippings:'剪报栏',
   spread:'对开标尺',stems:'点线谱',
   arches:'套色拱窗',leaves:'对生叶谱',
   overprint:'双色套印', timetable:'并排时段', arcade:'按去向分组', proof:'前后对照',
@@ -52,6 +56,7 @@ export type ReadingPlan = {
   events?:ScheduleEvent[]; shared?:SharedTime[]; rain?:boolean; missing?:number[];
   recommendation?:ReadingRecommendation;
   revisions?:Revision[];
+  sources?:SourceComparison;
   comparison?:ListComparison;
   rates?:RateFacts;rank?:RateRank;
   directions?:Directions;
@@ -181,6 +186,7 @@ export const isGlyph=(ch:string)=>/[\p{L}\p{N}]/u.test(ch);
 export const countLetters=(line:string)=>Array.from(line).filter(isGlyph).length;
 const rowLabels=(rows:number[])=>rows.map(i=>i+1).join('、');
 const questions:Record<ReadingLens,string>={
+  agreement:'各来源的写法一致吗？',outlier:'哪一份和另外两份不同？',withdrawn:'哪些原记录已被更正？',
   countRate:'人数和比例分别谁领先？',count:'哪一组达成人数最多？',base:'哪一组基数最大？',rate:'哪一组比例最高？',
   difference:'两份清单有哪些不同？',intersection:'两份清单都列出了哪些项？',firstOnly:'哪些只在第一份？',secondOnly:'哪些只在第二份？',
   originalVenue:'原计划中，哪些活动会同时使用同一场地？',overlap:'哪些活动时间重叠？',wetOverlap:'下雨后，哪些活动仍在同一时段举行？',rain:'下雨时，哪些安排有变化？',venue:'哪些活动会同时使用同一场地？',
@@ -191,6 +197,8 @@ const questions:Record<ReadingLens,string>={
   voices:'各方分别说了什么？',conditions:'哪些话带有前提？',source:'原文写了什么？'
 };
 const guides:Record<ReadingForm,string>={
+  register:'一行一条记录。同列表示写法相同，斜线划去已更正的原记录。',
+  clippings:'每栏一种当前写法。',
   spread:'从零起看每列的长度。',stems:'从零起看每组圆点的高度。',
   arches:'两扇拱窗重叠处是同名项，两侧各放一份清单独有的项。只核对列出的名称。',
   leaves:'每行一项。叶片长在哪边，就在哪份清单里。两边都有叶片表示同名。',
@@ -205,6 +213,7 @@ const guides:Record<ReadingForm,string>={
   transcript:'沿原文逐句核对。'
 };
 const choices:Record<ReadingLens,ReadingForm[]>={
+  agreement:['register','clippings'],outlier:['register','clippings'],withdrawn:['register','clippings'],
   countRate:['spread','stems'],count:['spread','stems'],rate:['spread','stems'],base:['spread','stems'],
   difference:['arches','leaves'],intersection:['leaves','arches'],firstOnly:['arches','leaves'],secondOnly:['arches','leaves'],
   originalVenue:['overprint','timetable'],overlap:['overprint','timetable'],wetOverlap:['overprint','timetable'],rain:['proof','arcade'],venue:['overprint','timetable'],
@@ -249,7 +258,22 @@ export function planReading(block:BlockSpec,view:ReadingView={},live=false):Read
   if(change!==undefined&&(subject!=='schedule'||target!=='rain'||typeof change!=='string'||!Object.hasOwn(changes,change)))return;
   let lenses:ReadingLens[], selected:number[]=[],summary='';
   const facts:Partial<ReadingPlan>={};
-  if(subject==='rates'){
+  if(subject==='sources'){
+    if(block.origin!==undefined)return;
+    const data=sourceFacts(lines,live);
+    if(typeof data==='string')return;
+    facts.sources=data;
+    lenses=['agreement'];
+    if(data.outlier!==undefined||live&&target==='outlier')lenses.push('outlier');
+    lenses.push('withdrawn');
+    if(!live&&target!=='source'){
+      if(target==='outlier'&&data.outlier===undefined)return;
+      if(target&&target!=='agreement'&&target!=='outlier'&&target!=='withdrawn')return;
+      const outcome=sourceResult(data,target??'agreement');
+      selected=outcome.selected;
+      summary=outcome.summary;
+    }
+  }else if(subject==='rates'){
     if(block.origin!==undefined)return;
     const rates=rateFacts(lines,live);
     if(!rates)return;
@@ -415,6 +439,7 @@ export function planReading(block:BlockSpec,view:ReadingView={},live=false):Read
     lens==='current'&&facts.revisions?facts.revisions[0].event+'时间改到什么时候了？':questions[lens];
   const goal=readingGoal(lens,readingLenses[lens],question,facts);
   const forms=choices[goal.lens].filter(form=>{
+    if(form==='register')return new Set(facts.sources!.rows.map(r=>r.value)).size<=4;
     if(form==='fans')return Math.max(...facts.counts!)<=32;
     if(form==='scroll')return lines.length<=8;
     return true;
@@ -424,6 +449,8 @@ export function planReading(block:BlockSpec,view:ReadingView={},live=false):Read
   const recommendation=live?undefined:suggestReading(goal,facts,lines,forms);
   const form=preferred&&forms.includes(preferred)?preferred:recommendation?.form??forms[0];
   let guide=guides[form];
+  if(facts.sources&&form==='clippings'&&facts.sources.links.length)guide+='下方按更正顺序列出原话和改后的写法。';
+  if(facts.sources&&lens!=='source')guide+=live?'收齐后再核对。':'只核对所给原文，实际安排请向发布方确认。';
   if(facts.rates&&lens!=='source'){
     const labels=rateLabels(facts.rates.kind);
     guide=form==='spread'?(lens==='countRate'?'从中线向两侧读，左右各用一把标尺。':'横条越长，'+labels[lens as RateLens]+'越'+(lens==='rate'?'高。':'多。')):
@@ -472,6 +499,7 @@ export function alternateReading(block:BlockSpec,change:'lens'|'form',view:Readi
   }
   if(change!=='lens')return;
   const pairs:Partial<Record<ReadingLens,ReadingLens>>={
+    agreement:p.sources?.outlier===undefined?'withdrawn':'outlier',outlier:'agreement',withdrawn:'agreement',
     count:'rate',rate:'count',countRate:'rate',base:'count',
     difference:'intersection',intersection:'difference',firstOnly:'secondOnly',secondOnly:'firstOnly',
     overlap:'originalVenue',rain:'venue',wetOverlap:'venue',venue:'originalVenue',originalVenue:'venue'

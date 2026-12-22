@@ -1,6 +1,6 @@
 // Build a tarball and test as an independent consumer. No workspace links,
 // external registry, demo server or API key are needed after npm ci.
-import {execFileSync} from 'node:child_process';
+import {execFileSync,spawnSync} from 'node:child_process';
 import {createHash} from 'node:crypto';
 import {existsSync} from 'node:fs';
 import {copyFile,mkdtemp,mkdir,readFile,realpath,rm,writeFile} from 'node:fs/promises';
@@ -12,7 +12,8 @@ import {gzipSync} from 'node:zlib';
 import assert from 'node:assert/strict';
 import {build} from 'esbuild';
 
-const {values:options}=parseArgs({options:{'node-only':{type:'boolean'},output:{type:'string'}}});
+const {values:options}=parseArgs({options:{'node-only':{type:'boolean'},readability:{type:'boolean'},output:{type:'string'}}});
+if(options.readability&&options['node-only'])throw Error('The reading check needs a browser. Remove --node-only.');
 const root=fileURLToPath(new URL('../',import.meta.url));
 const npm=process.env.npm_execpath;
 const inside=(dir,base)=>{const rel=relative(base,dir);return !rel.startsWith('..'+sep)&&rel!=='..'&&!rel.includes(':')};
@@ -20,6 +21,14 @@ const temp=await realpath(tmpdir());
 const work=await mkdtemp(join(inside(temp,root)?dirname(root):temp,'sayfig-consumer-'));
 const app=join(work,'client');
 const env={...process.env,NODE_PATH:''};
+// May be a plain source archive. Never include paths, remotes or file names.
+function revision(){
+  const git=(...args)=>spawnSync('git',args,{cwd:root,encoding:'utf8'});
+  if(!existsSync(join(root,'.git')))return null;
+  const sha=git('rev-parse','HEAD'),changes=git('status','--porcelain');
+  if(sha.status!==0||changes.status!==0)return null;
+  return {commit:sha.stdout.trim(),dirty:Boolean(changes.stdout.trim())};
+}
 function run(bin,args,cwd=app){
   try{
     return execFileSync(bin,args,{cwd,encoding:'utf8',env,stdio:['ignore','pipe','inherit'],maxBuffer:4*1024*1024});
@@ -64,12 +73,23 @@ async function browserCheck(script,standalone){
       images[form]={width:bytes.readUInt32BE(16),height:bytes.readUInt32BE(20),bytes:bytes.length};
       await writeFile(join(work,form+'.png'),bytes);
     }
-    assert.equal(Object.keys(images).length,2);
-    assert.notEqual(png.spread,png.stems);
+    assert.deepEqual(Object.keys(images).sort(),['clippings','clippings-corrected','register','register-corrected','spread','stems']);
+    assert.equal(new Set(Object.values(png)).size,6);
     return {...result,element,images};
   }finally{await browser.close()}
 }
 try{
+  const source=revision();
+  let readability=null;
+  if(options.readability){
+    console.error('Checking the masked drawings for each reading task…');
+    readability=JSON.parse(run(process.execPath,['examples/check-readability.mjs'],root));
+    assert.deepEqual(readability.issues,[]);
+    assert.deepEqual(readability.errors,[]);
+    assert.ok(Object.values(readability.counts).length>0);
+    assert.ok(Object.values(readability.counts).every(n=>n>0));
+  }
+  console.error('Packing the library and installing it with an empty cache…');
   const [pkg]=JSON.parse(packageManager(['pack','--json','--pack-destination',work],root));
   const tar=join(work,pkg.filename);
   const sha256=createHash('sha256').update(await readFile(tar)).digest('hex');
@@ -94,7 +114,9 @@ try{
   for(const path of ['entry.mjs',...clients])await copyFile(join(root,'tests/consumer',path),join(app,path));
   run(process.execPath,['entry.mjs']);
   const checks={};
-  for(const [key,file] of Object.entries({regression:'check-rates.mjs',scope:'check-rate-scope.mjs',evidence:'check-rate-evidence.mjs'})){
+  console.error('Running consumer cases and checking the exported types…');
+  for(const [key,file] of Object.entries({regression:'check-rates.mjs',scope:'check-rate-scope.mjs',
+      evidence:'check-rate-evidence.mjs',sources:'check-sources.mjs',sourceScope:'check-source-scope.mjs'})){
     await copyFile(join(root,'examples',file),join(app,file));
     checks[key]=JSON.parse(run(process.execPath,[file]));
     assert.deepEqual(checks[key].failed,[]);
@@ -107,12 +129,14 @@ try{
     assert.ok(clients.includes(file)||file.startsWith('node_modules/sayfig/dist/'),'Unexpected import '+file);
   const output=name=>bundle.outputFiles.find(file=>file.path===join(app,'out',name));
   const {contents,text}=output('client.js'),element=output('element.js');
+  if(!options['node-only'])console.error('Checking streaming, PNG exports and the geometry of both tasks…');
   const browser=options['node-only']?null:await browserCheck(text,element.text);
-  const layout=options['node-only']?null:JSON.parse(run(process.execPath,[
-    join(root,'examples/check-rate-layout.mjs'),join(installed,'dist/sayfig-chat.global.js')]));
-  const report={filename:pkg.filename,sha256,bytes:pkg.size,unpacked:pkg.unpackedSize,files:packageFiles.length,
+  const geometry=file=>options['node-only']?null:JSON.parse(run(process.execPath,[
+    join(root,'examples',file),join(installed,'dist/sayfig-chat.global.js')]));
+  const layout=geometry('check-rate-layout.mjs'),sourceLayout=geometry('check-source-layout.mjs');
+  const report={version:pkg.version,source,readability,filename:pkg.filename,sha256,bytes:pkg.size,unpacked:pkg.unpackedSize,files:packageFiles.length,
     node:process.version,typescript:'strict',clientGzipBytes:gzipSync(contents).length,
-    elementGzipBytes:gzipSync(element.contents).length,...checks,browser,layout};
+    elementGzipBytes:gzipSync(element.contents).length,...checks,browser,layout,sourceLayout};
   const json=JSON.stringify(report,null,2)+'\n';
   if(options.output){
     const out=resolve(options.output);

@@ -24,6 +24,12 @@
 
 在自己的应用中，用 [`compareRates` 和 `rateBlock`](docs/API.zh-CN.md#人数和比例) 就能复用这套计算和构图。[迭代流程与安装验证](docs/ITERATION.zh-CN.md)
 
+## 邀请函写周五，海报却写周六
+
+再来一份写着周五的官网公告，分歧就消失了吗？在[对位表和剪报栏](https://9963kk.github.io/sayfig/features/#read-sources/agreement-register-forms)上点一下海报，看看原话。再点「在图上试」，海报明确更正了日期。原来的「周六」仍能查到，还可以顺着它找到更正的那一句。
+
+把三份记录交给 [`compareSources` 和 `sourceBlock`](docs/API.zh-CN.md#核对来源与更正)，就能在自己的应用中复用这一过程。
+
 ## 自带投影仪，还要向哪家场馆确认白板？
 
 放映会需要投影和白板。甲馆没有投影，白板待确认。乙馆两样都有。丙馆有投影，明确没有白板。
@@ -196,7 +202,7 @@ board.patch(
 
 **先看效果。** [下载源码](https://github.com/9963KK/sayfig/archive/refs/heads/main.zip) 并解压，用浏览器打开 `demo/features.html`。搜索「占比」，展开组件，查看渲染效果和对应的 JSON。打开 `demo/offline.html` 可以试换图、撤销、重做和失败回滚。
 
-**接入已有应用。** 用 Node.js 22 从源码构建候选版 0.5.0-rc.1。
+**接入已有应用。** 用 Node.js 22 从源码构建候选版 0.5.0-rc.2。
 
 ```sh
 git clone https://github.com/9963KK/sayfig.git
@@ -205,7 +211,7 @@ npm ci
 npm pack
 ```
 
-在你的前端项目里运行 `npm install /path/to/sayfig-0.5.0-rc.1.tgz`，在页面上放置 `<gen-board></gen-board>`。让后端转发模型生成的画布 JSON 片段，前端用下面的函数接收响应。
+在你的前端项目里运行 `npm install /path/to/sayfig-0.5.0-rc.2.tgz`，在页面上放置 `<gen-board></gen-board>`。让后端转发模型生成的画布 JSON 片段，前端用下面的函数接收响应。
 
 ```js
 import 'sayfig/element'

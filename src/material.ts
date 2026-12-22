@@ -1,4 +1,5 @@
 import {prefersText} from './display-goal.js';
+import {sourceFacts,sourceIntent,sourceQuestion} from './reading-sources.js';
 import {rateQuestion,rateEdit,rateGap,rateProblem} from './reading-rates.js';
 import {rateIntent,rateScope} from './rate-query.js';
 import {readingView} from './reading-composition.js';
@@ -49,6 +50,7 @@ function lengthFocus(q:string){
   return longer===shorter?undefined:longer?'longest':'shortest';
 }
 const subjectsByLens:Partial<Record<ReadingLens,ReadingSubject>>={
+  agreement:'sources',withdrawn:'sources',outlier:'sources',
   countRate:'rates',count:'rates',rate:'rates',base:'rates',
   wetOverlap:'schedule',originalVenue:'schedule',current:'revisions',history:'revisions',bearings:'directions',around:'directions',eligible:'options',absent:'options',gaps:'options',venue:'schedule',rain:'schedule',overlap:'schedule',echo:'passage',rhythm:'passage',voices:'voices',conditions:'voices'
 };
@@ -240,6 +242,16 @@ export function readingFromQuestion(question:string,answer=''):ReadingMatch|unde
 export function inspectReading(question:string,answer=''):ReadingMatch|ReadingGap|undefined{
   if(!question||question.length>12000||answer.length>12000||/~~~|\x60\x60\x60/.test(question+answer))return;
   if(prefersText(question)||readingDraft(question))return;
+  const sources=sourceQuestion(question);
+  if(sources){
+    if('action' in sources)return sources;
+    const {lines,lens,query}=sources;
+    const form=lens==='source'?undefined:requestedForm(query);
+    const block:ReadingBlock={type:'reading',subject:'sources',lens,
+      ...(form==='register'||form==='clippings'?{form}:{}),items:lines.map(text=>({text}))};
+    return planReading(block)?{block,source:'question'}:
+      {action:'clarify',subject:'sources',reason:'当前写法过多，请改用剪报栏核对。'};
+  }
   const rate=rateQuestion(question,answer);
   if(rate){
     if('action' in rate)return rate;
@@ -320,6 +332,14 @@ export function requestedReading(question:string,input:ReadingBlock,live=false):
   if(gap)return gap;
   let lens=intent(scope,subject);
   let rank=input.rank;
+  if(subject==='sources'){
+    const facts=planReading(input,{},live)?.sources;
+    if(!facts)return;
+    const task=sourceIntent(q,facts,live);
+    if(!task)return {subject,action:'clarify',reason:'请确认是要核对各处写法，还是追溯明确更正。'};
+    if(typeof task==='object')return task;
+    lens=task;
+  }
   if(subject==='rates'){
     const rates=planReading(input,{},live)?.rates;
     if(!rates)return;
@@ -409,7 +429,12 @@ export function planReadingFollowUp(block:ReadingBlock,q:string,current:ReadingV
   const replace=/^(?:请)?(?:把|将)?第([一二三四五六七八九十]{1,2}|\d{1,2})(句|条|行)(?:话|发言|记录)?(?:改成|改为|换成)\s*(.+)$/u.exec(ask);
   const insert=subject==='lists'?ask.match(/^(?:请)?(?:把|将)(.+?)(?:加到|放到|加入|添加到)(.+)$/u):null;
   const remove=subject==='lists'?ask.match(/^(?:请)?从(.+?)(?:移除|删去|删除|去掉)(.+)$/u):null;
-  if(cell){
+  const append=previous.sources&&/^(?:请)?(?:新增|补充|追加|加上)(?:一条|一份)?[「『“"](.+)[」』”"]$/u.exec(ask);
+  if(append){
+    if(items.length>=readingLimit)return clarify('最多核对 12 条记录。');
+    items.push({text:append[1]});
+    edited=true;
+  }else if(cell){
     if(cell.reason)return clarify(cell.reason);
     if(cell.i===undefined)return clarify(rateGap);
     items[cell.i]={text:cell.text};
@@ -448,6 +473,13 @@ export function planReadingFollowUp(block:ReadingBlock,q:string,current:ReadingV
     if(!/[。！？?!；;]$/u.test(word))word+=lines[index].match(/[。！？?!；;]$/u)?.[0]??'';
     items[index]={text:word};
     edited=true;
+  }else if(previous.sources){
+    const form=requestedForm(ask);
+    const task=sourceIntent(ask,previous.sources);
+    if(task&&typeof task==='object')return task.action==='text'?pass:clarify(task.reason);
+    if(!task&&(!form||!/^(?:请)?(?:换成|改成|切换到|用|看)?(?:对位表|剪报栏)$/u.test(ask)))return pass;
+    if(task)next.lens=task;
+    if(form)next.form=form;
   }else if(previous.rates){
     if(ask.length>100||/[\d：:]/u.test(ask))return pass;
     const form=requestedForm(ask);
@@ -514,6 +546,15 @@ export function planReadingFollowUp(block:ReadingBlock,q:string,current:ReadingV
     if(form)next.form=form;
   }
   if(edited){
+    if(previous.sources){
+      const facts=sourceFacts(items.map(row=>row.text));
+      if(typeof facts==='string')return clarify(facts);
+      if(facts.field!==previous.sources.field)return clarify('修改后核对的事项变了，请检查原文。');
+      if(previous.lens==='outlier'&&facts.outlier===undefined){
+        const review=planReading({...next,lens:'agreement'});
+        if(review)return {action:'apply',spec:{blocks:[{...next,...readingView(review)}]},summary:review.summary};
+      }
+    }
     const updated=recheckReading(next,previous);
     if(updated)return {action:'apply',spec:{blocks:[updated.block]},summary:updated.plan.summary||updated.plan.question};
     if(previous.rates){

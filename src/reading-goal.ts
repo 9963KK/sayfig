@@ -13,6 +13,9 @@ export type ChangeFocus=NonNullable<ScheduleEvent['rain']>;
 export const changes={move:'换场地',cancel:'取消',stay:'照常',unknown:'待确认'} as const;
 
 const bases:Record<ReadingLens,string>={
+  agreement:'按原文逐字核对，明确更正只替换同一来源的原说法。',
+  outlier:'三处各有一种当前写法，两处相同，找出单独的一处。写法出现的次数不能证明真伪。',
+  withdrawn:'只标出有明确更正的原记录。核对来源、事项以及更正前的写法是否相符。',
   countRate:'分别比较人数和比例。',count:'核对达成人数。',base:'核对基数。',rate:'逐组计算比例。',
   difference:'核对每个名称在哪一份清单出现。',intersection:'同一个名称要在两份清单中都能找到。',
   firstOnly:'第一份有这个名称，第二份没有列出。',secondOnly:'第二份有这个名称，第一份没有列出。',
@@ -31,6 +34,7 @@ const changeQuestion:Record<ChangeFocus,string>={
   move:'哪些活动换了场地？',cancel:'哪些活动取消了？',stay:'哪些活动照常举行？',unknown:'哪些活动的安排还要确认？'
 };
 export function readingGoal(lens:ReadingLens,label:string,question:string,facts:Partial<ReadingPlan>):ReadingGoal{
+  if(facts.sources&&lens==='agreement')question='各来源的「'+facts.sources.field+'」写法一致吗？';
   if(facts.rates&&lens!=='source'){
     const {kind}=facts.rates;
     const metric=lens as RateLens;

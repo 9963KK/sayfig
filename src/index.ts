@@ -37,6 +37,7 @@ export {compareRates,rateBlock,type RateSample,type RatePoint,type RateCompariso
 export type {ReadingGoal,ChangeFocus} from './reading-goal.js';
 export { readingView, explainReading, type ReadingRecommendation } from './reading-composition.js';
 export { revisionChain, type Revision } from './reading-revision.js';
+export {compareSources,sourceBlock,type SourceClaim,type SourceLink,type SourceComparison,type SourceInput,type SourceLens} from './sources.js';
 export { readDirection, directionsOf, type Directions, type Bearing, type Landmark } from './reading-direction.js';
 export { compareLists, readList, type NamedList, type ListItem, type ListComparison, type ListLens } from './reading-lists.js';
 export { checkOptions, readAlternative, type Availability, type RequirementCheck, type CheckedAlternative } from './reading-options.js';

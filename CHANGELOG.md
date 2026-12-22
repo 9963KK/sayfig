@@ -1,5 +1,11 @@
 # 版本记录
 
+## 0.5.0-rc.2 · 候选版
+
+- [核对多处说法](docs/API.zh-CN.md#核对来源与更正)。应用可从 `sayfig` 或 `sayfig/chat` 引入 `compareSources` 和 `sourceBlock`。每处写法保留原始行号，明确的更正可以回到旧记录，出现分歧时不替读者判断哪一处更可信。
+- [对位表与剪报栏](https://9963kk.github.io/sayfig/features/#read-sources/agreement-register-forms)支持逐条出现、联动核对、补充更正、撤销和 PNG。新增[第九组试读题](https://9963kk.github.io/sayfig/features/#evaluation/sources)。只给出记录时可以先选问题。
+- [独立安装验证](docs/ITERATION.zh-CN.md)新增来源核对、半条更正、上下文追问与两种画法的位置检查。`npm run verify -- --output ./verified` 会留下本轮压缩包、六张 PNG 和校验结果。
+
 ## 0.5.0-rc.1 · 候选版
 
 - 新增 [`compareRates` 与 `rateBlock`](docs/API.zh-CN.md#人数和比例)。逐组核对基数、人数与比例，保留并列和零分母，支持最高、最低与两项对照。浏览器可以在对开标尺和点线谱之间切换，按完整记录预览，修改原始人数后重新计算，导出 PNG。

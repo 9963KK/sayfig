@@ -9,7 +9,18 @@ export function readingEvidence(p:ReadingPlan,row:number):ReadingEvidence|undefi
   if(!p.recommendation||p.lens==='source'||!Number.isInteger(row)||!p.lines[row])return;
   const line=p.lines[row];
   let detail='',related:number[]=[];
-  if(p.rates){
+  if(p.sources){
+    const {rows,links,active}=p.sources,r=rows[row];
+    const from=links.find(l=>l.to===row)?.from,to=links.find(l=>l.from===row)?.to;
+    detail=r.source+'将「'+r.field+'」写作「'+r.value+'」。';
+    if(from!==undefined){related.push(from);detail+='更正了第 '+(from+1)+' 条。'}
+    if(to!==undefined){related.push(to);detail+='已被同一来源的第 '+(to+1)+' 条更正。'}
+    if(to===undefined){
+      const peers=active.filter(i=>i!==row&&rows[i].value===r.value);
+      related.push(...peers);
+      if(peers.length)detail+='当前写法与第 '+peers.map(i=>i+1).join('、')+' 条相同。';
+    }
+  }else if(p.rates){
     const {kind,rows}=p.rates,labels=rateLabels(kind),r=rows[row];
     detail=labels.count+' '+r.count+' 人，'+labels.base+' '+r.base+' 人。'+
       (r.base?labels.rate+' = '+r.count+' ÷ '+r.base+' '+(r.percent.startsWith('≈')?'':'= ')+r.percent+'。':

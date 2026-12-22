@@ -211,7 +211,7 @@ export function mountEvaluation(parent,{scene,onScene,previewReading}={}){
     if(personal&&previewReading&&set.example.block.type==='reading'){
       const {subject,lens}=set.example.block;
       const view=recommendation==='text'?{lens:'source',form:'transcript'}:{lens,form:recommendation};
-      const target={rates:'比较人数和比例',lists:'对照清单',options:'核对条件',schedule:'查看排期'}[subject];
+      const target={sources:'核对来源',rates:'比较人数和比例',lists:'对照清单',options:'核对条件',schedule:'查看排期'}[subject];
       button(line(status),'用'+labels[recommendation]+target,()=>previewReading(subject,view));
     }
     const table=card(frame,'table');

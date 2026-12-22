@@ -34,7 +34,43 @@ export const readingCSS=/* css */ `
 :host([data-first-look]) .rd-stamps i{color:transparent}
 :host([data-first-look]) .rd-stamps span{visibility:hidden}
 :host([data-first-look]) .rd-page-numbers [data-term]{background:transparent;color:inherit;font-weight:400}
-/* One column per measure and one source target per group. */
+/* Keep old columns in the register. Separate previous quotes in clippings. */
+.rd-register{--mark:#244eac;border-block:2px solid var(--rd-ink)}
+.rd-register>div{display:grid;grid-template-columns:minmax(62px,29%) repeat(var(--columns),minmax(0,1fr));text-align:center}
+.rd-register>div+div{border-top:1px solid var(--rd-rule)}
+.rd-register>div>:first-child{text-align:left;padding:11px 8px 11px 2px}
+.rd-register-head{align-items:stretch;background:#efede4}
+.rd-register-head>b{font-size:14px;padding:11px 4px;align-content:center}
+.rd-register-head>b+b{color:#1a428e}
+.rd-register-head>b[data-old]{color:var(--rd-muted);text-decoration:line-through}
+.rd-register [data-record]>div{align-content:center}
+.rd-register [data-record] b{font-size:14px}
+.rd-register small{display:block}
+.rd-register :is(span,.rd-register-head b+b){border-inline-start:1px solid var(--rd-rule)}
+.rd-register [data-record]>span{display:grid;place-items:center;background:linear-gradient(90deg,transparent calc(50% - .5px),var(--rd-rule) 0 calc(50% + .5px),transparent 0)}
+.rd-register i{display:block;width:16px;height:16px;background:var(--mark);outline:3px solid var(--rd-paper)}
+.rd-register [data-statement=withdrawn] i{background:linear-gradient(135deg,transparent 42%,#536461 42% 58%,transparent 58%),var(--rd-paper);box-shadow:inset 0 0 0 1px #536461}
+.rd-clippings{display:grid;grid-template-columns:repeat(var(--columns),minmax(0,1fr));gap:clamp(9px,2cqi,16px);align-items:start}
+.rd-clippings section{min-width:0;--tab:#204e9a;--paper:#dee8f3;--inset:clamp(9px,2.4cqi,18px)}
+.rd-clippings [data-tone="1"]{--tab:#a23922;--paper:#f7e2d3}
+.rd-clippings [data-tone="2"]{--tab:#11604d;--paper:#dcece1}
+.rd-clippings h4{color:#fff;background:var(--tab);clip-path:polygon(0 0,calc(100% - 14px) 0,100% 14px,100% 100%,0 100%);padding:10px max(15px,var(--inset)) 10px var(--inset);font:650 clamp(18px,4cqi,26px)/1.35 Georgia,"Songti SC",serif}
+.rd-clippings section [data-record]{margin-top:3px;display:flex;align-items:baseline;flex-wrap:wrap;gap:2px 9px;padding:10px var(--inset);border-left:4px solid var(--tab);background:var(--paper)}
+.rd-clippings b{font-size:14px;min-width:0}
+.rd-amendments{grid-column:1/-1;border-block:1px dashed var(--rd-muted)}
+.rd-amendments [data-record]{display:grid;align-items:center;grid-template-columns:1.3fr 1fr auto 1fr;gap:clamp(6px,2cqi,14px);padding:10px 0;font-size:14px}
+.rd-amendments [data-record]+[data-record]{border-top:1px solid var(--rd-rule)}
+.rd-amendments del,.rd-amendments i{color:var(--rd-muted);font-style:normal}
+.rd-amendments del{text-align:right}
+.rd-amendments ins{text-decoration:none;font-weight:650}
+.rd-amendments small{display:inline-block;margin-inline-start:.4em}
+.sf-reading [data-statement=withdrawn] b{color:var(--rd-muted);text-decoration:line-through}
+:host(:not([data-first-look])) .sf-reading:is([data-lens=outlier],[data-lens=withdrawn]) [data-hit] b{box-shadow:inset 0 -.42em #f4ca60}
+@container(max-width:440px){
+  .rd-clippings{grid-template-columns:repeat(min(2,var(--columns)),minmax(0,1fr))}
+  .rd-register-head>b,.rd-register [data-record] b{font-size:13px}
+  .rd-register i{width:12px;height:12px}
+}
 .sf-reading[data-subject=rates] :is(h3,figcaption) span{display:inline-block;max-width:100%;text-wrap:balance}
 .rd-rates{--r-name:clamp(106px,24cqi,175px);--r-space:clamp(10px,2.4cqi,18px);--r-blue:#254ab9;--r-red:#c03822}
 .rd-rates [data-metric]{--r-tone:var(--r-blue);min-width:0}
