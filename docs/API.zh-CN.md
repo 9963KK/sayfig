@@ -54,6 +54,7 @@ if (block) {
 `GroupComparison` 的下标从 0 开始，保留组的输入顺序和名称第一次出现的顺序。
 
 - `lists` 保存原始清单。`items[i].members` 指向列出该名称的组。`positions[j]` 是它在第 j 组中的位置，`null` 仅表示该组未列出。
+- `conditions` 是按清单顺序排列的查找条件，只在 `together`、`onlyIn` 和 `except` 提交后提供。`listed` 要求列出，`unlisted` 要求这份清单未列出，`either` 对这一组没有要求。用同一份内容对比前两组时，前两项都是 `listed`，第三项取决于问题。其他问题或预览阶段没有这个字段。
 - `matches` 指向 `items`。`partitions` 把归属组合完全相同的条目放在一起，每项恰好出现一次。`ReadingPlan.selected` 指向原文行，用于定位证据。
 - `relations` 列出所有无序组对。`left` 和 `right` 是清单下标。`kind` 以左组相对右组为准，可为 `subset`、`superset`、`equal`、`overlap` 或 `disjoint`。`common`、`leftOnly`、`rightOnly` 都是名称下标。
 - `listMatches` 在包含关系问题下给出结果清单的下标，指定参照时排除参照组自身。其余提问用 `matches` 读取名称。

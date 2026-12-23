@@ -6,6 +6,12 @@ import type {GroupComparison,GroupRegion} from './groups.js';
 // to be distinct. Knots use column position, petals use angle.
 const inks=['#cf3924','#1949ad','#08725a','#a45b05','#714087','#176777'];
 const total=(g:GroupComparison)=>g.expectedGroups??Math.max(3,g.lists.length);
+function condition(g:GroupComparison,j:number){
+  const rule=g.conditions?.[j];
+  if(!rule)return '';
+  const text=rule==='listed'?'列出':rule==='unlisted'?'未列':'不限';
+  return `<small data-condition="${rule}">${text}</small>`;
+}
 function header(g:GroupComparison,j:number){
   if(g.status!=='ready')return '';
   const {lens,include}=g.query;
@@ -39,7 +45,7 @@ function weave(g:GroupComparison){
   const key=(j:number)=>String.fromCharCode(65+j);
   const long=g.lists.some(l=>Array.from(l.name).length>6);
   const legend=columns.map(j=>`<div${header(g,j)}><b style="color:${inks[j]}">${key(j)}</b>${title(j)}</div>`).join('');
-  const heads=columns.map(j=>`<b${header(g,j)} style="--ink:${inks[j]}"><span>${title(j)}</span><i>${key(j)}</i></b>`).join('');
+  const heads=columns.map(j=>`<b${header(g,j)} style="--ink:${inks[j]}"><span>${title(j)}</span><i>${key(j)}</i>${condition(g,j)}</b>`).join('');
   const lines=g.items.map((item,i)=>{
     const cells=columns.map(j=>{
       const at=item.positions[j];
@@ -49,7 +55,7 @@ function weave(g:GroupComparison){
   }).join('');
   return `<div class="rd-weave" style="--columns:${columns.length}"${long?' data-long=""':''}${columns.length>4?' data-dense=""':''}>
     <aside class="rd-warp-key">${legend}</aside>
-    <div class="rd-warp"><i aria-hidden="true"></i>${heads}</div>${lines}
+    <div class="rd-warp">${g.conditions?'<small class="rd-condition">查找条件</small>':'<i aria-hidden="true"></i>'}${heads}</div>${lines}
     <div class="rd-fringe" aria-hidden="true"><i></i>${columns.map(j=>'<i style="--ink:'+inks[j]+'"></i>').join('')}</div></div>`;
 }
 
@@ -71,7 +77,7 @@ function seal(n:number,members:number[],received:number){
 }
 function seals(g:GroupComparison){
   const n=total(g),received=g.lists.length;
-  const heads=Array.from({length:n},(_,j)=>`<div${header(g,j)}>${seal(n,j<received?[j]:[],received)}<b>${g.lists[j]?esc(g.lists[j].name):'…'}</b></div>`).join('');
+  const heads=Array.from({length:n},(_,j)=>`<div${header(g,j)}>${seal(n,j<received?[j]:[],received)}<b>${g.lists[j]?esc(g.lists[j].name):'…'}</b>${condition(g,j)}</div>`).join('');
   const rows=new Map<number,string[]>();
   for(const {members,items} of g.partitions){
     const size=members.length;
@@ -89,7 +95,7 @@ function seals(g:GroupComparison){
 function nest(g:GroupComparison){
   const print=(regions:GroupRegion[],depth=0):string=>`<div class="rd-layers">${regions.map((node,i)=>{
     const tone=(depth+2*i)%6;
-    const heads=node.lists.map(j=>'<span'+header(g,j)+'>'+esc(g.lists[j].name)+'</span>').join('<i>＝</i>');
+    const heads=node.lists.map(j=>'<span'+header(g,j)+'>'+esc(g.lists[j].name)+condition(g,j)+'</span>').join('<i>＝</i>');
     const terms=node.items.map(j=>`<b ${mark(g,j)}>${esc(g.items[j].name)}</b>`).join('');
     return `<section class="rd-layer" data-tone="${tone}">
       <h4>${heads}</h4>${terms?'<div class="rd-block-terms">'+terms+'</div>':''}
@@ -117,6 +123,18 @@ export const groupCSS=`
 .rd-warp-key b{font-size:inherit}
 .rd-warp-key [data-pair],.rd-warp [data-pair],.rd-seal-key [data-pair] b{background:#ffe3a1;border-radius:4px}
 .rd-warp [data-pair]{color:#132c35}
+.sf-reading [data-condition],.rd-warp .rd-condition{
+  font:600 12px/1.48 system-ui,sans-serif;letter-spacing:0;color:#526661}
+.sf-reading [data-condition]{display:block;width:3.6em;max-width:100%;margin-inline:auto;
+  text-align:center;white-space:normal;overflow-wrap:anywhere;border:1.5px solid transparent;border-radius:2px}
+.sf-reading [data-condition=listed]{background:#17363a;color:#fffbed}
+.sf-reading [data-condition=unlisted]{color:#17363a;border:1.5px dashed;background:var(--rd-paper)}
+.rd-warp [data-condition],.rd-layer [data-condition]{margin-top:5px}
+.rd-warp .rd-condition{align-self:end;padding-bottom:11px}
+.rd-layer [data-condition=listed]{border-color:#fffbed}
+.rd-layer [data-condition=either]{color:inherit}
+.rd-seal-key:has([data-condition]){align-items:stretch}
+.rd-seal-key>div:has([data-condition]){grid-template-rows:auto 1fr auto}
 .sf-reading [data-reference]{outline:1.5px solid currentColor;outline-offset:2px;border-radius:1px}
 .sf-reading .rd-warp [data-reference],.sf-reading .rd-seal-key [data-reference]{outline-offset:-1px}
 :host(:not([data-first-look])) .sf-reading [data-included]{

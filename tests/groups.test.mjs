@@ -53,6 +53,35 @@ test('a supplied column is evidence of membership, silence is not evidence of ex
   assert.deepEqual(compareLists(block.items.slice(0,2).map(r=>r.text)).items.filter(i=>i.group==='both').map(i=>i.name),hits(alt.groups));
 });
 
+test('the key encodes every required, excluded and unrestricted list even when the answers coincide',()=>{
+  for(const [query,want] of [
+    [{lens:'together',include:[desk,web]},['listed','listed','either']],
+    [{lens:'onlyIn',include:[web,desk]},['listed','listed','unlisted']],
+    [{lens:'except',include:[desk],exclude:[web]},['unlisted','listed','either']],
+    [{lens:'except',include:[mobile,desk],exclude:[web]},['unlisted','listed','listed']],
+    [{lens:'together',include:[desk]},['either','listed','either']],
+    [{lens:'onlyIn',include:[mobile]},['unlisted','unlisted','listed']]
+  ]){
+    const p=planReading(block,query);
+    assert.deepEqual(p.groups.conditions,want);
+    assert.deepEqual(understand({question:readingPrompt(p,readingForms)}).reading?.groups,p.groups,p.question);
+    const saved=readingBlock(p);
+    assert.equal(saved.conditions,undefined);
+    assert.equal(planReading(saved,{},true).groups.conditions,undefined);
+    assert.equal(planReading(saved,{lens:'pairDifference',include:[desk,mobile]}).groups.conditions,undefined);
+    assert.deepEqual(planReading(saved,{form:'seals'}).groups.conditions,want);
+  }
+  const sameAnswer=lists.map(({name,entries},i)=>({name,entries:i===2?['拍照识别']:entries}));
+  const inclusive=facts({lens:'together',include:[web,desk]},sameAnswer);
+  const exclusive=facts({lens:'onlyIn',include:[web,desk]},sameAnswer);
+  assert.deepEqual(hits(inclusive),hits(exclusive));
+  assert.notDeepEqual(inclusive.conditions,exclusive.conditions);
+  assert.deepEqual(facts({lens:'onlyIn',include:[web,desk]},[lists[2],lists[0],lists[1]]).conditions,
+    ['unlisted','listed','listed']);
+  const noShared=planReading(groupBlock({lists:sameAnswer}));
+  assert.match(noShared.summary,/没有共同列出/);
+});
+
 test('all 116 nonempty membership patterns from 3 to 6 lists survive permutations, queries and edits',()=>{
   let patterns=0,edits=0;
   for(let n=3;n<=6;n++){

@@ -17,6 +17,7 @@ const browser=await chromium.launch({executablePath,timeout:90000,args:['--disab
 try{
   for(const [file,source,question,forms] of [
     ['group-guide',materials.groups,materials.groups.task,['seals','weave']],
+    ['group-scope',materials.groups,['网页端和桌面端都列出了哪些功能？','哪些功能只出现在网页端和桌面端？'],['weave','weave']],
     ['group-difference',materials.groups,'网页端和桌面端有哪些不同？',['weave','seals']],
     ['group-inclusion',checks.groups,'哪些组是其他组的子集？',['nest','weave']]
   ]){
@@ -27,8 +28,10 @@ try{
       'grid-template-columns:1fr 1fr;font:15px/1.6 Arial,sans-serif}main{min-width:0}</style><main></main><main></main>');
     await page.addScriptTag({path:script});
     await page.evaluate(async({text,question,forms})=>{
-      const {block}=Sayfig.understand({question:text+'\n'+question});
       document.querySelectorAll('main').forEach((host,i)=>{
+        const task=Array.isArray(question)?question[i]:question;
+        const {block}=Sayfig.understand({question:text+'\n'+task});
+        if(block?.subject!=='groups')throw Error('Cannot resolve group query '+task);
         const message=Sayfig.mountMessage(host,{controls:false});
         message.render({blocks:[{...block,form:forms[i]}]});
         if(message.readings[0]?.form!==forms[i]||host.scrollWidth>host.clientWidth)throw Error('Invalid comparison');

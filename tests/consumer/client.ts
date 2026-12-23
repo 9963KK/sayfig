@@ -1,6 +1,6 @@
 // Compiled as a separate application with only the installed package in scope.
 import {rateBlock,planReadingFollowUp,type RateInput,type ReadingPlan,type GroupInput,type GroupComparison} from 'sayfig';
-import {mountMessage,sourceBlock,type SourceClaim,type ChatMessage,groupBlock,compareGroups,readingBlock} from 'sayfig/chat';
+import {mountMessage,sourceBlock,type SourceClaim,type ChatMessage,groupBlock,compareGroups,readingBlock,type GroupCondition} from 'sayfig/chat';
 import type {GenBoard} from 'sayfig/element';
 
 const input:RateInput={id:'channels',kind:'orders',lens:'countRate',rows:[
@@ -170,11 +170,14 @@ export async function exercise(){
   check(match()==='搜索,同步'&&groups().query.degree===3,'comparison lost its degree');
   message.setView('tools',{reading:{lens:'onlyIn',include:['网页端','桌面端']}});
   check(match()==='导出','exact combination');
+  const required:GroupCondition[]=['listed','listed','unlisted'];
+  check(groups().conditions?.join()===required.join(),'conditions in source order');
   message.setView('tools',{reading:{lens:'pairDifference',include:['网页端','桌面端']}});
   const difference=match();
   check(difference==='批注,外链预览,离线阅读,快捷键','unselected list affected pair difference');
   message.setView('tools',{reading:{lens:'except',include:['桌面端'],exclude:['网页端']}});
   check(match()==='离线阅读,快捷键','asymmetric difference');
+  check(groups().conditions?.join()==='unlisted,listed,either','one-sided filters do not constrain the third list');
   message.setView('tools',{reading:{lens:'exactly',degree:2}});
   const saved=readingBlock(message.readings[0]!,'tools');
   check(saved&&!saved.exclude&&!saved.include,'old scope survived');

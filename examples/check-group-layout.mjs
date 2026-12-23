@@ -32,7 +32,7 @@ await checkLayout({standard:inputs,nested},async({inputs:{standard,nested},width
   await document.fonts.ready;
   const host=document.querySelector('main'),message=Sayfig.mountMessage(host,{controls:false});
   const scores={},failures={};
-  let views=0;
+  let views=0,conditionViews=0;
   const check=(key,ok,detail)=>{
     const s=scores[key]??=[0,0];
     s[1]++;
@@ -47,14 +47,26 @@ await checkLayout({standard:inputs,nested},async({inputs:{standard,nested},width
   const same=(a,b)=>a.length===b.length&&a.every((v,i)=>v===b[i]);
   message.board.style.filter='grayscale(1)';
   message.board.toggleAttribute('data-first-look',true);
-  for(const [sample,lists] of inputs.entries())for(const form of sample>=standard.length?['weave','seals','nest']:['weave','seals']){
-    const b=Sayfig.groupBlock({lists,form,lens:'exactly',degree:2});
+  // Re-read the same short, dense, long, nested and equal lists under
+  // three different predicates. No expected answers come from the SDK.
+  const queries=sample=>{
+    const result=[{lens:'exactly',degree:2}];
+    if([0,3,8,standard.length,standard.length+1].includes(sample)){
+      const [a,b]=inputs[sample].map(l=>l.name);
+      result.push({lens:'together',include:[a,b]},{lens:'onlyIn',include:[a,b]},
+        {lens:'except',include:[b],exclude:[a]});
+    }
+    return result;
+  };
+  for(const [sample,lists] of inputs.entries())for(const query of queries(sample))
+  for(const form of sample>=standard.length?['weave','seals','nest']:['weave','seals']){
+    const b=Sayfig.groupBlock({lists,form,...query});
     if(!b)throw Error('Unsupported geometry case '+sample);
     message.render({blocks:[b]});
     const frame=message.board.shadowRoot.querySelector('.sf-reading');
     for(const width of widths){
       host.style.width=width+'px';views++;
-      const where={sample,width,form};
+      const where={sample,width,form,lens:query.lens};
       const find=s=>[...frame.querySelectorAll(s)];
       const overflow=find('h3,b,section,div,aside,svg,figcaption,small').filter(visible).find(e=>
         (e.clientWidth&&e.scrollWidth>e.clientWidth+1)||box(e).left<box(frame).left-1||box(e).right>box(frame).right+1);
@@ -67,16 +79,27 @@ await checkLayout({standard:inputs,nested},async({inputs:{standard,nested},width
       const rows=find(form==='weave'?'.rd-weave [data-record]>b':'.rd-print-row b,.rd-block-terms b');
       check('masked',!find('figcaption strong').some(visible)&&rows.every(t=>getComputedStyle(t).textDecorationLine==='none'),where);
       const n=lists.length;
-      const owners=new Map();
+      const owners=new Map(),rules=new Map();
+      function readRule(heading,name){
+        const tag=heading.querySelector('small');
+        if(!tag)return;
+        const style=getComputedStyle(tag);
+        const filled=style.backgroundColor!=='rgba(0, 0, 0, 0)';
+        const word=style.borderTopStyle==='dashed'?'未列':filled?'列出':'不限';
+        check('conditionKey',visible(tag)&&tag.textContent===word&&box(tag).width>=13&&
+          box(tag).left>=box(heading).left-1&&box(tag).right<=box(heading).right+1,{...where,name,word});
+        rules.set(name,word);
+      }
       if(form==='weave'){
         const heads=find('.rd-warp b');
         const key=find('.rd-warp-key div').filter(visible);
         const captions=heads.map(b=>{
           if(visible(b.firstElementChild))return b.firstElementChild.textContent;
-          const ref=key.find(e=>e.firstElementChild.textContent===b.lastElementChild.textContent);
+          const ref=key.find(e=>e.firstElementChild.textContent===b.querySelector('i').textContent);
           return ref?.lastChild.textContent;
         });
         check('weaveKey',same(captions,lists.map(l=>l.name)),{...where,captions});
+        heads.forEach((h,i)=>readRule(h,captions[i]));
         for(const label of rows){
           const columns=[];
           for(const cell of label.parentElement.querySelectorAll('span')){
@@ -91,7 +114,11 @@ await checkLayout({standard:inputs,nested},async({inputs:{standard,nested},width
       }else if(form==='nest'){
         // Geometry only: list all painted rectangles which physically
         // enclose the complete name, independent of the DOM ancestry.
-        const boxes=find('.rd-layer').map(e=>({bounds:box(e),titles:[...e.querySelectorAll(':scope>h4>span')].map(t=>t.textContent)}));
+        const boxes=find('.rd-layer').map(e=>({bounds:box(e),titles:[...e.querySelectorAll(':scope>h4>span')].map(t=>{
+          const name=t.firstChild.textContent;
+          readRule(t,name);
+          return name;
+        })}));
         check('nestKey',same(boxes.flatMap(b=>b.titles).sort(),lists.map(l=>l.name).sort()),where);
         for(const term of rows){
           const label=box(term);
@@ -114,7 +141,11 @@ await checkLayout({standard:inputs,nested},async({inputs:{standard,nested},width
         const captions=[];
         for(const key of find('.rd-seal-key>div')){
           const angles=slots(key.querySelector('svg'));
-          if(angles.length===1)captions[angles[0]]=key.querySelector('b').textContent;
+          if(angles.length===1){
+            const name=key.querySelector('b').textContent;
+            captions[angles[0]]=name;
+            readRule(key,name);
+          }
         }
         check('sealsKey',same(lists.map(l=>l.name),captions),{...where,captions});
         const positions=new Set();
@@ -132,6 +163,21 @@ await checkLayout({standard:inputs,nested},async({inputs:{standard,nested},width
         }
       }
       const names=new Set(lists.flatMap(l=>l.entries));
+      if(query.include){
+        conditionViews++;
+        const others=query.lens==='onlyIn'?'未列':'不限';
+        const expected=query.lens==='except'?['未列','列出']:['列出','列出'];
+        while(expected.length<n)expected.push(others);
+        const seen=lists.map(l=>rules.get(l.name));
+        check('conditions',same(seen,expected),{...where,seen,expected});
+        const target=[...names].filter(name=>{
+          const [first,second,...rest]=lists.map(l=>l.entries.includes(name));
+          return second&&(query.lens==='except'?!first:first&&(query.lens==='together'||!rest.some(Boolean)));
+        });
+        const read=[...names].filter(name=>[...rules].every(([title,rule])=>
+          rule==='不限'||owners.get(name)?.includes(title)===(rule==='列出')));
+        check('answers',same(read,target),{...where,read,target});
+      }else check('noConditions',rules.size===0,where);
       check('coverage',owners.size===names.size&&rows.length===names.size&&rows.every(visible),where);
       for(const name of names){
         const expected=lists.filter(l=>l.entries.includes(name)).map(l=>l.name);
@@ -141,5 +187,5 @@ await checkLayout({standard:inputs,nested},async({inputs:{standard,nested},width
     }
   }
   message.destroy();
-  return {cases:inputs.length,views,widths,scores,failures};
+  return {cases:inputs.length,views,conditionViews,widths,scores,failures};
 });

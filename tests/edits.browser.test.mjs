@@ -3291,7 +3291,11 @@ test('group comparison links exact names across forms and preserves live evidenc
   await pick('桌面端','选中');
   await button('仅这些组').click();
   assert.equal(new URL(p.url()).hash,'#read-groups/onlyin-weave-i12-forms');
-  for(const fig of [left,right])assert.deepEqual(await hits(fig),['导出']);
+  const conditions=fig=>fig.locator('[data-condition]:visible').allTextContents();
+  for(const fig of [left,right]){
+    assert.deepEqual(await hits(fig),['导出']);
+    assert.deepEqual(await conditions(fig),['列出','列出','未列']);
+  }
   await row.locator('details.groups summary').click();
   assert.equal(await button('仅这些组').getAttribute('aria-pressed'),'true');
   await button('对比差异').click();
@@ -3299,6 +3303,7 @@ test('group comparison links exact names across forms and preserves live evidenc
   for(const fig of [left,right]){
     assert.deepEqual(await hits(fig),['批注','外链预览','离线阅读','快捷键'].sort());
     assert.equal(await fig.locator('[data-pair]:visible').count(),2);
+    assert.deepEqual(await conditions(fig),[]);
   }
   await row.locator('details.groups summary').click();
   await pick('网页端','排除');
@@ -3306,7 +3311,10 @@ test('group comparison links exact names across forms and preserves live evidenc
   assert.equal(new URL(p.url()).hash,'#read-groups/except-weave-i2x1-forms');
   await p.reload();
   await right.waitFor();
-  for(const fig of [left,right])assert.deepEqual(await hits(fig),['离线阅读','快捷键'].sort());
+  for(const fig of [left,right]){
+    assert.deepEqual(await hits(fig),['离线阅读','快捷键'].sort());
+    assert.deepEqual(await conditions(fig),['未列','列出','不限']);
+  }
   assert.equal(await p.evaluate(()=>document.body.scrollWidth>innerWidth+1),false);
   await row.getByRole('button',{name:/试读同类题/}).click();
   const study=p.locator('#evaluation');

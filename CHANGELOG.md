@@ -2,7 +2,7 @@
 
 ## 0.5.0-rc.3 · 候选版
 
-- 在 `sayfig` 和 `sayfig/chat` 中加入 [`compareGroups`、`groupBlock` 和 `readingBlock`](docs/API.zh-CN.md#多组清单)。核对 3–6 组清单的交集、双向或单向差异、指定名称的归属和组间包含关系。`compareLists` 仍用于两份清单。
+- 在 `sayfig` 和 `sayfig/chat` 中加入 [`compareGroups`、`groupBlock` 和 `readingBlock`](docs/API.zh-CN.md#多组清单)。核对 3–6 组清单的交集、双向或单向差异、指定名称的归属和组间包含关系。`conditions` 按原顺序给出各组要满足的条件。`compareLists` 仍用于两份清单。
 - [三种构图](docs/GROUPS.zh-CN.md)分别用织结、实心花瓣、边界表达归属。支持逐行预览、按名称追问、增删单项、追加一组、撤销和导出。部分交叉的组无法使用嵌套色块。
 - [文字流](docs/CHAT.zh-CN.md#从文字流里读出多组清单)可显式传入 `format: 'text'`。默认仍接收 JSON。单个 `text` 块长度上限从 800 增至 6000 个 UTF-16 单元，以便保留长清单。文字流超限时取消本次写入。
 - [四项试读](https://9963kk.github.io/sayfig/features/#evaluation/groups)分别检验找交集、看差异、查归属和看包含。[安装验证](docs/ITERATION.zh-CN.md)同时检查第三方应用收到的数据、可见标记及九张 PNG。候选版通过源码构建或压缩包安装。

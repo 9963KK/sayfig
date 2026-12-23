@@ -58,7 +58,7 @@ function namedIntent(mask:string,names:string[]):GroupQuery|ReadingGap|undefined
     return {lens:'pairDifference',include:names};
   if(/差集|差异|差别|不同|区别/u.test(mask))return gap('可以问两组有哪些不同，或明确指定哪一组列出、哪一组没有列出的名称。');
   const q=mask.replace(subjects,'').replace(/(功能|项目|名称|人员|成员|条目|同名项|名字|内容|[项人])/gu,'');
-  const except=/^(?:在)?(@(?:[和与、及]@)*)(?:里|中)?(?:都有|有|列出|包含|出现)(?:了)?[、，,]?(?:但|而|在)*(@(?:[和与、及]@)*)(?:里|中)?(?:没有|未列出|没列出|不含|没有列出|没出现|未出现)(?:的|有|是|呢)*$/u.exec(q);
+  const except=/^(?:在)?(@(?:[和与、及]@)*)(?:里|中)?(?:都有|有|都?列出|包含|出现)(?:了)?[、，,]?(?:但|而|在)*(@(?:[和与、及]@)*)(?:里|中)?(?:没有|未列出|没列出|不含|没有列出|没出现|未出现)(?:的|有|是|呢)*$/u.exec(q);
   if(except){
     const first=except[1].split('@').length-1;
     return {lens:'except',include:names.slice(0,first),exclude:names.slice(first)};

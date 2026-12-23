@@ -36,6 +36,7 @@ const teams=[
 const paired=groupBlock({lists:teams,lens:'onlyIn',include:['设计组','摄影组']});
 const checked=planReading(paired);
 assert.deepEqual(checked.groups.matches,[1]);
+assert.deepEqual(checked.groups.conditions,['listed','unlisted','listed']);
 assert.deepEqual(checked.groups.items[1].positions,[1,null,1]);
 assert.deepEqual(compareGroups(teams,{lens:'together',include:['设计组','摄影组']}).matches,[0,1]);
 const broad=readingBlock(planReading(paired,{lens:'atLeast',degree:2}));

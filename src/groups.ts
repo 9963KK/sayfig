@@ -22,6 +22,9 @@ export type GroupItem={
   positions:(number|null)[];
 };
 export type GroupPartition={members:number[];items:number[]};
+/** Test one item's presence in one supplied list. "unlisted" describes
+ * that list alone, never the item's availability in the real world. */
+export type GroupCondition='listed'|'unlisted'|'either';
 /** Orientation is always left compared with right. The three arrays
  * contain offsets into items, never into the source rows. */
 export type GroupRelation={
@@ -37,6 +40,8 @@ export type GroupComparison={
   items:GroupItem[];
   /** Exactly one partition for each observed combination of lists. */
   partitions:GroupPartition[];
+  /** In list order, for together, onlyIn and except after commit. */
+  conditions?:GroupCondition[];
   /** Empty until the final list is committed. */
   relations:GroupRelation[];
   /** Only present for genuine nesting with no crossing intersections. */
@@ -154,7 +159,12 @@ export function groupFacts(lists:NamedList[],input:GroupQuery={},pending=false,e
   const matches:number[]=[];
   const {lens,degree,include,exclude,member}=query;
   const indices=(names:readonly string[]=[])=>names.map(n=>lists.findIndex(l=>l.name===n));
-  const yes=indices(include),no=indices(exclude);
+  const yes=indices(include);
+  // One predicate for both the graphic key and the comparison. In
+  // particular, "only A and B" tests *every* remaining list as well.
+  const conditions=!pending&&(lens==='onlyIn'||lens==='together'||lens==='except')?
+    lists.map<GroupCondition>(({name})=>include!.includes(name)?'listed':
+      lens==='onlyIn'||exclude?.includes(name)?'unlisted':'either'):undefined;
   items.forEach(({name,members},i)=>{
     const key=members.join('/');
     if(!map.has(key))map.set(key,{members:[...members],items:[]});
@@ -166,8 +176,7 @@ export function groupFacts(lists:NamedList[],input:GroupQuery={},pending=false,e
       lens==='exactly'?hits===degree:lens==='atLeast'?hits>=degree!:
       lens==='member'?name===member:lens==='membership'?true:
       lens==='pairDifference'?members.includes(yes[0])!==members.includes(yes[1]):
-      yes.every(index=>members.includes(index))&&no.every(index=>!members.includes(index))&&
-      (lens!=='onlyIn'||hits===yes.length);
+      conditions?.every((rule,index)=>rule==='either'||members.includes(index)===(rule==='listed'));
     if(match)matches.push(i);
   });
   const partitions=[...map.values()].sort((a,b)=>b.members.length-a.members.length||
@@ -189,7 +198,8 @@ export function groupFacts(lists:NamedList[],input:GroupQuery={},pending=false,e
     }
     listMatches.push(...[...selected].sort((a,b)=>a-b));
   }
-  return {status:pending?'pending':'ready',lists,items,partitions,relations,...(regions?{regions}:{}),matches,listMatches,query,
+  return {status:pending?'pending':'ready',lists,items,partitions,relations,...(regions?{regions}:{}),
+    ...(conditions?{conditions}:{}),matches,listMatches,query,
     ...(expected!==undefined?{expectedGroups:expected}:{})};
 }
 
@@ -277,7 +287,7 @@ export function groupResult(data:GroupComparison){
   const {lists,items,query,matches}=data;
   const {lens,include=[],exclude=[],degree,member}=query;
   if(lens==='containment'||lens==='subsetOf'||lens==='supersetOf')return containment(data);
-  const titles=(names:readonly string[])=>names.map(n=>'「'+n+'」').join('、');
+  const titles=(names:readonly string[])=>names.map(n=>'「'+n+'」').join(names.length===2?'和':'、');
   const names=matches.map(i=>items[i].name).join('、');
   const selected=items.filter((_,i)=>matches.includes(i));
   const owners=(item:GroupItem)=>item.members.map(j=>lists[j].name).join('、');
@@ -288,6 +298,7 @@ export function groupResult(data:GroupComparison){
   const count=(n:number)=>'零一两三四五六'[n]+(data.status==='ready'&&lists.every(l=>l.name.endsWith('端'))?'端':'组');
   const n=data.status==='ready'?count(lists.length):'所有组';
   const which=titles(include),missing=titles(exclude);
+  const required=which+(include.length>1?'都':'')+'列出';
   const label=lens==='member'?'查归属':lens==='membership'?'逐项归属':lens==='allGroups'?'全部共有':
     lens==='exactly'?'恰好 '+degree+' 组':lens==='atLeast'?'至少 '+degree+' 组':
     lens==='unique'?'各组独有':lens==='partial'?'看差异':lens==='pairDifference'?'两组差异':
@@ -299,7 +310,7 @@ export function groupResult(data:GroupComparison){
     lens==='pairDifference'?include.map(n=>'「'+n+'」').join('和')+'有哪些不同？':
     lens==='exactly'||lens==='atLeast'?'哪些项'+(lens==='exactly'?'恰好':'至少')+'出现在'+count(degree!)+'？':
     lens==='onlyIn'?'哪些项只出现在'+which+'？':
-    lens==='together'?which+'都列出了哪些项？':which+'列出、'+missing+'未列出的有哪些？';
+    lens==='together'?required+'了哪些项？':required+'、'+missing+'未列出的有哪些？';
   let summary='';
   if(data.status==='ready'){
     if(lens==='membership'){
@@ -315,16 +326,24 @@ export function groupResult(data:GroupComparison){
         return side.length?'「'+name+'」多列了'+side.join('、')+'。':'';
       }).join('');
     }
-    else if(!selected.length)summary=lens==='partial'?'所有组列出的名称完全相同。':'没有符合条件的同名项。';
+    else if(!selected.length){
+      summary=lens==='partial'?'所有组列出的名称完全相同。':
+        lens==='unique'?'没有只出现在一组的名称。':
+        lens==='onlyIn'?'没有只在'+which+'出现的名称。':
+        lens==='together'?which+'没有共同列出的名称。':
+        lens==='except'?'没有符合这些条件的名称。':
+        lens==='allGroups'?n+'没有共同列出的名称。':
+        '没有'+(lens==='exactly'?'恰好':'至少')+'出现在'+count(degree!)+'的名称。';
+    }
     else if(lens==='member')summary='「'+member+'」列在'+owners(selected[0])+'。';
     else if(lens==='unique')summary=lists.flatMap(({name},i)=>{
       const only=selected.filter(t=>t.members[0]===i).map(t=>t.name);
       return only.length?['只有「'+name+'」列出了'+only.join('、')+'。']:[];
     }).join('');
-    else if(lens==='partial')summary='未被全部列出的有 '+names+'。';
-    else if(lens==='except')summary=which+'列出而'+missing+'未列出的有 '+names+'。';
+    else if(lens==='partial')summary=names+(selected.length>1?'都':'')+'只在部分清单中出现。';
+    else if(lens==='except')summary=required+'了'+names+'，'+missing+(exclude.length>1?'均':'')+'未列出。';
     else if(lens==='allGroups')summary=n+'都列出了'+names+'。';
-    else if(lens==='together')summary=which+'都有 '+names+'。其他组也可能列出。';
+    else if(lens==='together')summary=required+'了'+names+'。';
     else if(lens==='onlyIn')summary='仅'+which+'列出了'+names+'。';
     else summary=names+(selected.length>1?'都':'')+(lens==='exactly'?'恰好':'至少')+'出现在'+count(degree!)+'。';
   }

@@ -492,11 +492,22 @@ export function planReading(block:BlockSpec,view:ReadingView={},live=false):Read
   let guide=guides[form];
   if(facts.groups&&lens!=='source'&&form!=='nest'){
     if(live)guide+='清单陆续到达，收齐后再判断归属。';
+    else if(facts.groups.conditions){
+      guide+=form==='weave'?'「列出」要有织结':'「列出」要有实心花瓣';
+      if(facts.groups.conditions.includes('unlisted'))guide+='，「未列」要留空心';
+      if(facts.groups.conditions.includes('either'))guide+='，「不限」可以跳过';
+      guide+='。';
+    }
     else if(lens==='pairDifference')guide+=form==='weave'?'只看指定的两列，找一边有织结、另一边为空心的行。':
       '只看指定的两个方向，找一瓣实心、另一瓣空心的花印。';
     else if(lens==='containment'||lens==='subsetOf'||lens==='supersetOf')guide+=form==='weave'?'一列有织结的每一行，在另一列也都有织结，后一组就包含前一组。':
       '一个方向有实心花瓣时，另一个方向也总是实心，后一组就包含前一组。';
     else guide+='空心只表示清单中未列出。';
+  }
+  if(form==='nest'&&facts.groups?.conditions){
+    guide+='在标有「列出」的每个色块里找';
+    if(facts.groups.conditions.includes('unlisted'))guide+='，跳过「未列」的色块和它的内层';
+    guide+='。';
   }
   if(!live&&(lens==='subsetOf'||lens==='supersetOf'))guide+='方框标参照组，下划线标结果。清单相同也计入。';
   if(facts.sources&&form==='clippings'&&facts.sources.links.length)guide+='下方按更正顺序列出原话和改后的写法。';
