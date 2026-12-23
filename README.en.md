@@ -14,6 +14,16 @@
 
 In Sayfig, a picture takes shape as the AI answers. Drawing on painting and editorial design, we explore how the right composition can bring out both the meaning and the beauty in the information itself.
 
+## Which features appear on exactly two platforms?
+
+Count the filled petals. Export, annotation and offline reading each have two. To see which platforms list Export, follow its thread across the columns. Both the web and desktop columns have a knot.
+
+[![The same three feature lists, grouped by membership on the left and woven into a matrix on the right.](docs/group-guide.png)](https://9963kk.github.io/sayfig/features/#read-groups/exactly-seals-forms)
+
+[Add Export to the mobile list](https://9963kk.github.io/sayfig/features/#read-groups/exactly-seals-forms). Its flower gains a petal and the matrix gains one knot. Export drops out of “exactly two” but still qualifies for [“at least two”](https://9963kk.github.io/sayfig/features/#read-groups/exactly-seals-pair).
+
+[Compare any two lists](https://9963kk.github.io/sayfig/features/#read-groups/pairdifference-weave-i12-forms) · [Explore containment](https://9963kk.github.io/sayfig/features/#read-groups/check-containment-nest-forms) · [Use `compareGroups` and `groupBlock`](docs/API.zh-CN.md#多组清单)
+
 ## Which channel did better?
 
 Channel A brought in 1,000 visitors and 60 buyers. B brought in 200 visitors and 20 buyers. Read the [facing scales](https://9963kk.github.io/sayfig/features/#read-rates/countrate-spread-forms) from the middle out. A has more buyers on the left. B has the higher conversion rate on the right, 10% against 6%.
@@ -44,7 +54,7 @@ Try the [two drawings side by side](https://9963kk.github.io/sayfig/features/#re
 
 ### Does a drawing help?
 
-[Try nine kinds of reading tasks (中文)](https://9963kk.github.io/sayfig/features/#evaluation/options). Make decisions from the original text and two alternative drawings. Then choose which composition you prefer on fresh material. You can check each decision against the source and see separate records of reading time and visual preference. [How the comparison works (中文)](docs/EVALUATION.zh-CN.md)
+[Try thirteen reading tasks (中文)](https://9963kk.github.io/sayfig/features/#evaluation/options). Make decisions from the original text and two alternative drawings. Then choose which composition you prefer on fresh material. You can check each decision against the source and see separate records of reading time and visual preference. [How the comparison works (中文)](docs/EVALUATION.zh-CN.md)
 
 ## One magazine, three ways to read it
 
@@ -191,7 +201,7 @@ With Node.js 22, run `npm ci` and `npm run build` in the repository root. Save t
 
 **Explore locally.** [Download the source](https://github.com/9963KK/sayfig/archive/refs/heads/main.zip), unzip it and open `demo/features.html` in a browser. Search for “donut” to preview a chart and copy its JSON. Open `demo/offline.html` to try chart switching, undo, redo and rollback.
 
-**Integrate with an existing app.** Build release candidate 0.5.0-rc.2 from source with Node.js 22.
+**Integrate with an existing app.** Build release candidate 0.5.0-rc.3 from source with Node.js 22.
 
 ```sh
 git clone https://github.com/9963KK/sayfig.git
@@ -200,7 +210,7 @@ npm ci
 npm pack
 ```
 
-Run `npm install /path/to/sayfig-0.5.0-rc.2.tgz` in your frontend project and add `<gen-board></gen-board>` to the page. Have your server forward the model’s board JSON as a stream of events. Pass the response to this function in the browser.
+Run `npm install /path/to/sayfig-0.5.0-rc.3.tgz` in your frontend project and add `<gen-board></gen-board>` to the page. Have your server forward the model’s board JSON as a stream of events. Pass the response to this function in the browser.
 
 ```js
 import 'sayfig/element'

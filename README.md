@@ -16,6 +16,16 @@
 
 在 Sayfig（说画）里，画面随着 AI 的回答一点点成形。我们从绘画和书刊设计中汲取灵感，试着为不同的内容找到恰当的构图，让画面的美感来自信息本身。
 
+## “恰好两端”包括三端都有的搜索吗？
+
+把网页、桌面、手机三份功能清单排在一起。**数实心花瓣**，两瓣的有导出、批注和离线阅读。想知道「导出」具体在哪两端，沿着右图那根线就能找到网页和桌面。
+
+[![同一份资料的两种构图。左图把相同归属的名称印在一起，右图把名称和所属清单织在交点上。](docs/group-guide.png)](https://9963kk.github.io/sayfig/features/#read-groups/exactly-seals-forms)
+
+试着[把「导出」也加到手机端](https://9963kk.github.io/sayfig/features/#read-groups/exactly-seals-forms)。它会多一瓣，织谱里也会多一个结。再把问题改成[至少两端](https://9963kk.github.io/sayfig/features/#read-groups/exactly-seals-pair)，搜索和同步也算了进来。
+
+[比较指定两端的差异](https://9963kk.github.io/sayfig/features/#read-groups/pairdifference-weave-i12-forms) · [看一组怎样包住另一组](https://9963kk.github.io/sayfig/features/#read-groups/check-containment-nest-forms) · [三种画法的取舍](docs/GROUPS.zh-CN.md) · [接入自己的对话](docs/CHAT.zh-CN.md#从文字流里读出多组清单)
+
 ## 哪个渠道表现更好？
 
 甲有 1,000 人访问，60 人下单。乙有 200 人访问，20 人下单。摊开[两把标尺](https://9963kk.github.io/sayfig/features/#read-rates/countrate-spread-forms)，向左看，下单的人在甲更多。向右看，乙的转化率更高，10% 对 6%。
@@ -202,7 +212,7 @@ board.patch(
 
 **先看效果。** [下载源码](https://github.com/9963KK/sayfig/archive/refs/heads/main.zip) 并解压，用浏览器打开 `demo/features.html`。搜索「占比」，展开组件，查看渲染效果和对应的 JSON。打开 `demo/offline.html` 可以试换图、撤销、重做和失败回滚。
 
-**接入已有应用。** 用 Node.js 22 从源码构建候选版 0.5.0-rc.2。
+**接入已有应用。** 用 Node.js 22 从源码构建候选版 0.5.0-rc.3。
 
 ```sh
 git clone https://github.com/9963KK/sayfig.git
@@ -211,7 +221,7 @@ npm ci
 npm pack
 ```
 
-在你的前端项目里运行 `npm install /path/to/sayfig-0.5.0-rc.2.tgz`，在页面上放置 `<gen-board></gen-board>`。让后端转发模型生成的画布 JSON 片段，前端用下面的函数接收响应。
+在你的前端项目里运行 `npm install /path/to/sayfig-0.5.0-rc.3.tgz`，在页面上放置 `<gen-board></gen-board>`。让后端转发模型生成的画布 JSON 片段，前端用下面的函数接收响应。
 
 ```js
 import 'sayfig/element'

@@ -1,5 +1,6 @@
 import { plannedRows, emptyReading } from './chat/reading-preview.js';
 import { readingView } from './reading-composition.js';
+import {groupFilter} from './groups.js';
 import { planReading, type ReadingView, type ReadingPlan } from './reading.js';
 import { readingControls } from './chat/reading-controls.js';
 // Registration must survive bundlers that remove imports referenced only by types.
@@ -165,7 +166,7 @@ export function mountMessage(host:HTMLElement,options:MessageOptions={}):ChatMes
     const visible=plans.some(Boolean)?{...source,blocks:source.blocks!.map((block,i)=>{
       const p=plans[i];
       if(!p)return block;
-      const {change,...base}=block;
+      const {change,degree,include,exclude,member,...base}=block;
       return {...base,...readingView(p)};
     })}:source;
     const result=draw(board,visible,{...defaults,charts:views.map(v=>v?.chart),artwork:views.map(v=>v?.style),traces:visible.blocks?.map((_,i)=>views[i]?.trace??(final&&plan?.index===i?plan?.decision?.trace:undefined)),
@@ -206,7 +207,9 @@ export function mountMessage(host:HTMLElement,options:MessageOptions={}):ChatMes
       const form=view.reading.form??(lens===current.lens?current.form:undefined);
       const change=view.reading.change??(lens==='rain'?current.change:undefined);
       const rank=view.reading.rank??current.rank;
-      const next=planReading(blocks[index],{lens,motif,form,anchor,emphasis,change,rank});
+      const group=current.groups&&lens===current.lens?groupFilter(current.groups.query):
+        current.groups?.query.degree&&(lens==='exactly'||lens==='atLeast')?{degree:current.groups.query.degree}:{};
+      const next=planReading(blocks[index],{lens,motif,form,anchor,emphasis,change,rank,...group,...groupFilter(view.reading)});
       if(!next)throw new RangeError('Incompatible reading');
       view={reading:readingView(next)};
     }else if(view.reading)throw new RangeError('This block has no source rows');
@@ -341,7 +344,7 @@ export function mountMessage(host:HTMLElement,options:MessageOptions={}):ChatMes
     const stream=startStream(page,{
       preview:spec=>{
         const next=preview(spec);
-        if(next.blocks?.some(b=>b.type!=='text'))progress(spec);
+        if(next.blocks?.some(b=>b.type!=='text'))progress(next.blocks.some(b=>b.type==='reading'&&b.subject==='groups')?next:spec);
         else progress();
         const kept=provisional&&keepQuestionPreview(provisional,next);
         if(kept){paint(kept,false);return}
@@ -434,8 +437,10 @@ export { readingEvidence, type ReadingEvidence } from './reading-evidence.js';
 export {compareRates,rateBlock,type RateSample,type RatePoint,type RateComparison,type RateKind,type RateMetric,
   type RateLens,type RateFacts,type RateInput,type RateRank} from './rates.js';
 export type {ReadingGoal,ChangeFocus} from './reading-goal.js';
-export { readingView, explainReading, type ReadingRecommendation } from './reading-composition.js';
+export { readingView, readingBlock, explainReading, type ReadingRecommendation } from './reading-composition.js';
 export { revisionChain, type Revision } from './reading-revision.js';
+export {compareGroups,groupBlock,type GroupList,type GroupLens,type GroupFilter,type GroupQuery,type GroupInput,
+  type GroupItem,type GroupPartition,type GroupRegion,type GroupRelation,type GroupComparison} from './groups.js';
 export {compareSources,sourceBlock,type SourceClaim,type SourceLink,type SourceComparison,type SourceInput,type SourceLens} from './sources.js';
 export { readDirection, directionsOf, type Directions, type Bearing, type Landmark } from './reading-direction.js';
 export { compareLists, readList, type NamedList, type ListItem, type ListComparison, type ListLens } from './reading-lists.js';

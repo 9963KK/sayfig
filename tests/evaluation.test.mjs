@@ -141,6 +141,30 @@ function checkTask(task,x){
     const max=Math.max(...block.items.map(v=>v.value));
     assert.deepEqual(block.items.filter(v=>v.value===max).map(i=>i.label),[answer]);
     assert.deepEqual(lines,block.items.map(i=>i.label+'  '+(i.value>0?'+':'')+i.value+' 件'));
+  }else if(block.subject==='groups'){
+    assert.deepEqual(block.items.map(i=>i.text),lines);
+    const data=lines.map(line=>line.split('：')).map(([h,s])=>[h,s.split('、')]);
+    const owners=name=>data.filter(([,ns])=>ns.includes(name)).map(([h])=>h);
+    if(task==='groupnest'){
+      const terms=new Map(data);
+      const options=x.choices.filter(c=>terms.get(c).every(s=>terms.get(x.anchor).includes(s)));
+      assert.deepEqual(options,[answer]);
+      assert.ok(planReading(block).groups.regions);
+      return;
+    }else if(task==='groupmember'){
+      assert.equal(owners(block.member).join('、'),answer);
+      assert.equal(owners(block.member).length,2);
+    }else{
+      const found=x.choices.filter(c=>{
+        const names=owners(c);
+        return task==='groups'?names.length===2:
+          names.includes(block.include[0])&&!names.includes(block.exclude[0]);
+      });
+      assert.deepEqual(found,[answer]);
+      if(task==='groups')assert.deepEqual(x.choices.map(x=>owners(x).length).sort(),[1,2,3]);
+    }
+    const g=planReading(block).groups;
+    assert.ok(g.matches.map(i=>g.items[i].name).includes(block.member??answer));
   }else if(task==='sources'){
     assert.deepEqual(block.items.map(i=>i.text),lines);
     const latest=new Map();
@@ -214,8 +238,8 @@ function checkTask(task,x){
     }
   }
 }
-test('nine practical judgements have distinct, independently keyed sources, readable with either real rendering plan',()=>{
-  assert.deepEqual(Object.keys(evaluations).sort(),['change','flow','lists','network','options','rates','schedule','sources','tree']);
+test('thirteen practical judgements have distinct, independently keyed sources, readable with either real rendering plan',()=>{
+  assert.deepEqual(Object.keys(evaluations).sort(),['change','flow','groupdiff','groupmember','groupnest','groups','lists','network','options','rates','schedule','sources','tree']);
   for(const [task,set] of Object.entries(evaluations)){
     startEvaluation(set);
     const all=[...set.items,set.example];
@@ -244,7 +268,7 @@ test('a discussion of meaning is not implicitly turned into counts. Explicit lit
   assert.deepEqual(planReading(p.block).selected,[0,2]);
   for(const [subject,d] of Object.entries(checks)){
     const b=materialBlock({...d,subject,...(subject==='passage'?{lens:'source',motif:'登记'}:
-      {lens:subject==='options'?'gaps':'venue'})});
+      {lens:d.lens??(subject==='options'?'gaps':'venue')})});
     const a=planReading(b);
     const roundtrip=readingFromQuestion(readingPrompt(a,readingForms));
     assert.deepEqual(planReading(roundtrip.block).lines,a.lines);
@@ -277,4 +301,36 @@ test('embedded and follow-up questions preserve the same dependency edges and ve
   assert.equal(dry.spec.blocks[0].lens,'originalVenue');
   assert.deepEqual(planReading(dry.spec.blocks[0]).shared,[]);
   assert.deepEqual(dry.spec.blocks[0].items,rain.items);
+});
+
+test('all four comparison tasks lead back to the keyed choice through the public reading API',()=>{
+  let checked=0;
+  for(const task of ['groups','groupdiff','groupmember','groupnest']){
+    for(const t of evaluations[task].items){
+      // Remove the reference to the three multiple-choice options when
+      // sending the open question. Compare against those options below.
+      const question=task==='groups'?'哪些项恰好出现在两组？':t.question;
+      const prompt=t.lines.join('\n')+'\n'+question;
+      const parsed=readingFromQuestion(prompt);
+      assert.equal(parsed?.block.subject,'groups',prompt);
+      const plan=planReading(parsed.block);
+      const data=plan.groups;
+      let choices;
+      if(task==='groupnest'){
+        assert.equal(plan.lens,'subsetOf');
+        assert.deepEqual(data.query.include,[t.anchor]);
+        choices=data.listMatches.map(i=>data.lists[i].name);
+      }else if(task==='groupmember'){
+        assert.equal(plan.lens,'member');
+        const item=data.items[data.matches[0]];
+        choices=[item.members.map(j=>data.lists[j].name).join('、')];
+      }else{
+        assert.equal(plan.lens,task==='groups'?'exactly':'except');
+        choices=data.matches.map(i=>data.items[i].name);
+      }
+      assert.deepEqual(t.choices.filter(x=>choices.includes(x)),[t.answer],prompt);
+      checked++;
+    }
+  }
+  assert.equal(checked,36);
 });

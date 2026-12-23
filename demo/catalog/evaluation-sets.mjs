@@ -191,6 +191,79 @@ const sources=[
     block:reading('sources','agreement',lines)};
 });
 
+// The same three originals support separate reading exercises. A correct
+// count does not establish which group is absent or which two are present.
+// Columns after the originals are independent answer keys for each task.
+const collections=[
+  ['设计组 策展组 摄影组','林月 阿宁 方野 陆一','陆一 唐可 阿宁','小乔 方野 阿宁 唐可',
+    '阿宁 陆一 小乔','12 方野 陆一','唐可 23'],
+  ['周一 周三 周五','林芳 阿南 小池','乐乐 小池 林芳 小山','阿南 周雨 林芳 乐乐',
+    '林芳 阿南 小山','32 阿南 乐乐','小池 12'],
+  ['东馆 西馆 南馆','诗集 戏剧 摄影','诗集 绘画 音乐 摄影','绘画 摄影 电影 戏剧',
+    '摄影 绘画 电影','23 诗集 绘画','戏剧 13'],
+  ['甲班 乙班 丙班','阿乐 小程 李明 小姚','小程 筱云 阿乐','李明 苏晴 筱云 小程',
+    '小程 筱云 苏晴','13 阿乐 李明','李明 13'],
+  ['东校区 北校区 西校区','排球 游泳 跑步','攀岩 游泳 跑步 网球','排球 跑步 攀岩 足球',
+    '跑步 排球 网球','31 攀岩 排球','游泳 12'],
+  ['前台组 编辑组 审校组','艾文 子轩 陈澄 段依','文竹 子轩 莫非 段依','艾文 文竹 段依',
+    '段依 子轩 陈澄','21 文竹 子轩','艾文 13'],
+  ['老店 新店 分店','拿铁 浓缩 冷萃','美式 浓缩 拿铁 摩卡','冷萃 拿铁 美式 抹茶',
+    '拿铁 美式 抹茶','12 冷萃 浓缩','浓缩 12'],
+  ['北京站 杭州站 广州站','围棋 拼图 书法 拓印','剪纸 拓印 围棋','拼图 围棋 花艺 剪纸',
+    '围棋 拓印 花艺','32 拼图 剪纸','剪纸 23'],
+  ['早班 午班 晚班','白鹭 辛禾 孟宇','余佳 彭卓 辛禾 白鹭','孟宇 余佳 白鹭 林若',
+    '白鹭 孟宇 彭卓','23 辛禾 余佳','余佳 23'],
+  ['网页端 桌面端 手机端','搜索 同步 导出 批注 外链预览','搜索 同步 导出 离线阅读 快捷键','搜索 同步 批注 离线阅读 拍照识别',
+    '搜索 导出 拍照识别','21 离线阅读 导出','批注 13']
+];
+function collectionCases(task){
+  return collections.map(([heads,a,b,c,degree,gap,owner],i)=>{
+    const names=words(heads),lists=[a,b,c].map(words);
+    const lines=lists.map((xs,j)=>names[j]+'：'+xs.join('、'));
+    const block={...reading('groups','exactly',lines),expectedGroups:3};
+    const [all,two,single]=words(degree);
+    const groups=key=>Array.from(key,n=>names[Number(n)-1]);
+    const pair=key=>groups(key).join('、');
+    if(task==='groupdiff'){
+      const [key,answer,wrong]=words(gap),[yes,no]=groups(key);
+      return {question:yes+'列出、'+no+'没列出的是哪一项？',choices:turn([all,answer,wrong],i),answer,lines,
+        proof:yes+'列出了「'+answer+'」，'+no+'未列出。第三组不限。',
+        block:{...block,lens:'except',include:[yes],exclude:[no]}};
+    }
+    if(task==='groupmember'){
+      const [member,key]=words(owner),answer=pair(key);
+      return {question:'「'+member+'」在哪两组中出现？',choices:turn(['12','13','23'].map(pair),i),answer,lines,
+        proof:'逐组核对原文，只有'+answer+'列出了「'+member+'」。',
+        block:{...block,lens:'member',member}};
+    }
+    return {question:'这三项中，哪一项恰好出现在两组？',choices:turn([single,all,two],i),answer:two,lines,
+      proof:'「'+two+'」出现于两组，「'+all+'」三组都有，「'+single+'」只出现于一组。',block};
+  });
+}
+
+// One smaller subset, one larger superset and one independent list.
+// Keep the unrelated list short so that size alone cannot solve the task.
+const enclosures=[
+  ['基础版 编辑版 团队版 审阅版','检索 导出 批注 协作 分享'],
+  ['东馆 总馆 联合馆 南馆','小说 诗集 随笔 戏剧 电影'],
+  ['午班 晚班 全天班 早班','小姚 林青 乐乐 周雨 艾文'],
+  ['初级班 提高班 集训班 预备班','素描 速写 水彩 油画 木刻'],
+  ['小剧场 音乐厅 艺术中心 书屋','钢琴 吉他 长笛 提琴 朗读'],
+  ['一队 二队 联队 三队','孟宇 苏晴 彭卓 宋秋 方野'],
+  ['北店 东店 总店 西店','美式 拿铁 浓缩 果茶 冷萃'],
+  ['甲馆 乙馆 丙馆 丁馆','攀岩 网球 篮球 跑步 游泳'],
+  ['试用版 标准版 专业版 插件包','剪裁 缩放 旋转 抠图 调色'],
+  ['一组 二组 总组 三组','林月 阿宁 小乔 方野 陈舟']
+].map(([titles,values],i)=>{
+  const [answer,anchor,larger,other]=words(titles);
+  const [a,b,c,d,e]=words(values);
+  const lines=turn([answer+'：'+a+'、'+b,anchor+'：'+c+'、'+b+'、'+a,
+    larger+'：'+b+'、'+d+'、'+a+'、'+c+(i%2?'':'、'+e),other+'：'+e],i%4);
+  return {question:'下面哪一组的每一项都列在「'+anchor+'」中？',anchor,answer,
+    choices:turn([answer,larger,other],i),lines,proof:anchor+'同时列出了'+a+'和'+b+'。'+larger+'还列出了'+d+'，'+other+'有'+e+'。',
+    block:{...reading('groups','containment',lines),expectedGroups:4}};
+});
+
 function turn(items,i){
   const k=i%items.length;
   return items.slice(k).concat(items.slice(0,k));
@@ -203,6 +276,10 @@ function set(task,name,headline,forms,items){
 }
 
 export const evaluations={
+  groups:set('groups','找交集','有几组列出了同一项？',['weave','seals'],collectionCases('groups')),
+  groupdiff:set('groupdiff','看差异','指定两组后，能找出一边有、另一边没列的名称吗？',['weave','seals'],collectionCases('groupdiff')),
+  groupmember:set('groupmember','查归属','同一个名称，具体在哪两份清单里？',['weave','seals'],collectionCases('groupmember')),
+  groupnest:set('groupnest','看包含','能找出被完整包含的那一组吗？',['nest','weave'],enclosures),
   sources:set('sources','核来源','哪一处仍有不同写法？',['register','clippings'],sources),
   rates:set('rates','看转化','人数最多和转化率最高，能分开看吗？',['spread','stems'],rates),
   options:set('options','核条件','明确缺少和还没确认，能分清吗？',['doors','matrix'],rooms),
@@ -214,5 +291,5 @@ export const evaluations={
   change:set('change','比增减','最大的降幅和最大的增幅，能一眼分清吗？',['swiss','weave'],changes)
 };
 
-export const evaluationLinks={'read-sources':'sources','read-rates':'rates','read-lists':'lists','read-schedule':'schedule','read-options':'options','map-flow':'flow',
+export const evaluationLinks={'read-groups':'groups','read-sources':'sources','read-rates':'rates','read-lists':'lists','read-schedule':'schedule','read-options':'options','map-flow':'flow',
   'map-tree':'tree','map-network':'network',composition:'change','period-comparison':'change'};

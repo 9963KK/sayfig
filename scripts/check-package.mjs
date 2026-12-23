@@ -73,8 +73,8 @@ async function browserCheck(script,standalone){
       images[form]={width:bytes.readUInt32BE(16),height:bytes.readUInt32BE(20),bytes:bytes.length};
       await writeFile(join(work,form+'.png'),bytes);
     }
-    assert.deepEqual(Object.keys(images).sort(),['clippings','clippings-corrected','register','register-corrected','spread','stems']);
-    assert.equal(new Set(Object.values(png)).size,6);
+    assert.deepEqual(Object.keys(images).sort(),['clippings','clippings-corrected','nest','register','register-corrected','seals','spread','stems','weave']);
+    assert.equal(new Set(Object.values(png)).size,9);
     return {...result,element,images};
   }finally{await browser.close()}
 }
@@ -116,7 +116,9 @@ try{
   const checks={};
   console.error('Running consumer cases and checking the exported types…');
   for(const [key,file] of Object.entries({regression:'check-rates.mjs',scope:'check-rate-scope.mjs',
-      evidence:'check-rate-evidence.mjs',sources:'check-sources.mjs',sourceScope:'check-source-scope.mjs'})){
+      evidence:'check-rate-evidence.mjs',sources:'check-sources.mjs',sourceScope:'check-source-scope.mjs',
+      groups:'check-groups.mjs',groupScope:'check-group-scope.mjs',groupRelations:'check-group-relations.mjs',
+      groupPairs:'check-group-pairs.mjs'})){
     await copyFile(join(root,'examples',file),join(app,file));
     checks[key]=JSON.parse(run(process.execPath,[file]));
     assert.deepEqual(checks[key].failed,[]);
@@ -129,14 +131,15 @@ try{
     assert.ok(clients.includes(file)||file.startsWith('node_modules/sayfig/dist/'),'Unexpected import '+file);
   const output=name=>bundle.outputFiles.find(file=>file.path===join(app,'out',name));
   const {contents,text}=output('client.js'),element=output('element.js');
-  if(!options['node-only'])console.error('Checking streaming, PNG exports and the geometry of both tasks…');
+  if(!options['node-only'])console.error('Checking streaming, PNG exports and the geometry of three comparisons…');
   const browser=options['node-only']?null:await browserCheck(text,element.text);
   const geometry=file=>options['node-only']?null:JSON.parse(run(process.execPath,[
     join(root,'examples',file),join(installed,'dist/sayfig-chat.global.js')]));
-  const layout=geometry('check-rate-layout.mjs'),sourceLayout=geometry('check-source-layout.mjs');
+  const layout=geometry('check-rate-layout.mjs'),sourceLayout=geometry('check-source-layout.mjs'),
+    groupLayout=geometry('check-group-layout.mjs');
   const report={version:pkg.version,source,readability,filename:pkg.filename,sha256,bytes:pkg.size,unpacked:pkg.unpackedSize,files:packageFiles.length,
     node:process.version,typescript:'strict',clientGzipBytes:gzipSync(contents).length,
-    elementGzipBytes:gzipSync(element.contents).length,...checks,browser,layout,sourceLayout};
+    elementGzipBytes:gzipSync(element.contents).length,...checks,browser,layout,sourceLayout,groupLayout};
   const json=JSON.stringify(report,null,2)+'\n';
   if(options.output){
     const out=resolve(options.output);

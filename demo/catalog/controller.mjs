@@ -301,7 +301,7 @@ export function mountCatalog(root, {useDraft}={}){
     const link=add(meta,'a',row.source?'查看实现 ↗':'查看 API 手册 ↗');
     link.href=repo+(row.source ?? 'docs/API.zh-CN.md#'+apiAnchors[row.kind]);
     link.target='_blank';link.rel='noopener';
-    if(row.id==='evaluation'||row.id==='read-lists'||row.id==='read-rates'||row.id==='read-sources'){
+    if(row.id==='evaluation'||row.id==='read-lists'||row.id==='read-rates'||row.id==='read-sources'||row.id==='read-groups'){
       const log=add(meta,'a','探索总览与实验记录 ↗');
       log.href=repo+'docs/EXPERIMENTS.zh-CN.md';
       log.target='_blank';log.rel='noopener';

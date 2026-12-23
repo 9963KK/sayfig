@@ -1,6 +1,6 @@
 {
   "name": "sayfig",
-  "version": "0.5.0-rc.2",
+  "version": "0.5.0-rc.3",
   "description": "Sayfig 说画 — Real-time visualization for AI conversations. Explore how visual composition makes comparisons, dependencies and decisions easier to read.",
   "type": "module",
   "exports": {

@@ -1,5 +1,5 @@
 import {readingPair} from './reading-pair.mjs';
-import {mountMessage,materialBlock,planReading,readingView,readingFromQuestion,readingForms,planReadingFollowUp,understand} from '../../dist/chat.js';
+import {mountMessage,materialBlock,planReading,readingView,readingBlock,readingFromQuestion,readingForms,planReadingFollowUp,understand} from '../../dist/chat.js';
 import {recheckReading} from '../../dist/material.js';
 import {checks,meeting,materials,samplesBySubject,readingPrompt,readingScene,readingRoute} from './readings.mjs';
 
@@ -64,7 +64,7 @@ export function mountReadingTrial(parent,subject,{current,scene,onScene}={}){
   const toggle=button(sources,'对照看');
   const details=add(root,'details');
   add(details,'summary','查看或替换原文');
-  add(details,'small',sample.hint+(subject==='lists'?' 每行不超过 160 字。':' 可输入 2–12 条，每条不超过 160 字。'));
+  add(details,'small',sample.hint+(subject==='lists'||subject==='groups'?' 每行不超过 160 字。':' 可输入 2–12 条，每条不超过 160 字。'));
   const area=add(details,'textarea');
   area.rows=4;area.maxLength=3000;area.ariaLabel='原文内容';
   let criteria;
@@ -101,7 +101,7 @@ export function mountReadingTrial(parent,subject,{current,scene,onScene}={}){
   const asBlock=()=>{
     const p=selected();
     if(!p)return;
-    return {type:'reading',subject,...(p.origin?{origin:p.origin}:{}),...readingView(p),...(p.requirements?{requirements:p.requirements}:{}),items:p.lines.map(text=>({text}))};
+    return readingBlock(p,block.id);
   };
   const original=()=>current&&block&&JSON.stringify(current.block.items)===JSON.stringify(block.items)&&
     JSON.stringify(current.block.requirements)===JSON.stringify(block.requirements);
@@ -151,21 +151,20 @@ export function mountReadingTrial(parent,subject,{current,scene,onScene}={}){
     if(p===meeting)route=route?.replace(/^meeting-/,'');
     pair.route(route);
     switches.forEach((b,i)=>b.ariaPressed=String(presets[i]===p));
-    const {change,...originalBlock}=current?.block??{};
-    const base=p.original?{...originalBlock,...current.reading}:materialBlock({subject,text:p.text,requirements:p.requirements,
-      ...(p===meeting?{lens:'venue'}:p===check?(subject==='passage'?{lens:'source',motif:'登记'}:{lens:subject==='options'?'gaps':'venue'}):
-        subject==='passage'?{lens:'echo',motif:p===other?'风':'灯'}:{})});
+    const base=p.original?readingBlock(planReading(current.block,current.reading),current.block.id):materialBlock({subject,text:p.text,requirements:p.requirements,
+      ...(p===meeting?{lens:'venue'}:p===check?(subject==='passage'?{lens:'source',motif:'登记'}:{lens:p.lens??(subject==='options'?'gaps':'venue')}):
+        subject==='passage'?{lens:'echo',motif:p===other?'风':'灯'}:subject==='groups'?{lens:'exactly'}:{})});
     let next=base;
     if(route&&!p.original){
       const view=readingRoute(route,planReading(base));
       if(view&&planReading(base,view))next={...base,...view};
     }
-    input.value=p.example??(p.original?{sources:'核对各来源',rates:'看看两项对照',lists:'两份清单都列出了什么？',revisions:'逐条核对更正记录',directions:'按方位查看',options:'查看待确认项',schedule:'哪些活动时间重叠？',passage:'看看句子节奏',voices:'查看各方原话'}[subject]:sample.example);
+    input.value=p.example??(p.original?{groups:'哪些项恰好出现在两组？',sources:'核对各来源',rates:'看看两项对照',lists:'两份清单都列出了什么？',revisions:'逐条核对更正记录',directions:'按方位查看',options:'查看待确认项',schedule:'哪些活动时间重叠？',passage:'看看句子节奏',voices:'查看各方原话'}[subject]:sample.example);
     show(next,'本机试读，可逐行播放或切换重点。');
   }
   function renderText(){
     const text=area.value;
-    if(subject==='rates'||subject==='sources'){
+    if(subject==='rates'||subject==='sources'||subject==='groups'){
       const d=understand({question:text});
       if(d.intent===subject&&d.action==='clarify'&&!d.prompts?.length){
         info(d.reason,true);
@@ -175,7 +174,7 @@ export function mountReadingTrial(parent,subject,{current,scene,onScene}={}){
     const requirements=criteria?.value.split(/[、，,]/).map(v=>v.trim());
     const next=materialBlock({subject,text,lens:'source',requirements,origin:block.origin});
     if(!next){
-      info(subject==='rates'||subject==='sources'?sample.hint:subject==='lists'?'请写两行，每行一个清单名和冒号，用顿号分开 1 到 12 项。同一份内不能重名，别用「等」省略项目。':'有内容无法逐条核对，请检查原文格式和条数。',true);
+      info(subject==='rates'||subject==='sources'||subject==='groups'?sample.hint:subject==='lists'?'请写两行，每行一个清单名和冒号，用顿号分开 1 到 12 项。同一份内不能重名，别用「等」省略项目。':'有内容无法逐条核对，请检查原文格式和条数。',true);
       area.focus();return false;
     }
     const previous=selected(),updated=recheckReading(next,previous);
@@ -240,7 +239,7 @@ export function mountReadingTrial(parent,subject,{current,scene,onScene}={}){
     if(!current||dirty||stream)return;
     const p=selected();
     const error=original()?current.apply(readingView(p)):
-      current.save({spec:{blocks:[block]},action:'apply'},'使用功能清单里改好的'+({sources:'来源记录',rates:'人数记录',lists:'清单',revisions:'公告',directions:'方位',options:'筛选条件',schedule:'日程',passage:'短文',voices:'发言'})[subject]+'。');
+      current.save({spec:{blocks:[block]},action:'apply'},'使用功能清单里改好的'+({groups:'多组清单',sources:'来源记录',rates:'人数记录',lists:'清单',revisions:'公告',directions:'方位',options:'筛选条件',schedule:'日程',passage:'短文',voices:'发言'})[subject]+'。');
     if(error)info(error,true);
   }
   function preview(view){
@@ -249,8 +248,7 @@ export function mountReadingTrial(parent,subject,{current,scene,onScene}={}){
     if(!plan||plan.form!==view.form){
       info('这份材料不支持试读时的画法，已保留原来的画面。',true);return;
     }
-    const {change,...base}=block;
-    show({...base,...readingView(plan)},'正在用试读建议核对这份材料。只在这里预览，原对话未改动。');
+    show(readingBlock(plan,block.id),'正在用试读建议核对这份材料。只在这里预览，原对话未改动。');
   }
   function draft(){
     if(stream||dirty)return;
@@ -260,6 +258,7 @@ export function mountReadingTrial(parent,subject,{current,scene,onScene}={}){
     const match=fresh&&planReading(fresh.block);
     if(!match||match.subject!==p.subject||match.form!==p.form||match.lens!==p.lens||match.change!==p.change||
        (p.lens!=='source'&&p.rank!==match.rank)||
+       JSON.stringify(match.groups?.query)!==JSON.stringify(p.groups?.query)||
        JSON.stringify(match.lines)!==JSON.stringify(p.lines)||
        JSON.stringify(match.requirements)!==JSON.stringify(p.requirements)||
        (p.lens==='around'&&match.directions.anchor!==p.directions.anchor)||

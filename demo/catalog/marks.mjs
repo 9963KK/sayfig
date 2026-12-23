@@ -35,6 +35,10 @@ const marks={
   'read-revisions':()=>rect(5,7,38,31,black)+rect(7,15,34,21,'#faf8f1')+rect(5,5,38,10,red)+rect(11,2,4,9,black)+rect(33,2,4,9,black)+path('M14 25L21 31L33 19',green,3),
   'read-directions':()=>dot(24,20,18,yellow)+path('M10 34L20 15L38 6L29 24Z',blue)+path('M10 34L20 15L29 24Z',red)+dot(24,20,3,black),
   'read-options':()=>path('M3 34V18A10 10 0 0 1 23 18V34Z',green)+path('M27 34V18A9 9 0 0 1 45 18V34Z',red)+rect(24,21,23,5,black)+dot(13,17,5,yellow),
+  'read-groups':()=>[red,blue,green].map((ink,i)=>{
+    const diamond=y=>'<g transform="translate('+(8+16*i)+' '+y+')">'+path('M0 -7L8 0 0 7 -8 0Z',ink)+dot(0,0,2,yellow)+'</g>';
+    return rect(7+16*i,2,2,36,ink)+(i!==2?diamond(12):'')+(i?diamond(28):'');
+  }).join(''),
   'read-sources':()=>rect(2,4,8,32,blue)+rect(16,4,30,9,red)+rect(16,18,30,9,blue)+rect(16,31,18,5,blue),
   'read-rates':()=>rect(2,7,19,9,blue)+rect(11,24,10,9,blue)+rect(26,7,8,9,red)+dot(34,11.5,4.5,red)+rect(26,24,16,9,red)+dot(42,28.5,4.5,red),
   'read-schedule':()=>rect(4,6,25,8,blue)+rect(21,18,21,8,red)+rect(4,30,14,6,green)+rect(21,6,8,20,yellow),

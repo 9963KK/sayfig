@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
-import {understand,compareRates,rateBlock,compareSources,sourceBlock,planReading,validateSpec,planReadingFollowUp} from 'sayfig';
+import {understand,compareRates,rateBlock,compareSources,sourceBlock,planReading,validateSpec,planReadingFollowUp,
+  groupBlock,compareGroups,readingBlock} from 'sayfig';
 
 assert.equal(typeof document,'undefined');
 const rows=[{name:'甲',base:1000,count:60},{name:'乙',base:200,count:20}];
@@ -27,3 +28,17 @@ const correction=planReadingFollowUp(draft,'补充「邮件更正：集合地点
 assert.equal(correction.action,'apply');
 assert.deepEqual(planReading(correction.spec.blocks[0]).sources.links,[{from:1,to:2}]);
 assert.equal(planReading(draft).sources.status,'conflict');
+const teams=[
+  {name:'设计组',entries:['阿宁','唐可','小林']},
+  {name:'编辑组',entries:['小林','阿宁']},
+  {name:'摄影组',entries:['阿宁','唐可']}
+];
+const paired=groupBlock({lists:teams,lens:'onlyIn',include:['设计组','摄影组']});
+const checked=planReading(paired);
+assert.deepEqual(checked.groups.matches,[1]);
+assert.deepEqual(checked.groups.items[1].positions,[1,null,1]);
+assert.deepEqual(compareGroups(teams,{lens:'together',include:['设计组','摄影组']}).matches,[0,1]);
+const broad=readingBlock(planReading(paired,{lens:'atLeast',degree:2}));
+assert.equal(broad.include,undefined);
+assert.deepEqual(validateSpec({blocks:[broad]},{strict:true}),[]);
+assert.deepEqual(planReading(broad).groups.matches,[0,1,2]);

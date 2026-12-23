@@ -1,4 +1,4 @@
-import {mountMessage, alternateReading, readingForms, readingLenses, readingView} from '../../dist/chat.js';
+import {mountMessage, alternateReading, readingForms, readingLenses, readingView,readingBlock} from '../../dist/chat.js';
 
 // One source, one editable view. The other view is always derived from the
 // same records. The second board is local and never contributes a chat turn.
@@ -79,9 +79,8 @@ export function readingPair({root,grid,toggle,add,button,primary,sync,info}){
       preferred={first:block.lens,lens:plan.lens,form:plan.form};
     const form=mode==='lens'&&plan.forms.includes(preferred.form)?preferred.form:plan.form;
     active=block;
-    const {change,...source}=block;
-    second={...source,...readingView(plan),form};
-    const label=p=>mode==='lens'&&plan.rates?(p===block?primary().readings[0].goal.label:plan.goal.label):
+    second={...readingBlock(plan),form};
+    const label=p=>mode==='lens'&&(plan.rates||plan.groups)?(p===block?primary().readings[0].goal.label:plan.goal.label):
       block.form===form?readingLenses[p.lens]:readingForms[p.form];
     key.textContent='主图 · '+label(block)+'　对照 · '+label(second);
     if(!other){other=mountMessage(twin,{controls:false});observer.observe(grid)}

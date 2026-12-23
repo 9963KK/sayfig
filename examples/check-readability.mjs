@@ -35,10 +35,50 @@ try{
       const view=drawEvaluation(host,item,form,{blind:true});
       const root=view.board.shadowRoot;
       if(host.scrollWidth>host.clientWidth+1)warn('horizontal overflow');
-      if(!root.querySelector('svg,.rd-matrix,.rd-flat,.rd-upright,.rd-rates,.rd-clippings,.rd-register'))warn('missing drawing');
+      if(!root.querySelector('svg,.rd-matrix,.rd-flat,.rd-upright,.rd-rates,.rd-clippings,.rd-register,.rd-nest'))warn('missing drawing');
       if(!view.board.inert||[...root.querySelectorAll('figcaption strong')].some(visible))warn('answer exposed');
       const texts=[...root.querySelectorAll('.sf-structure svg text,.edition svg text,.rd-axis time,.rd-label b,.rd-arches [data-record] b,.rd-leaves [data-record] b,.rd-rate-name b,.rd-register b,.rd-clippings b,.rd-clippings h4')].filter(visible);
+      if(item.block.subject==='groups')texts.push(...[...root.querySelectorAll('.rd-weave b,.rd-seals b,.rd-layer h4,.rd-layer b')].filter(visible));
       const labels=texts.map(t=>t.textContent);
+      if(item.block.subject==='groups'){
+        // Answer from the visible knots / filled petals, without matches,
+        // positions, aria labels, the caption or the selection underline.
+        const legend=[...root.querySelectorAll('.rd-warp b span,.rd-seal-key b')].map(e=>e.textContent);
+        const names=[...root.querySelectorAll('.rd-weave [data-record]>b,.rd-print-row b,.rd-block-terms b')];
+        const turn=p=>{
+          const {a,b}=p.getScreenCTM();
+          return Math.round(Math.atan2(b,a)*legend.length/(2*Math.PI)+legend.length)%legend.length;
+        };
+        const owner=new Map();
+        for(const name of names){
+          if(!visible(name)||getComputedStyle(name).textDecorationLine!=='none')warn('missing or cued name',[name.textContent]);
+          if(form==='nest'){
+            const t=name.getBoundingClientRect();
+            const layers=[...root.querySelectorAll('.rd-layer')].filter(box=>{
+              const r=box.getBoundingClientRect();
+              return r.left<t.left&&r.top<t.top&&r.right>t.right&&r.bottom>t.bottom;
+            });
+            owner.set(name.textContent,layers.map(l=>l.querySelector('h4').textContent));
+            continue;
+          }
+          const cells=[...name.parentElement.querySelectorAll(':scope>span')];
+          const marks=[...(name.closest('section')?.querySelectorAll('path[data-petal]')??[])];
+          const ids=form==='weave'?cells.flatMap((cell,i)=>cell.querySelector('svg')&&visible(cell.querySelector('svg'))?[i]:[]):
+            marks.filter(p=>visible(p)&&getComputedStyle(p).fill!=='none').map(turn);
+          owner.set(name.textContent,ids.map(i=>legend[i]));
+        }
+        const answers=item.choices.filter(name=>{
+          if(set.task==='groupnest'){
+            const rows=[...owner.values()].filter(names=>names.includes(name));
+            return rows.length>0&&rows.every(names=>names.includes(item.anchor));
+          }
+          const hits=owner.get(name)??[];
+          if(set.task==='groups')return hits.length===2;
+          if(set.task==='groupmember')return owner.get(item.block.member)?.join('、')===name;
+          return hits.includes(item.block.include[0])&&!hits.includes(item.block.exclude[0]);
+        });
+        if(answers.length!==1||answers[0]!==item.answer)warn('wrong membership',answers);
+      }
       if(set.task==='sources'){
         const placed=[];
         for(const el of root.querySelectorAll('[data-record]')){

@@ -1,6 +1,8 @@
+import {groupFilter} from './groups.js';
 import type {ReadingGoal} from './reading-goal.js';
 import {rateLabels} from './rates.js';
-import type { ReadingForm, ReadingPlan, ReadingView } from './reading.js';
+import type { ReadingBlock, ReadingForm, ReadingPlan, ReadingView } from './reading.js';
+import {validName} from './schema.js';
 
 export type ReadingRecommendation={form:ReadingForm; reason:string};
 
@@ -12,6 +14,24 @@ export function suggestReading(goal:ReadingGoal,facts:Partial<ReadingPlan>,lines
   const {lens}=goal;
   const n=lines.length;
   switch(lens){
+    case 'containment':case 'subsetOf':case 'supersetOf':
+      return facts.groups?.regions?suggest('nest','每两组要么互不相交，要么一组全部落在另一组里。同名项只写在最内层。'):
+        suggest('weave',facts.groups?.relations.some(r=>r.kind==='overlap')?
+          '有两组相互交叉。如果把它们套在一起，就会把部分重合读成完整包含。':
+          '这里没有严格包含的两组。并排对照各列的织结，就能区分完全相同和互不相交。');
+    case 'allGroups':case 'unique':case 'partial':case 'exactly':case 'atLeast':
+    case 'onlyIn':case 'together':case 'except':case 'pairDifference':case 'member':case 'membership':{
+      const {partitions,items,lists}=facts.groups!;
+      if(lens==='pairDifference')return suggest('weave','把要比较的两列标出来。每行若只有一列打了结，就能看出哪一组多列了这一项。');
+      if(['together','onlyIn','except','member','membership'].includes(lens))
+        return suggest('weave','逐行找名称，再沿指定组的列看织结，能同时查到列出和未列出的位置。');
+      if(partitions.length>9||items.some(t=>Array.from(t.name).length>8)||lists.length>4)
+        return suggest('weave','组合较多或名称较长。把每组固定在同一列，逐行核对，避免来回查印记。');
+      if(lens==='exactly'||lens==='atLeast'||lens==='unique')
+        return suggest('seals','每一瓣对应一组。数实心花瓣，就能一起找出组数相同的名称。');
+      return partitions.length*2<=items.length?suggest('seals','同一组归属只需印一次，重复的组合可以一起读。'):
+        suggest('weave','把所有组依次排开。每行的空位显示还有哪一份没有列出。');
+    }
     case 'agreement':case 'outlier':case 'withdrawn':{
       const {rows,links}=facts.sources!;
       if(lens==='withdrawn'&&links.length)
@@ -75,7 +95,17 @@ export function suggestReading(goal:ReadingGoal,facts:Partial<ReadingPlan>,lines
 }
 
 export function readingView(p:ReadingPlan):ReadingView{
-  return {lens:p.lens,form:p.form,...(p.rank?{rank:p.rank}:{}),...(p.change?{change:p.change}:{}),...(p.emphasis?{emphasis:p.emphasis}:{}),...(p.motif?{motif:p.motif}:{}),...(p.directions?{anchor:p.directions.anchor}:{})};
+  return {lens:p.lens,form:p.form,...(p.groups&&p.lens!=='source'?groupFilter(p.groups.query):{}),...(p.rank?{rank:p.rank}:{}),...(p.change?{change:p.change}:{}),...(p.emphasis?{emphasis:p.emphasis}:{}),...(p.motif?{motif:p.motif}:{}),...(p.directions?{anchor:p.directions.anchor}:{})};
+}
+
+/** Save exactly the selected view and the original evidence, dropping
+ * predicates from earlier questions. Never promote a partial stream. */
+export function readingBlock(p:ReadingPlan,id?:string):ReadingBlock|undefined{
+  if(!p?.recommendation||id!==undefined&&!validName(id))return;
+  return {type:'reading',subject:p.subject,...(id!==undefined?{id}:{}),
+    ...(p.groups?{expectedGroups:p.lines.length}:{}),...(p.origin?{origin:p.origin}:{}),
+    ...(p.requirements?{requirements:[...p.requirements]}:{}),...readingView(p),
+    items:p.lines.map(text=>({text}))};
 }
 
 /** Stated observations, the reader's question, the visual key and the
@@ -84,7 +114,9 @@ export function readingView(p:ReadingPlan):ReadingView{
 export function explainReading(p:ReadingPlan){
   if(!p.recommendation)return;
   let material='';
-  if(p.sources){
+  if(p.groups){
+    material=p.groups.lists.length+' 组清单，'+p.groups.items.length+' 个不同名称，'+p.groups.partitions.length+' 种归属组合。';
+  }else if(p.sources){
     material=new Set(p.sources.rows.map(r=>r.source)).size+' 处来源，围绕「'+p.sources.field+'」的 '+p.lines.length+' 条记录。';
   }else if(p.rates){
     const labels=rateLabels(p.rates.kind);

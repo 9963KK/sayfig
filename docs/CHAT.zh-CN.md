@@ -20,9 +20,9 @@
 
 在仓库里运行 `npm ci` 和 `npm run build`。免构建网页可以直接复制 [sayfig-chat.global.js](https://9963kk.github.io/sayfig/embed/sayfig-chat.global.js)，使用 `<script src="./sayfig-chat.global.js"></script>`，通过全局变量 `Sayfig` 访问下方的 `mountMessage`。两种构建方式选一种即可。
 
-使用打包工具时，在仓库运行 `npm pack`，在应用目录执行 `npm install /path/to/sayfig-0.5.0-rc.2.tgz`。将 `<div id="answer"></div>` 放在消息内，在浏览器里运行下面的代码。
+使用打包工具时，在仓库运行 `npm pack`，在应用目录执行 `npm install /path/to/sayfig-0.5.0-rc.3.tgz`。将 `<div id="answer"></div>` 放在消息内，在浏览器里运行下面的代码。
 
-也可以用 `npm run check:package -- --output ./verified` 生成一份安装过并通过检查的包。输出目录须为新目录，其中包括校验记录、两张渠道对比图和四张更正前后的来源核对图。完整流程见[迭代与验证](ITERATION.zh-CN.md)。
+也可以用 `npm run check:package -- --output ./verified` 生成一份安装过并通过检查的包。输出目录须为新目录，其中包括校验记录、三张多组清单图、两张渠道对比图和四张更正前后的来源核对图。完整流程见[迭代与验证](ITERATION.zh-CN.md)。
 
 ```js
 import { mountMessage } from 'sayfig/chat'
@@ -45,6 +45,44 @@ if (result?.warnings.length) console.warn(result.warnings)
 ```
 
 `render` 接收完整画布对象，也支持 `update` 和 `patch`。要保留宿主的原生正文，只传图形块。需要让 Sayfig 一起排版时，可以把 `{type:'text',text:'六月卖出 236 个。'}` 加进 `blocks`。切换图表只影响选中的块。卸载或虚拟列表回收消息时，调用 `message.destroy()`。
+
+## 从文字流里读出多组清单
+
+如果对话 SDK 只提供逐段文字，在挂载时提供读者的问题，调用 `begin({format:'text'})`，将每次新收到的字符串直接交给 `write`。这里用三段文字模拟从 SDK 收到的三个片段。为便于观察，每段之后显式刷新。接实际数据流时默认会按动画帧合并更新。
+
+```js
+import { mountMessage } from 'sayfig/chat'
+
+const chat = mountMessage(document.querySelector('#answer'), {
+  context: { question: '哪些功能恰好出现在两端？' }
+})
+const reply = chat.begin({ format: 'text' })
+for (const delta of [
+  '网页端：搜索、同步、导出、批注、外链预览\n桌面端：搜索、',
+  '同步、导出、离线阅读、快捷键\n手机端：搜索、同步、批注、',
+  '离线阅读、拍照识别'
+]) {
+  reply.write(delta)
+  reply.flush()
+}
+reply.finish()
+
+const index = chat.readings.findIndex(p => p?.groups)
+if (index >= 0) {
+  chat.setView(index, { reading: {
+    lens: 'pairDifference', include: ['网页端', '桌面端'], form: 'weave'
+  } })
+  const png = await chat.toPNG({ block: index })
+  console.log(png.type) // image/png
+}
+```
+
+这里第一段只确认网页端。直到收到换行才把桌面端纳入画面，`finish()` 会接住没有尾换行的手机端。`chat.snapshot` 保存完整文字，`chat.plan.spec` 里原文仍在，画布追加在其后。这样，查看原始回答、切换问题与下载图形可以相互独立。
+
+- 只在问题明确、回答逐行列出完整名单时，才从文字自动生成多组画布。对话式解释、额外注释、缺失或模糊的记录会保留原文。不要把猜测补作名单。
+- 如果使用 Chat Completions 的正文增量，传 `await chat.consume(response, {format:'text'})`。遇到重试用 `retry()` 清空本次片段，取消用 `cancel()`。普通文字流以 UTF-16 字符单元计，最多 6000，可通过 `maxChars` 再调低。超限会报错并恢复上次提交。没有正文或只有空白时，`finish()` 返回 `null`，保留上次提交。
+- 默认的 `begin()` 和 `consume(response)` 仍接收画布 JSON。若有结构化数据，用 [`groupBlock`](API.zh-CN.md#多组清单) 构造区块并 `chat.render({blocks:[block]})`。逐步传输 JSON 时先发送 `subject`、`lens`、条件和 `expectedGroups`，再逐条发送 `items`。缺组时不应提前提交。
+- 聊天端若已经自带正文，直接渲染结构化区块即可。需要保留读者的选择时，用 `readingBlock(chat.readings[index], 'features')` 保存，后续交给 `planReadingFollowUp`。详见[独立应用的完整用例](https://github.com/9963KK/sayfig/blob/main/tests/consumer/client.ts)。
 
 ## 核对多处说法
 

@@ -23,6 +23,7 @@ const seconds=ms=>ms==null?'—':(ms/1000).toFixed(1)+' 秒';
 const pairLabel=i=>['甲','乙'][i];
 
 export function mountEvaluation(parent,{scene,onScene,previewReading}={}){
+  const groupTasks=['groups','groupdiff','groupmember','groupnest'];
   const root=parent.attachShadow({mode:'open'});
   card(root,'style',styles);
   const nav=card(root,'nav',null,'line');
@@ -54,17 +55,30 @@ export function mountEvaluation(parent,{scene,onScene,previewReading}={}){
     session=undefined;
     paused=false;
     nav.hidden=false;
-    for(const b of nav.children)b.ariaPressed=String(b.dataset.task===set.task);
+    for(const b of nav.children)b.ariaPressed=String(b.dataset.task===(groupTasks.includes(set.task)?'groups':set.task));
     onScene?.(set.task);
     show(false);
   }
-  for(const c of Object.values(evaluations))button(nav,c.name,()=>take(c)).dataset.task=c.task;
+  for(const c of Object.values(evaluations)){
+    if(groupTasks.slice(1).includes(c.task))continue;
+    button(nav,c.task==='groups'?'比多组':c.name,()=>take(c)).dataset.task=c.task;
+  }
   function begin(){
     session=startEvaluation(set);
     paused=false;
     show();
   }
   function welcome(){
+    if(groupTasks.includes(set.task)){
+      const choices=line(frame);
+      choices.role='group';choices.ariaLabel='核对多组清单';
+      for(const id of groupTasks){
+        const b=button(choices,evaluations[id].name,()=>take(evaluations[id]));
+        b.ariaPressed=String(id===set.task);
+        if(id!=='groups')b.dataset.task=id;
+      }
+      card(frame,'small','前三种问题共用同一批清单。包含关系单独试读，四种结果分开计算。');
+    }
     card(frame,'h3',set.headline);
     card(frame,'div',set.example.question,'prompt');
     pair(set.example,set.forms,false);
@@ -210,8 +224,9 @@ export function mountEvaluation(parent,{scene,onScene,previewReading}={}){
     card(status,'small','每种呈现最多两次判断，只用于本次「'+set.name+'」试读。不会更改聊天或其他人的默认设置。');
     if(personal&&previewReading&&set.example.block.type==='reading'){
       const {subject,lens}=set.example.block;
-      const view=recommendation==='text'?{lens:'source',form:'transcript'}:{lens,form:recommendation};
-      const target={sources:'核对来源',rates:'比较人数和比例',lists:'对照清单',options:'核对条件',schedule:'查看排期'}[subject];
+      const view=recommendation==='text'?{lens:'source',form:'transcript'}:
+        subject==='groups'?{form:recommendation}:{lens,form:recommendation};
+      const target={groups:'核对多组清单',sources:'核对来源',rates:'比较人数和比例',lists:'对照清单',options:'核对条件',schedule:'查看排期'}[subject];
       button(line(status),'用'+labels[recommendation]+target,()=>previewReading(subject,view));
     }
     const table=card(frame,'table');

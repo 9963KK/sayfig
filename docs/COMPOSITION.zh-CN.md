@@ -2,6 +2,8 @@
 
 [隐去数字看六幅图](https://9963kk.github.io/sayfig/features/#composition/books-overview-blind) · [带着数据比较](https://9963kk.github.io/sayfig/features/#composition/books-overview) · [试一试只有部分画法适用的情况](https://9963kk.github.io/sayfig/features/#composition/rates-compare)
 
+也可以从[没有数值的三份清单](GROUPS.zh-CN.md)开始。沿经纬找一项属于谁，数实心花瓣看它出现于几组。只有一组完整包含另一组且没有部分交叉时，才用色块的边界表达归属。
+
 一家书店周一到周日卖出 **54、108、76、92、88、153、129 本**书。先别算，看看哪天最多、哪天最少。再找一找，哪两天卖得很接近？
 
 [![同一周的七天，在山脊、花圃、色块、色环、横条和织带中的对应位置。图中只写星期，隐去数值和答案标记。](composition-grid.png)](https://9963kk.github.io/sayfig/features/#composition/books-overview-blind)

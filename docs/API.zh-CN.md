@@ -4,6 +4,63 @@
 
 让模型按顺序输出结构化 JSON。浏览器在 JSON 尚未完整时先显示已知字段，随后局部更新 DOM。使用 Web Component 和 Shadow DOM，支持原生页面与组件框架。服务端可单独使用主入口。
 
+## 多组清单
+
+`compareGroups(lists, query?)` 在没有 DOM 的环境中也能核对交集、差异和包含关系。`groupBlock({lists, id?, lens?, form?, ...})` 生成可交给画布的 `ReadingBlock`。这些函数可从 `sayfig` 或 `sayfig/chat` 导入。[对照三种构图](GROUPS.zh-CN.md) · [直接接收文字流](CHAT.zh-CN.md#从文字流里读出多组清单)
+
+```js
+import { compareGroups, groupBlock, planReading, readingBlock } from 'sayfig'
+
+const lists = [
+  { name: '网页端', entries: ['搜索', '同步', '导出', '批注', '外链预览'] },
+  { name: '桌面端', entries: ['搜索', '同步', '导出', '离线阅读', '快捷键'] },
+  { name: '手机端', entries: ['搜索', '同步', '批注', '离线阅读', '拍照识别'] }
+]
+const query = { lens: 'exactly', degree: 2 }
+const data = compareGroups(lists, query)
+if (data) {
+  console.log(data.matches.map(i => data.items[i].name)) // 导出、批注、离线阅读
+  console.log(data.items[2].positions) // [2, 2, null]
+}
+
+const block = groupBlock({ id: 'features', lists, ...query })
+if (block) {
+  const pair = planReading(block, {
+    lens: 'pairDifference', include: ['网页端', '桌面端']
+  })
+  if (pair) {
+    console.log(pair.summary) // 网页多列出批注和外链预览，桌面多列出离线阅读和快捷键
+    const saved = readingBlock(pair, block.id)
+    console.log(saved.lens, saved.degree) // pairDifference, undefined
+  }
+}
+```
+
+输入为 3–6 份有不同标题的完整清单。每份 1–12 个名称，组内不重复。标题最多 16 个字符，名称最多 24 个字符，合成的 `组名：名称、名称` 一行最多 160 个字符。沿用 `readList` 的文字规则，名称须含字母或汉字，允许 `C++`、`C#`、`Editor Pro` 等写法。按完整名称匹配，区分大小写。缺失项、占位符、无效条件或不兼容的画法返回 `undefined`，合法的空交集返回 `matches: []`。只有两份清单时用 [`compareLists`](#从原文到画面)。
+
+| `GroupQuery.lens` | 条件 | 如何选取 |
+| --- | --- | --- |
+| `allGroups`（默认） | 无 | 所有组均列出 |
+| `exactly`、`atLeast` | `degree` 默认为 2，范围从 1 到组数 | 列出该名称的组数等于或至少达到指定数目 |
+| `unique`、`partial` | 无 | 仅一组列出，或至少一组列出且至少一组未列出 |
+| `together`、`onlyIn` | `include` 为至少一个组名 | 指定组全部列出。前者允许其他组也列出，后者排除其他组 |
+| `pairDifference` | `include` 为两个不同组名 | 只在选中两组之一列出。保留方向，其他组不限 |
+| `except` | `include`、`exclude` 非空且不重叠 | 选中的组全部列出，排除的组全部未列出。其他组不限 |
+| `member` | `member` 为某个原始名称 | 核对它在各组中的具体位置 |
+| `membership` | 无 | 返回所有名称的归属，不预选某一个名称 |
+| `containment` | 无 | 按组检查严格包含与相等，读取 `relations`，无单项命中 |
+| `subsetOf`、`supersetOf` | `include` 中只写一个参照组名 | 前者找参照组完整包含的组，后者找完整包含参照组的组。都包括相等的其他组 |
+
+`GroupComparison` 的下标从 0 开始，保留组的输入顺序和名称第一次出现的顺序。
+
+- `lists` 保存原始清单。`items[i].members` 指向列出该名称的组。`positions[j]` 是它在第 j 组中的位置，`null` 仅表示该组未列出。
+- `matches` 指向 `items`。`partitions` 把归属组合完全相同的条目放在一起，每项恰好出现一次。`ReadingPlan.selected` 指向原文行，用于定位证据。
+- `relations` 列出所有无序组对。`left` 和 `right` 是清单下标。`kind` 以左组相对右组为准，可为 `subset`、`superset`、`equal`、`overlap` 或 `disjoint`。`common`、`leftOnly`、`rightOnly` 都是名称下标。
+- `listMatches` 在包含关系问题下给出结果清单的下标，指定参照时排除参照组自身。其余提问用 `matches` 读取名称。
+- `regions` 只在存在严格包含且无部分交叉时提供。每个区域的 `lists` 共用边界，`items` 只收最内层直接列出的名称，子区域里的名称也属于外层。
+
+`groupBlock` 自动写入 `expectedGroups`。可选 `weave`、`seals`、有 `regions` 时的 `nest`，或用 `lens: 'source'` 看原文。`planReading(block, view, true)` 仅供预览，`groups.status` 为 `pending`，不会给出最终匹配、包含关系或摘要。完整提交后为 `ready`。`readingBlock(plan, id?)` 把已完成的读法和原文重新存成区块，只保留当前条件，忽略临时预览。需要保留 ID 时显式传入。已有应用继续使用 `readingView(plan)` 保存显示选择即可。
+
 ## 核对来源与更正
 
 `compareSources(rows)` 在 Node.js 或浏览器里逐字比较同一事项的不同说法。`sourceBlock({ rows, ... })` 把它们变成可以播放、追问和导出图片的区块。两者均可从 `sayfig` 与 `sayfig/chat` 导入。
@@ -71,14 +128,14 @@ if (block) {
 
 ## 本地读图与审美比较
 
-从 `sayfig` 或 `sayfig/chat` 引入 `startEvaluation` 和 `evaluate`。题库由接入端提供，按任务记录两种构图和原文的阅读结果，单独征询审美偏好。试读不需要模型。查看[试读方法与接入示例](EVALUATION.zh-CN.md)或[体验九类任务](https://9963kk.github.io/sayfig/features/#evaluation/options)。
+从 `sayfig` 或 `sayfig/chat` 引入 `startEvaluation` 和 `evaluate`。题库由接入端提供，按任务记录两种构图和原文的阅读结果，单独征询审美偏好。试读不需要模型。查看[试读方法与接入示例](EVALUATION.zh-CN.md)或[体验十三项任务](https://9963kk.github.io/sayfig/features/#evaluation/options)。
 
 - `startEvaluation(set, random?)` 返回顺序已确定的 `EvaluationSession`。用 `evaluate(set, session).next` 获取下一次呈现的题号和画法。
 - 宿主只需追加 `{ choice, ms, reasons? }` 到 `session.responses`。再次运行 `evaluate` 会从题库重算判定，并返回 `rows`、`votes`、`measures` 和单独的 `check`。复核通过后 `recommendation` 才有值，是否采用由宿主决定。
 
 ## 从原文到画面
 
-`reading` 读入逐条原文，适合人数与比例、两份清单对照、日程、短文、发言、按条件筛选、相对方位和公告更正。查看[读图指南与接入示例](READING.zh-CN.md)或在[功能清单](https://9963kk.github.io/sayfig/features/#read-options/check-gaps-doors-forms)里试用。
+`reading` 读入逐条原文，适合多组归属、来源核对、人数与比例、两份清单对照、日程、短文、发言、按条件筛选、相对方位和公告更正。查看[读图指南与接入示例](READING.zh-CN.md)或在[功能清单](https://9963kk.github.io/sayfig/features/#read-options/check-gaps-doors-forms)里试用。
 
 - `readingFromQuestion(question, answer?)` 识别受支持的中文提问。已知材料种类时可直接用 `materialBlock({subject,text})`。两者在无法核对时都会返回 `undefined`。
 - `readList(text)` 解析一行具名清单，返回 `{name,entries}`。每份 1–12 个名称，按字面区分大小写，同一份内不重复。

@@ -1,4 +1,5 @@
 import type {DisplayGoal} from './display-goal.js';
+import {groupResult} from './groups.js';
 import {rateLabels,type RateLens} from './rates.js';
 import {rateEvidence} from './reading-rates.js';
 import type {ReadingLens,ReadingPlan,ReadingSubject,ScheduleEvent} from './reading.js';
@@ -13,6 +14,15 @@ export type ChangeFocus=NonNullable<ScheduleEvent['rain']>;
 export const changes={move:'换场地',cancel:'取消',stay:'照常',unknown:'待确认'} as const;
 
 const bases:Record<ReadingLens,string>={
+  containment:'逐项核对两份清单。内层的每一项都必须出现在外层，名称完全相同的清单合并说明。',
+  membership:'把每个名称与列出它的全部组对应起来。空心只说明这份清单未列出。',
+  subsetOf:'逐组核对该组的每一项是否都列在参照组中。包括同名项完全相同的其他组。',
+  supersetOf:'逐组核对是否列出了参照组的每一项。包括同名项完全相同的其他组。',
+  allGroups:'名称必须逐字出现在每一组。',unique:'每个名称恰好由一组列出。',partial:'只列出至少一组有、至少一组未列出的名称。',
+  exactly:'逐项数清出现的组数，多一组或少一组都不算。',atLeast:'逐项核对出现的组数，达到门槛或更多都算。',
+  together:'指定的组都要列出，允许其他组也列出。',onlyIn:'指定的组都要列出，其他组都没有列出。',
+  except:'包含指定的组，排除明确指出的组，未指定的组不限。',member:'按完整名称逐行核对。保留原始位置，不合并近似名称。',
+  pairDifference:'只比较指定的两组。一边列出、另一边未列出的名称分别保留，其他组不影响结果。',
   agreement:'按原文逐字核对，明确更正只替换同一来源的原说法。',
   outlier:'三处各有一种当前写法，两处相同，找出单独的一处。写法出现的次数不能证明真伪。',
   withdrawn:'只标出有明确更正的原记录。核对来源、事项以及更正前的写法是否相符。',
@@ -34,6 +44,10 @@ const changeQuestion:Record<ChangeFocus,string>={
   move:'哪些活动换了场地？',cancel:'哪些活动取消了？',stay:'哪些活动照常举行？',unknown:'哪些活动的安排还要确认？'
 };
 export function readingGoal(lens:ReadingLens,label:string,question:string,facts:Partial<ReadingPlan>):ReadingGoal{
+  if(facts.groups&&lens!=='source'){
+    const result=groupResult(facts.groups);
+    return {lens,label:result.label,question:result.question,evidence:bases[lens]};
+  }
   if(facts.sources&&lens==='agreement')question='各来源的「'+facts.sources.field+'」写法一致吗？';
   if(facts.rates&&lens!=='source'){
     const {kind}=facts.rates;

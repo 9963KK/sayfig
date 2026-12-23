@@ -1,7 +1,7 @@
 import {structureGoal} from './structure-query.js';
 import { planReading, type ReadingBlock } from './reading.js';
 import type { RateFacts } from './rates.js';
-import { inspectReading, requestedReading, readingDraft, requestedForm } from './material.js';
+import { groupReply, inspectReading, requestedReading, readingDraft, requestedForm } from './material.js';
 import { materializePage } from './data.js';
 import { period, readFacts, type Facts } from './facts.js';
 import { calculateMetric, requestedMetric, intervalOf, type Metric, type Interval } from './metrics.js';
@@ -354,6 +354,10 @@ export function previewPlanner(context?:AnswerContext):(spec:BoardSpec)=>BoardSp
     if(!question||metric||context.interval||blockId||sourceIntent)return spec=>spec;
     return spec=>{
       const blocks=spec.blocks??[];
+      if(blocks.length&&blocks.length<10&&blocks.every(b=>b.type==='text')&&!readingDraft(question)){
+        const reading=groupReply(question,blocks.map(b=>b.text).join('\n'),true);
+        if(reading)return {...spec,blocks:[...blocks,reading]};
+      }
       const readers=blocks.filter(b=>b.type==='reading');
       if(readers.length!==1)return spec;
       const target=requestedReading(question,readers[0] as ReadingBlock,true);

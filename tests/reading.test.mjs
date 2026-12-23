@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { understand, planAnswer, materialBlock, readingDraft, planReading, alternateReading, explainReading, planReadingFollowUp, readingFromQuestion, readEvent, readSpeech, readingEvidence, readingForms,
   sharedTimes, revisionChain, directionsOf, readDirection, checkOptions, validateSpec, resolvePage, parsePartialJson,
-  fitBlock, REGISTRY } from '../dist/index.js';
+  fitBlock, REGISTRY, readingBlock } from '../dist/index.js';
 import { questionPreview, keepQuestionPreview } from '../dist/answer.js';
 import { readAlternative } from '../dist/reading-options.js';
 import { materials, samplesBySubject, materialPrompt, creativePrompts, readingPrompt, readingScene, readingRoute } from '../demo/catalog/readings.mjs';
@@ -35,7 +35,9 @@ test('the task, evidence, focus, compatible artwork and source remain distinct f
         const art=planReading(decision.block,view);
         assert.deepEqual(art.selected,focus.selected);
         assert.equal(art.summary,focus.summary);
-        const html=REGISTRY.get('reading').render({...decision.block,...view},{live:false});
+        const saved=readingBlock(art);
+        assert.deepEqual(planReading(saved),art);
+        const html=REGISTRY.get('reading').render(saved,{live:false});
         assert.ok(html.includes('data-form="'+form+'"'),form);
         assert.ok(!html.includes('NaN')&&!html.includes('undefined'));
         pictures.add(html.replace(/data-form="[^"]+"/g,''));

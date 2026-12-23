@@ -1,6 +1,8 @@
 import { readingGoal, changes, type ChangeFocus, type ReadingGoal } from './reading-goal.js';
 import { rateFacts, rateResult, rateQuestionText } from './reading-rates.js';
 import {sourceFacts,sourceResult} from './reading-sources.js';
+import {groupPlan} from './reading-groups.js';
+import {groupLenses,groupFilter,groupResult,type GroupComparison,type GroupFilter,type GroupLens} from './groups.js';
 import type {SourceComparison} from './sources.js';
 import { rateLabels, rateMetrics, type RateFacts, type RateLens, type RateRank } from './rates.js';
 import { compareLists, readList, matchesListFocus, listExplanation, type ListComparison, type ListLens } from './reading-lists.js';
@@ -12,9 +14,12 @@ import { checkOptions, type CheckedAlternative } from './reading-options.js';
 import type { BlockSpec } from './types.js';
 
 /** Canonical input stores source clauses, never a generated interpretation. */
-export const subjects = ['schedule','passage','voices','options','directions','revisions','lists','rates','sources'] as const;
+export const subjects = ['schedule','passage','voices','options','directions','revisions','lists','rates','sources','groups'] as const;
 export type ReadingSubject = typeof subjects[number];
 export const readingLenses = {
+  allGroups:'全部共有',unique:'各组独有',partial:'看差异',exactly:'恰好',atLeast:'至少',
+  onlyIn:'只在指定组',together:'指定组共有',except:'指定组差集',pairDifference:'两组差异',member:'查归属',containment:'包含关系',
+  membership:'逐项归属',subsetOf:'它包含的组',supersetOf:'包含它的组',
   agreement:'各处写法',outlier:'单独的写法',withdrawn:'已更正项',
   countRate:'两项对照',count:'达成人数',rate:'达成比例',base:'基数',
   difference:'看差异',intersection:'两边都有',firstOnly:'仅第一份',secondOnly:'仅第二份',
@@ -22,6 +27,7 @@ export const readingLenses = {
   current:'更正结果',history:'逐条核对',bearings:'逐处看方位',around:'换参照点',eligible:'符合条件', absent:'明确缺少', gaps:'待确认项', rhythm:'句子节奏', echo:'词语复现', voices:'各方原话', conditions:'附带条件', source:'原文'
 };
 export const readingForms = {
+  weave:'经纬织谱',seals:'套色花印',nest:'嵌套色块',
   register:'对位表',clippings:'剪报栏',
   spread:'对开标尺',stems:'点线谱',
   arches:'套色拱窗',leaves:'对生叶谱',
@@ -32,8 +38,9 @@ export const readingForms = {
 export type ReadingLens = keyof typeof readingLenses;
 export type ReadingForm = keyof typeof readingForms;
 export type LengthFocus='shortest'|'longest';
-export type ReadingView = { change?:ChangeFocus; lens?:ReadingLens; form?:ReadingForm; motif?:string; anchor?:string; emphasis?:LengthFocus;rank?:RateRank };
+export type ReadingView = GroupFilter & { change?:ChangeFocus; lens?:ReadingLens; form?:ReadingForm; motif?:string; anchor?:string; emphasis?:LengthFocus;rank?:RateRank };
 export type ReadingBlock = ReadingView & {
+  expectedGroups?:number;
   type:'reading'; id?:string; subject:ReadingSubject; items:{text:string}[]; requirements?:string[]; origin?:'draft';
 };
 export type ScheduleEvent = {
@@ -57,6 +64,7 @@ export type ReadingPlan = {
   recommendation?:ReadingRecommendation;
   revisions?:Revision[];
   sources?:SourceComparison;
+  groups?:GroupComparison;
   comparison?:ListComparison;
   rates?:RateFacts;rank?:RateRank;
   directions?:Directions;
@@ -186,6 +194,11 @@ export const isGlyph=(ch:string)=>/[\p{L}\p{N}]/u.test(ch);
 export const countLetters=(line:string)=>Array.from(line).filter(isGlyph).length;
 const rowLabels=(rows:number[])=>rows.map(i=>i+1).join('、');
 const questions:Record<ReadingLens,string>={
+  allGroups:'各组都列出了哪些项？',unique:'哪些只出现在一组？',partial:'哪些项没有在所有组中出现？',containment:'哪些组完全包含另一组？',
+  exactly:'哪几项恰好出现在指定数量的组中？',atLeast:'哪几项达到指定组数？',
+  together:'指定的组都列出了哪些项？',onlyIn:'哪些项只在指定组出现？',except:'哪些项一边有、另一边未列出？',
+  pairDifference:'两组各多列出了哪些项？',member:'哪些组列出了这一项？',
+  membership:'每一项分别属于哪些组？',subsetOf:'它包含哪些组？',supersetOf:'哪些组包含它？',
   agreement:'各来源的写法一致吗？',outlier:'哪一份和另外两份不同？',withdrawn:'哪些原记录已被更正？',
   countRate:'人数和比例分别谁领先？',count:'哪一组达成人数最多？',base:'哪一组基数最大？',rate:'哪一组比例最高？',
   difference:'两份清单有哪些不同？',intersection:'两份清单都列出了哪些项？',firstOnly:'哪些只在第一份？',secondOnly:'哪些只在第二份？',
@@ -197,6 +210,9 @@ const questions:Record<ReadingLens,string>={
   voices:'各方分别说了什么？',conditions:'哪些话带有前提？',source:'原文写了什么？'
 };
 const guides:Record<ReadingForm,string>={
+  weave:'每列是一组。沿着名称往右看，织结表示组内列出了这一项。',
+  nest:'从里向外读。内层列出的项也属于包住它的每一层。并列的色块互不相交，面积不表示数量。',
+  seals:'按上方图例认方向，一片实心花瓣代表一组。同一枚花印下的名称归属相同。',
   register:'一行一条记录。同列表示写法相同，斜线划去已更正的原记录。',
   clippings:'每栏一种当前写法。',
   spread:'从零起看每列的长度。',stems:'从零起看每组圆点的高度。',
@@ -213,6 +229,10 @@ const guides:Record<ReadingForm,string>={
   transcript:'沿原文逐句核对。'
 };
 const choices:Record<ReadingLens,ReadingForm[]>={
+  allGroups:['weave','seals'],unique:['seals','weave'],partial:['weave','seals'],containment:['weave','seals'],
+  exactly:['seals','weave'],atLeast:['seals','weave'],onlyIn:['weave','seals'],
+  together:['weave','seals'],except:['weave','seals'],pairDifference:['weave','seals'],member:['weave','seals'],
+  membership:['weave','seals'],subsetOf:['weave','seals'],supersetOf:['weave','seals'],
   agreement:['register','clippings'],outlier:['register','clippings'],withdrawn:['register','clippings'],
   countRate:['spread','stems'],count:['spread','stems'],rate:['spread','stems'],base:['spread','stems'],
   difference:['arches','leaves'],intersection:['leaves','arches'],firstOnly:['arches','leaves'],secondOnly:['arches','leaves'],
@@ -245,6 +265,7 @@ export function planReading(block:BlockSpec,view:ReadingView={},live=false):Read
     lines.push(item.text);
   }
   if(subject!=='options'&&block.requirements!==undefined)return;
+  if(subject!=='groups'&&(block.expectedGroups!==undefined||Object.keys(groupFilter(block as ReadingBlock)).length||Object.keys(groupFilter(view)).length))return;
   const anchor=view.anchor??block.anchor;
   if(anchor!==undefined&&subject!=='directions')return;
   const motif=view.motif??block.motif;
@@ -258,7 +279,25 @@ export function planReading(block:BlockSpec,view:ReadingView={},live=false):Read
   if(change!==undefined&&(subject!=='schedule'||target!=='rain'||typeof change!=='string'||!Object.hasOwn(changes,change)))return;
   let lenses:ReadingLens[], selected:number[]=[],summary='';
   const facts:Partial<ReadingPlan>={};
-  if(subject==='sources'){
+  if(subject==='groups'){
+    if(block.origin!==undefined)return;
+    const lens=target??'allGroups';
+    if(lens!=='source'&&!groupLenses.includes(lens as GroupLens))return;
+    const counting=(key:unknown)=>key==='exactly'||key==='atLeast';
+    const defaults=view.lens===undefined||view.lens===block.lens?groupFilter(block as ReadingBlock):
+      counting(view.lens)&&counting(block.lens)?groupFilter({degree:block.degree}):{};
+    const filter={...defaults,...groupFilter(view)};
+    const data=groupPlan(lines,{lens:lens==='source'?'allGroups':lens as GroupLens,...filter},live,block.expectedGroups);
+    if(!data)return;
+    facts.groups=data;
+    lenses=['allGroups','exactly','atLeast','unique','partial','membership','containment'];
+    if(!lenses.includes(lens)&&lens!=='source')lenses.push(lens);
+    if(lens!=='source'&&!live){
+      const result=groupResult(data);
+      selected=result.selected;
+      summary=result.summary;
+    }
+  }else if(subject==='sources'){
     if(block.origin!==undefined)return;
     const data=sourceFacts(lines,live);
     if(typeof data==='string')return;
@@ -444,11 +483,22 @@ export function planReading(block:BlockSpec,view:ReadingView={},live=false):Read
     if(form==='scroll')return lines.length<=8;
     return true;
   });
+  if(lens!=='source'&&facts.groups?.regions)forms.unshift('nest');
   const preferred:ReadingForm|undefined=view.form??(view.lens!==undefined&&view.lens!==block.lens?undefined:block.form);
   if(preferred!==undefined&&!forms.includes(preferred)&&!live)return;
   const recommendation=live?undefined:suggestReading(goal,facts,lines,forms);
-  const form=preferred&&forms.includes(preferred)?preferred:recommendation?.form??forms[0];
+  const waiting=facts.groups&&live&&(!facts.groups.expectedGroups||facts.groups.expectedGroups>4)&&forms.includes('weave');
+  const form=preferred&&forms.includes(preferred)?preferred:recommendation?.form??(waiting?'weave':forms[0]);
   let guide=guides[form];
+  if(facts.groups&&lens!=='source'&&form!=='nest'){
+    if(live)guide+='清单陆续到达，收齐后再判断归属。';
+    else if(lens==='pairDifference')guide+=form==='weave'?'只看指定的两列，找一边有织结、另一边为空心的行。':
+      '只看指定的两个方向，找一瓣实心、另一瓣空心的花印。';
+    else if(lens==='containment'||lens==='subsetOf'||lens==='supersetOf')guide+=form==='weave'?'一列有织结的每一行，在另一列也都有织结，后一组就包含前一组。':
+      '一个方向有实心花瓣时，另一个方向也总是实心，后一组就包含前一组。';
+    else guide+='空心只表示清单中未列出。';
+  }
+  if(!live&&(lens==='subsetOf'||lens==='supersetOf'))guide+='方框标参照组，下划线标结果。清单相同也计入。';
   if(facts.sources&&form==='clippings'&&facts.sources.links.length)guide+='下方按更正顺序列出原话和改后的写法。';
   if(facts.sources&&lens!=='source')guide+=live?'收齐后再核对。':'只核对所给原文，实际安排请向发布方确认。';
   if(facts.rates&&lens!=='source'){
@@ -495,10 +545,13 @@ export function alternateReading(block:BlockSpec,change:'lens'|'form',view:Readi
   const common={motif:p.motif,anchor:p.directions?.anchor,emphasis:p.emphasis,rank:p.rank};
   if(change==='form'){
     const form=p.forms.find(f=>f!==p.form);
-    return form?planReading(block,{...common,lens:p.lens,form,change:p.change}):undefined;
+    return form?planReading(block,{...common,...(p.groups?groupFilter(p.groups.query):{}),lens:p.lens,form,change:p.change}):undefined;
   }
   if(change!=='lens')return;
   const pairs:Partial<Record<ReadingLens,ReadingLens>>={
+    exactly:'atLeast',atLeast:'exactly',allGroups:'unique',unique:'allGroups',partial:'allGroups',containment:'partial',
+    onlyIn:'together',together:'onlyIn',except:'together',pairDifference:'together',member:'membership',
+    membership:'allGroups',subsetOf:'supersetOf',supersetOf:'subsetOf',
     agreement:p.sources?.outlier===undefined?'withdrawn':'outlier',outlier:'agreement',withdrawn:'agreement',
     count:'rate',rate:'count',countRate:'rate',base:'count',
     difference:'intersection',intersection:'difference',firstOnly:'secondOnly',secondOnly:'firstOnly',
@@ -506,8 +559,10 @@ export function alternateReading(block:BlockSpec,change:'lens'|'form',view:Readi
   };
   const wanted=pairs[p.lens];
   const lens=p.lens==='overlap'&&p.lenses.includes('venue')&&!p.lenses.includes('originalVenue')?'venue':
-    p.lens==='venue'&&!p.lenses.includes('originalVenue')?'overlap':wanted&&p.lenses.includes(wanted)?wanted:p.lenses.find(l=>l!==p.lens&&l!=='source');
+    p.lens==='venue'&&!p.lenses.includes('originalVenue')?'overlap':wanted&&(p.groups||p.lenses.includes(wanted))?wanted:p.lenses.find(l=>l!==p.lens&&l!=='source');
   // Build a fresh view so an explicitly selected form can't leak across questions.
-  const {form,...source}=block;
-  return lens?planReading(source,{...common,lens}):undefined;
+  const {form,degree,include,exclude,member,...source}=block;
+  const next=p.groups?.query;
+  return lens?planReading(source,{...common,lens,
+    ...(next?.degree?{degree:next.degree}:{}),...(next?.include?{include:next.include}:{})}):undefined;
 }

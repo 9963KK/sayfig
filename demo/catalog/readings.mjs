@@ -5,6 +5,12 @@ export const meeting={
   task:'哪两场同时使用同一间会议室？',example:'把版本复盘改到10:00–10:45'
 };
 export const materials={
+  groups:{
+    name:'三端功能',
+    text:'网页端：搜索、同步、导出、批注、外链预览\n桌面端：搜索、同步、导出、离线阅读、快捷键\n手机端：搜索、同步、批注、离线阅读、拍照识别',
+    task:'哪些功能恰好出现在两端？',example:'把「导出」加入手机端',
+    hint:'每行写一份完整清单，如「网页端：搜索、同步、导出」。写 3 到 6 行，每行 1 到 12 项。列名要不同，组内不能重名。点名称可核对每份原文。'
+  },
   sources:{
     name:'开幕日期',
     text:'官网：开幕日期为周五。\n海报：开幕日期为周六。\n邀请函：开幕日期为周五。',
@@ -57,11 +63,14 @@ export const materials={
 // Preserve previously shared examples. New visits to text analysis open
 // a copy check, with the source visible before any visual interpretation.
 export const checks={
+  groups:{name:'版本包含关系',text:'基础版：检索、导出\n编辑版：检索、导出、批注、版本对比\n团队版：检索、导出、批注、版本对比、共享空间、审阅\n审阅版：共享空间、审阅',
+    lens:'containment',example:'把「批注」加入审阅版'},
   passage:{name:'入场通知',text:'入场前请登记。请出示预约码。团体访客由领队统一登记。',example:'「登记」在哪几句出现？'},
   options:{name:'设备核对',text:'甲馆：没有投影，白板待确认。\n乙馆：有白板和投影。\n丙馆：有投影，没有白板。',requirements:['投影','白板'],example:'哪些场馆有待确认项？'},
   schedule:{name:'一分钟的冲突',text:'早读 08:00–09:00 在大厅，雨天移到小厅。\n签售 08:59–10:00 在小厅，雨天照常。\n观影 19:00–21:00 在小厅，雨天取消。',example:'原计划中哪些活动共用场地？'}
 };
 export const samplesBySubject={
+  groups:{name:'四组分工',text:'策展组：阿宁、小乔、陆一、方野\n设计组：阿宁、陆一、唐可、林月\n编辑组：阿宁、小乔、唐可、陆一\n摄影组：阿宁、方野、陈舟',example:'「陆一」在哪些组出现？'},
   sources:{name:'集合地点',text:'报名页：集合地点为北门。\n会务邮件：集合地点为南门。\n报名页更正：集合地点从北门改为东门。',
     example:'补充「会务邮件更正：集合地点从南门改为东门。」'},
   rates:{name:'活动到场率',text:'上午场：150 人报名，90 人到场。\n下午场：80 人报名，64 人到场。\n晚场：120 人报名，84 人到场。',example:'把下午场的报名人数改为 100 人'},
@@ -82,13 +91,13 @@ const readingTasks={
 };
 export const materialPrompt=(subject)=>materials[subject].text+'\n'+materials[subject].task;
 
-const subjectLabels={sources:'这组来源',rates:'这组人数记录',lists:'这两份清单',revisions:'这组公告',directions:'这组方位',options:'这些选项',schedule:'这份日程',passage:'这段短文',voices:'这组发言'};
+const subjectLabels={groups:'多组清单',sources:'这组来源',rates:'这组人数记录',lists:'这两份清单',revisions:'这组公告',directions:'这组方位',options:'这些选项',schedule:'这份日程',passage:'这段短文',voices:'这组发言'};
 
 // Make the proposed message readable before it is sent. Only the user's copy
 // of the draft contains edited content. Public links describe preset views.
 export function readingPrompt(p,forms){
   const query=p.lens==='source'?'请核对'+subjectLabels[p.subject]+'原文。':
-    p.rates||p.sources?p.goal.question:
+    p.rates||p.sources||p.groups?p.goal.question:
     p.lens==='rhythm'&&p.emphasis?(p.emphasis==='longest'?'哪一句最长？':'哪一句最短？'):
     p.lens==='around'?'以'+p.directions.anchor+'为参照，标出方位。':
     p.lens==='echo'?'「'+p.motif+'」在哪几句出现？':
@@ -99,14 +108,46 @@ export function readingPrompt(p,forms){
   return p.lines.join('\n')+'\n'+form+details+query;
 }
 
+// Encode positions in a built-in example, never user-supplied names.
+function groupPin({query,lists,items}){
+  const ids=names=>names.map(s=>1+lists.findIndex(l=>l.name===s)).join('');
+  if(query.degree&&query.degree!==2)return '-d'+query.degree;
+  if(query.member)return '-m'+items.findIndex(t=>t.name===query.member);
+  if(query.include)return '-i'+ids(query.include)+(query.exclude?'x'+ids(query.exclude):'');
+  return '';
+}
 export function readingScene(p,alternate){
   const index=p.lens==='around'?p.directions.names.indexOf(p.directions.anchor):0;
-  return (alternate?'alt-':'')+p.lens.toLowerCase()+'-'+p.form+(p.rank==='lowest'&&p.lens!=='source'?'-lowest':p.change?'-'+p.change:index>0?'-p'+index:p.lens==='rhythm'&&p.emphasis?'-'+p.emphasis:'');
+  return (alternate?'alt-':'')+p.lens.toLowerCase()+'-'+p.form+(p.groups?groupPin(p.groups):
+    p.rank==='lowest'&&p.lens!=='source'?'-lowest':p.change?'-'+p.change:index>0?'-p'+index:p.lens==='rhythm'&&p.emphasis?'-'+p.emphasis:'');
 }
 export function readingRoute(scene,p){
-  const [name,form,pin]=scene.replace(/^alt-/,'').split('-');
-  const lens=p.lenses.find(l=>l.toLowerCase()===name);
+  const [name,form,pin,...extra]=scene.replace(/^alt-/,'').replace(/-(?:pair|forms)$/,'').split('-');
+  const choices=p.groups?[...p.lenses,'together','onlyIn','except','pairDifference','member','subsetOf','supersetOf']:p.lenses;
+  const lens=choices.find(l=>l.toLowerCase()===name);
   if(!lens||!form)return;
+  if(p.groups){
+    const {lists,items}=p.groups;
+    if(extra.length||!(lens==='source'?form==='transcript':['weave','seals'].includes(form)||form==='nest'&&p.groups.regions))return;
+    if(lens==='exactly'||lens==='atLeast'){
+      const degree=pin===undefined?2:/^d[1-6]$/.test(pin)?Number(pin[1]):0;
+      return degree&&degree<=lists.length?{lens,form,degree}:undefined;
+    }
+    if(lens==='member'){
+      const member=/^m\d{1,2}$/.test(pin)&&items[Number(pin.slice(1))]?.name;
+      return member?{lens,form,member}:undefined;
+    }
+    if(['together','onlyIn','except','pairDifference','subsetOf','supersetOf'].includes(lens)){
+      const codes=/^i([1-6]{1,6})(?:x([1-6]{1,6}))?$/.exec(pin);
+      if(!codes||!!codes[2]!== (lens==='except'))return;
+      const names=s=>Array.from(s,d=>lists[Number(d)-1]?.name);
+      const include=names(codes[1]),exclude=names(codes[2]??''),all=include.concat(exclude);
+      if(all.some(n=>!n)||new Set(all).size!==all.length||lens==='pairDifference'&&include.length!==2)return;
+      if((lens==='subsetOf'||lens==='supersetOf')&&include.length!==1)return;
+      return {lens,form,include,...(exclude.length?{exclude}:{})};
+    }
+    return pin===undefined?{lens,form}:undefined;
+  }
   const anchor=lens==='around'&&/^p\d+$/.test(pin)?p.directions.names[Number(pin.slice(1))]:undefined;
   const emphasis=lens==='rhythm'&&['longest','shortest'].includes(pin)?pin:undefined;
   const change=lens==='rain'&&['move','stay','cancel','unknown'].includes(pin)?pin:undefined;

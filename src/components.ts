@@ -12,6 +12,9 @@ import { diagramEdges, structureKinds, type Diagram } from './structure.js';
 import { sanitizeSvg } from './svg.js';
 
 const S = (max: number): JSONSchema => ({ type: 'string', maxLength: max });
+// A single text reply can contain six complete 160-character lists.
+// Preserve it up to the same limit used to inspect a material passage.
+export const textLimit=6000;
 const N: JSONSchema = { type: 'number' };
 const obj = (properties: Record<string, JSONSchema>, required: string[] = []): JSONSchema & { type: 'object' } => ({ type: 'object', required, properties });
 const arr = (items: JSONSchema, max: number, min = 1): JSONSchema => ({ type: 'array', minItems: min, maxItems: max, items });
@@ -49,7 +52,7 @@ export const COMPONENTS: GenComponent[] = [
   {
     type: 'text',
     usage: '{text} a short paragraph; Markdown links/bold/lists allowed',
-    schema: obj({ text: S(800) }, ['text']),
+    schema: obj({ text: S(textLimit) }, ['text']),
     render: (p, c) => `<div class="text">${c.md(p.text)}</div>`,
   },
   {

@@ -1,4 +1,5 @@
 import { esc } from './text.js';
+import {groupInclusion} from './groups.js';
 import {rateLabels} from './rates.js';
 import { intervalLabel, rainPlace, type ReadingPlan } from './reading.js';
 
@@ -39,6 +40,27 @@ export function readingEvidence(p:ReadingPlan,row:number):ReadingEvidence|undefi
         (s.place?'共用'+s.place:'时间重叠')).join('。');
       if(!detail)detail=p.missing?.includes(row)?p.lens==='wetOverlap'?'安排尚未确认。':'缺少已确认的场地。':p.rain&&e.rain==='cancel'?'雨天已取消。':
         p.lens==='overlap'||p.lens==='wetOverlap'?'与其他已知场次没有重叠。':'没有查到同时共用场地的记录。';
+    }
+  }else if(p.groups){
+    const data=p.groups;
+    if(p.lens==='containment'||p.lens==='subsetOf'||p.lens==='supersetOf'){
+      const {equal,inside,outside}=groupInclusion(data,row);
+      const label=(ids:number[])=>ids.map(i=>'「'+data.lists[i].name+'」').join('、');
+      related=[...equal,...inside,...outside];
+      if(equal.length)detail+='与'+label(equal)+'列出的名称相同。';
+      if(inside.length)detail+='包含'+label(inside)+'列出的全部名称。';
+      if(outside.length)detail+='本组的每一项都列在'+label(outside)+'中。';
+      if(!detail)detail='与其他组没有完整包含关系。';
+    }else if(p.lens==='pairDifference'){
+      const pair=data.query.include!;
+      related=data.lists.flatMap((l,i)=>pair.includes(l.name)?[i]:[]);
+      const extra=data.matches.map(i=>data.items[i]).filter(item=>item.positions[row]!==null);
+      detail=!related.includes(row)?'此组仅供参照，未参与本次比较。':
+        extra.length?'与另一组相比，多列了'+extra.map(t=>t.name).join('、')+'。':'这一组的名称，另一组也都列出了。';
+    }else{
+      const selected=data.matches.map(i=>data.items[i]).filter(item=>item.positions[row]!==null);
+      related=selected.flatMap(item=>item.members);
+      detail=selected.length?'这一组列出的匹配项有'+selected.map(t=>t.name).join('、')+'。':'这一组没有匹配项。';
     }
   }else if(p.comparison){
     const items=p.comparison.items.filter(x=>x.positions[row]!==null);

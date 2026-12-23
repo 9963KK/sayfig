@@ -25,9 +25,9 @@ npm run verify
 npm run pages
 ```
 
-`npm run verify` 依次运行 `npm test`、9 类题的盲读画面检查和 `npm run check:package`。最后一项重建压缩包，在空目录用空缓存离线安装，编译严格类型的第三方应用，实际挂载一条消息，检查流式行数、撤销、修改、PNG 和包内独立脚本在六种宽度下的标记。无浏览器环境可运行 `npm run check:package -- --node-only`，这一子集不涵盖真实渲染和 PNG。
+`npm run verify` 依次运行 `npm test`、13 项任务的盲读画面检查和 `npm run check:package`。最后一项重建压缩包，在空目录用空缓存离线安装，编译严格类型的第三方应用，实际挂载一条消息，检查流式行数、撤销、修改、PNG 和包内独立脚本在六种宽度下的标记。无浏览器环境可运行 `npm run check:package -- --node-only`，这一子集不涵盖真实渲染和 PNG。
 
-使用 `npm run verify -- --output ./verified` 跑完全部检查并保留这一轮的压缩包、六张导出图和 `verification.json`。请指定一个还不存在的目录。记录包含版本、压缩包的 SHA-256 和大小、盲读画面计数、独立应用的检查结果和 PNG 尺寸。有 Git 记录时，`source` 还会标注提交和是否存在本地改动。从源码压缩包运行时该项为 `null`。单独运行 `check:package` 会跳过盲读，`readability` 为 `null`。网站部署和 npm 发布分别确认。
+使用 `npm run verify -- --output ./verified` 跑完全部检查并保留这一轮的压缩包、九张导出图和 `verification.json`。请指定一个还不存在的目录。记录包含版本、压缩包的 SHA-256 和大小、盲读画面计数、独立应用的检查结果和 PNG 尺寸。有 Git 记录时，`source` 还会标注提交和是否存在本地改动。从源码压缩包运行时该项为 `null`。单独运行 `check:package` 会跳过盲读，`readability` 为 `null`。网站部署和 npm 发布分别确认。
 
 ## 已经走完的实验
 
@@ -35,8 +35,9 @@ npm run pages
 | --- | --- | --- |
 | 0.5.0-rc.1 | [同一组记录，人数和比例分别选谁](EXPERIMENTS.zh-CN.md#人数多和比例高是同一组吗) | 对开标尺与点线谱。只改乙的访问人数，人数刻度保持不动 |
 | 0.5.0-rc.2 | [三份材料，哪一份写得不同](EXPERIMENTS.zh-CN.md#哪一份写得不同) | 对位表与剪报栏。分两次输入一条更正，旧说法仍然可查 |
+| 0.5.0-rc.3 | [同一个名称，恰好两组和至少两组有何不同](EXPERIMENTS.zh-CN.md#多组清单) | 经纬织谱、套色花印和嵌套色块。接收文字与结构化片段，检查组间包含、完整证据和可撤销的修改 |
 
-两轮的回归题都随代码保留。安装包的测试应用在 [tests/consumer](https://github.com/9963KK/sayfig/tree/main/tests/consumer) 中。自动检查通过后仍需邀请读者试读，才能判断哪一种构图更易读、更受喜欢。
+三轮的回归题都随代码保留。安装包的测试应用在 [tests/consumer](https://github.com/9963KK/sayfig/tree/main/tests/consumer) 中。自动检查通过后仍需邀请读者试读，才能判断哪一种构图更易读、更受喜欢。
 
 ## 每轮留下什么
 

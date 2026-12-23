@@ -141,7 +141,7 @@ gen-board .picker-button:hover,gen-board .picker-button[aria-expanded=true]{back
 #compose{position:relative;flex:none;padding:8px 0 max(12px,env(safe-area-inset-bottom))}
 #intro,#prompts{display:none}
 .fresh #stream{flex:0}
-.fresh #compose{flex:1;min-height:0;display:flex;overflow:auto;padding:30px 0 10dvh}
+.fresh #compose{flex:1;min-height:0;display:flex;overflow:auto;padding:30px 0 10dvh;container-type:inline-size}
 .fresh #intro{display:block;text-align:center;margin-bottom:30px}
 #intro svg{width:clamp(226px,26vw,286px);height:auto;margin:0 auto 15px}
 #intro h1{font-size:clamp(19px,2.2vw,24px);font-weight:540;letter-spacing:-.04em}
@@ -228,7 +228,10 @@ textarea::placeholder{color:#83837e}
 #picker[data-kind=chart] button:first-child:not(:only-child){margin-bottom:3px}
 #picker [aria-checked=false]>svg:last-child{visibility:hidden}
 .picker-button[data-kind=style]:not([value=auto])>svg:first-child{width:30px;height:18px}
-.fresh #prompts{display:grid;grid-template-columns:repeat(3,max-content);gap:10px;justify-content:center;margin:23px 0 0}
+.fresh #prompts{display:grid;grid-template-columns:repeat(4,minmax(0,164px));gap:10px;justify-content:center;margin:23px 0 0}
+@container(max-width:748px){
+ .fresh #prompts{grid-template-columns:repeat(2,minmax(0,1fr));margin:20px auto 0;max-width:365px}
+}
 #prompts .example{justify-content:center}
 #prompts .shuffle{display:inline-flex;align-items:center;grid-column:1/-1;justify-self:center;gap:6px;color:var(--muted);font-size:13px;padding:5px 12px;border-radius:16px}
 #prompts .shuffle:hover{background:var(--tile);color:var(--ink)}
@@ -285,7 +288,6 @@ textarea::placeholder{color:#83837e}
  .user{max-width:90%}
  .bubble{font-size:15px;padding:10px 15px;border-radius:19px}
  gen-board{--board-gap:14px}
- .fresh #prompts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:20px auto 0;max-width:365px}
  .example{justify-content:center;gap:6px;padding:11px 5px}
  .example svg{width:19px}
  #notice{font-size:11px}

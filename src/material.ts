@@ -1,5 +1,7 @@
 import {prefersText} from './display-goal.js';
 import {sourceFacts,sourceIntent,sourceQuestion} from './reading-sources.js';
+import {groupFilter,groupLimit} from './groups.js';
+import {groupQuestion,groupIntent,readGroups} from './reading-groups.js';
 import {rateQuestion,rateEdit,rateGap,rateProblem} from './reading-rates.js';
 import {rateIntent,rateScope} from './rate-query.js';
 import {readingView} from './reading-composition.js';
@@ -116,7 +118,7 @@ function speechLines(source:string){
   return result;
 }
 
-export function materialBlock({text,subject,lens,form,motif,anchor,requirements,emphasis,change,origin,rank}:MaterialInput):ReadingBlock|undefined{
+export function materialBlock({text,subject,lens,form,motif,anchor,requirements,emphasis,change,origin,rank,...filters}:MaterialInput):ReadingBlock|undefined{
   if(typeof text!=='string'||text.length>6000||!text.trim()||/~~~|\x60\x60\x60/.test(text))return;
   const s=text.trim().replace(/\r\n?/g,'\n');
   let lines=(s.match(subject==='passage'?sentence:line)??[]).map(t=>subject==='passage'?t.trim():strip(t)).filter(Boolean);
@@ -137,6 +139,8 @@ export function materialBlock({text,subject,lens,form,motif,anchor,requirements,
   const items=lines.map(text=>({text}));
   const block:ReadingBlock={type:'reading',subject,items,...(change!==undefined?{change}:{}),...(origin?{origin}:{}),...(emphasis?{emphasis}:{}),...(anchor?{anchor}:{}),...(requirements?{requirements}:{}),...(lens?{lens}:{}),...(form?{form}:{}),...(motif?{motif}:{})};
   if(rank!==undefined)block.rank=rank;
+  if(subject==='groups')block.expectedGroups=lines.length;
+  Object.assign(block,groupFilter(filters));
   return planReading(block)?block:undefined;
 }
 
@@ -233,6 +237,30 @@ function pendingGoal(text:string):ReadingGap|undefined{
 }
 
 export type ReadingMatch = {block:ReadingBlock; source:'question'|'answer'};
+
+// A text-only host can expose newline-terminated records too. Require
+// explicit evidence of enumeration and reject extra prose wholesale.
+// Until the last commit the number of columns is unknown, so use position
+// rather than changing the angle assigned to an existing list.
+export function groupReply(question:string,answer:string,live=false):ReadingBlock|undefined{
+  if(!answer||answer.length>6000||question.length>180||/[:：\r\n]/u.test(question)||
+    !/(?:组|清单|名单|端|平台|版本|交集|独有|共有|包含关系|子集|哪几队|哪些班)/u.test(question))return;
+  const rows=answer.split(/\r?\n/u);
+  if(live)rows.pop();
+  const lines=rows.map(t=>t.trim()).filter(Boolean);
+  if(lines.length<(live?1:3)||lines.length>groupLimit||!lines.some(s=>/[、，,]/u.test(s))||
+     !lines.every(s=>/^[^：:]{1,16}[：:]/u.test(s))||
+     /希望|认为|建议|表明|待确认|担心|我想|预计|应当|[0-9]\s*(?:人|次|元)/u.test(lines.join('\n')))return;
+  const lists=readGroups(lines);
+  if(typeof lists==='string')return;
+  const task=groupIntent(question,lists,live);
+  if(!task||'action' in task||task.lens==='source')return;
+  const form=live?'weave':requestedForm(question);
+  const block:ReadingBlock={type:'reading',subject:'groups',...task,...(!live?{expectedGroups:lines.length}:{}),
+    ...(form?{form}:{}),items:lines.map(text=>({text}))};
+  return planReading(block,{},live)?block:undefined;
+}
+
 /** Select only when the task and the complete source agree. The parser does
  * not select fragments from unsupported prose to make a more persuasive picture. */
 export function readingFromQuestion(question:string,answer=''):ReadingMatch|undefined{
@@ -261,6 +289,19 @@ export function inspectReading(question:string,answer=''):ReadingMatch|ReadingGa
       ...(form==='spread'||form==='stems'?{form}:{}),items:lines.map(text=>({text}))};
     return planReading(block)?{block,source}:undefined;
   }
+  const multi=groupQuestion(question);
+  if(multi){
+    if('action' in multi)return multi;
+    const {lines,query,target}=multi;
+    const form=target.lens==='source'?undefined:requestedForm(query);
+    const block:ReadingBlock={type:'reading',subject:'groups',...target,expectedGroups:lines.length,
+      ...(form?{form}:{}),items:lines.map(text=>({text}))};
+    return planReading(block)?{block,source:'question'}:
+      {action:'clarify',subject:'groups',reason:form==='nest'?
+        '嵌套色块只适合有完整包含关系、没有部分交叉的清单。可以用经纬织谱核对每一项。':'请核对要看的组别和原始清单。'};
+  }
+  const reply=groupReply(question,answer);
+  if(reply)return {block:reply,source:'answer'};
   const pair=listQuestion(question);
   if(pair){
     const {lines,lens,query}=pair;
@@ -327,6 +368,21 @@ export function requestedReading(question:string,input:ReadingBlock,live=false):
   const q=question.trim();
   if(!q||q.length>280||/[\r\n]/u.test(q)||readingDraft(q)||prefersText(q))return;
   const {subject}=input;
+  if(subject==='groups'){
+    const facts=planReading(input,{},live)?.groups;
+    if(!facts)return;
+    const task=groupIntent(q,facts.lists,live);
+    // A named list might still be in flight. No conclusion is drawn
+    // from a missing title or partially transmitted name.
+    if(live&&(!task||'action' in task))return;
+    if(!task)return {subject,action:'clarify',reason:'请说明想比较哪几组，或指定要核对的名称。'};
+    if('action' in task)return task;
+    const {lens,form,degree,include,exclude,member,...base}=input;
+    const selected=requestedForm(q)??(task.lens===lens?form:undefined);
+    const block:ReadingBlock={...base,...task,...(selected?{form:selected}:{})};
+    if(planReading(block,{},live))return {block,source:'answer'};
+    return {subject,action:'clarify',reason:'现有记录不足以核对指定组别或名称。'};
+  }
   const scope=requestedScope(q);
   const gap=evidenceGap(subject,scope);
   if(gap)return gap;
@@ -390,7 +446,7 @@ export type ReadingFollowUp=
 export function recheckReading(next:ReadingBlock,previous:ReadingPlan){
   if(next.subject!==previous.subject)return;
   const {form,...view}=readingView(previous);
-  const {lens,anchor,motif,emphasis,change,rank,form:unused,...source}=next;
+  const {lens,anchor,motif,emphasis,change,rank,degree,include,exclude,member,form:unused,...source}=next;
   if(view.motif&&view.lens!=='echo'&&!source.items.some(row=>row.text.includes(view.motif!)))delete view.motif;
   if(view.lens!=='around')delete view.anchor;
   const evaluate=()=>planReading(source,{...view,form})??planReading(source,view);
@@ -413,6 +469,7 @@ export function planReadingFollowUp(block:ReadingBlock,q:string,current:ReadingV
   const {subject,lines}=previous;
   const items=lines.map(text=>({text}));
   const next:ReadingBlock={type:'reading',subject,items,lens:previous.lens,
+    ...(previous.groups?{expectedGroups:items.length,...groupFilter(previous.groups.query)}:{}),
     ...(previous.rank?{rank:previous.rank}:{}),
     ...(previous.change?{change:previous.change}:{}),
     ...(previous.origin?{origin:previous.origin}:{}),
@@ -427,10 +484,17 @@ export function planReadingFollowUp(block:ReadingBlock,q:string,current:ReadingV
   const cell=previous.rates&&rateEdit(ask,previous.rates);
   const slot=/^(?:请)?(?:把|将)?(.{1,32}?)(?:的)?(?:时段|时间)?(?:改成|改到|改为|调到|挪到|换成)\s*(\d{1,2}[:：]\d{2}\s*[-~～—–至到]\s*\d{1,2}[:：]\d{2})$/u.exec(ask);
   const replace=/^(?:请)?(?:把|将)?第([一二三四五六七八九十]{1,2}|\d{1,2})(句|条|行)(?:话|发言|记录)?(?:改成|改为|换成)\s*(.+)$/u.exec(ask);
-  const insert=subject==='lists'?ask.match(/^(?:请)?(?:把|将)(.+?)(?:加到|放到|加入|添加到)(.+)$/u):null;
-  const remove=subject==='lists'?ask.match(/^(?:请)?从(.+?)(?:移除|删去|删除|去掉)(.+)$/u):null;
+  const selection=previous.groups??previous.comparison;
+  const insert=selection?ask.match(/^(?:请)?(?:把|将)(.+?)(?:加到|放到|加入|添加到)(.+)$/u):null;
+  const remove=selection?ask.match(/^(?:请)?从(.+?)(?:移除|删去|删除|去掉)(.+)$/u):null;
+  const addGroup=previous.groups&&/^(?:请)?(?:新增|补充|追加|加上)(?:一组|一份)?[「『“"](.+)[」』”"]$/u.exec(ask);
   const append=previous.sources&&/^(?:请)?(?:新增|补充|追加|加上)(?:一条|一份)?[「『“"](.+)[」』”"]$/u.exec(ask);
-  if(append){
+  if(addGroup){
+    if(items.length>=groupLimit)return clarify('本次最多核对 '+groupLimit+' 组。');
+    items.push({text:addGroup[1]});
+    next.expectedGroups=items.length;
+    edited=true;
+  }else if(append){
     if(items.length>=readingLimit)return clarify('最多核对 12 条记录。');
     items.push({text:append[1]});
     edited=true;
@@ -439,19 +503,20 @@ export function planReadingFollowUp(block:ReadingBlock,q:string,current:ReadingV
     if(cell.i===undefined)return clarify(rateGap);
     items[cell.i]={text:cell.text};
     edited=true;
-  }else if((insert||remove)&&previous.comparison){
+  }else if((insert||remove)&&selection){
     const plain=(s:string)=>s.trim().replace(/^[「“『"]|[」”』"]$/gu,'');
     const name=plain(insert?insert[2]:remove![1]),value=plain(insert?insert[1]:remove![2]);
-    const index=previous.comparison.lists.findIndex(l=>l.name===name);
+    const index=selection.lists.findIndex(l=>l.name===name);
     if(index<0){
-      if(!previous.comparison.items.some(item=>item.name===value))return pass;
+      if(!selection.items.some(item=>item.name===value))return pass;
+      if(previous.groups)return clarify('请使用冒号前的完整组名。');
       return clarify('请用第一行或第二行冒号前的完整清单名。');
     }
-    const list=previous.comparison.lists[index],has=list.entries.includes(value);
+    const list=selection.lists[index],has=list.entries.includes(value);
     if(insert&&has)return clarify('「'+name+'」已经列出了「'+value+'」。');
     if(remove&&!has)return clarify('「'+name+'」里没有这个名称，请核对原文。');
     const entries=insert?[...list.entries,value]:list.entries.filter(x=>x!==value);
-    if(!entries.length)return clarify('这会清空一份清单，目前需要两份都有内容的清单。');
+    if(!entries.length)return clarify('这会清空一份清单，请为每份清单保留至少一个名称。');
     const text=name+'：'+entries.join('、');
     const test=readList(text);
     if(!test||test.entries.length!==entries.length||test.entries.some((x,i)=>x!==entries[i]))
@@ -473,6 +538,16 @@ export function planReadingFollowUp(block:ReadingBlock,q:string,current:ReadingV
     if(!/[。！？?!；;]$/u.test(word))word+=lines[index].match(/[。！？?!；;]$/u)?.[0]??'';
     items[index]={text:word};
     edited=true;
+  }else if(previous.groups){
+    const form=requestedForm(ask);
+    const task=groupIntent(ask,previous.groups.lists);
+    if(task&&'action' in task)return clarify(task.reason);
+    if(!task&&(!form||!/^(?:请)?(?:换成|改成|切换到|用|看|换)?(?:经纬织谱|套色花印|嵌套色块)$/u.test(ask)))return pass;
+    if(task){
+      delete next.degree;delete next.include;delete next.exclude;delete next.member;
+      Object.assign(next,task);
+    }else if(previous.lens==='source')return clarify('先选择要核对的归属，再换构图。');
+    if(form&&next.lens!=='source')next.form=form;
   }else if(previous.sources){
     const form=requestedForm(ask);
     const task=sourceIntent(ask,previous.sources);
@@ -546,6 +621,11 @@ export function planReadingFollowUp(block:ReadingBlock,q:string,current:ReadingV
     if(form)next.form=form;
   }
   if(edited){
+    if(previous.groups){
+      const lists=readGroups(items.map(row=>row.text));
+      if(typeof lists==='string')return clarify(lists);
+      if(!planReading(next))return clarify('改动后找不到原来指定的组或名称，请先核对原文。');
+    }
     if(previous.sources){
       const facts=sourceFacts(items.map(row=>row.text));
       if(typeof facts==='string')return clarify(facts);
