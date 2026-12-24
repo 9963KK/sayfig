@@ -48,6 +48,8 @@ export interface MessageOptions extends ChartView {
   views?: ChartView[];
   /** Disable the built-in selects and download button for custom host controls. */
   controls?: boolean;
+  /** Pin the default colours for a page that ignores the system colour scheme. Defaults to 'auto', which follows the system. */
+  scheme?: 'auto' | 'light' | 'dark';
   onViewChange?(index:number, view:ChartView):void;
   onError?(error:unknown):void;
 }
@@ -143,6 +145,7 @@ function toolbar(board:GenBoard, index:number, types:string[], view:ChartView, p
 export function mountMessage(host:HTMLElement,options:MessageOptions={}):ChatMessage {
   const board=document.createElement('gen-board');
   board.setAttribute('theme','classic');
+  if(options.scheme==='light'||options.scheme==='dark')board.setAttribute('scheme',options.scheme);
   styleBoard(board);
   const skin=document.createElement('style');
   skin.textContent=':host{--board-padding:0;--board-gap:17px}'+editionCSS;

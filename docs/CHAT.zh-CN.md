@@ -46,6 +46,12 @@ if (result?.warnings.length) console.warn(result.warnings)
 
 `render` 接收完整画布对象，也支持 `update` 和 `patch`。要保留宿主的原生正文，只传图形块。需要让 Sayfig 一起排版时，可以把 `{type:'text',text:'六月卖出 236 个。'}` 加进 `blocks`。切换图表只影响选中的块。卸载或虚拟列表回收消息时，调用 `message.destroy()`。
 
+图的默认颜色跟随系统深浅色。如果聊天页面不随系统切换，例如一直是白底，就在挂载时用 `scheme` 固定，否则系统为深色的读者会在白底上看到浅色的字。深色页面传 `'dark'`。页面自带深浅色切换时，切换后再改 `message.board` 的 `scheme` 属性。
+
+```js
+mountMessage(document.querySelector('#answer'), { scheme: 'light' })
+```
+
 ## 从文字流里读出多组清单
 
 如果对话 SDK 只提供逐段文字，在挂载时提供读者的问题，调用 `begin({format:'text'})`，将每次新收到的字符串直接交给 `write`。这里用三段文字模拟从 SDK 收到的三个片段。为便于观察，每段之后显式刷新。接实际数据流时默认会按动画帧合并更新。

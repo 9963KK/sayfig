@@ -6,6 +6,12 @@ import { choiceCSS } from './reading-choice-figure.js';
 import { readingCSS } from './reading-styles.js';
 // <gen-board> 的样式：放在 Shadow DOM 里，和页面互不影响。
 // 颜色优先用页面的设计变量（--fg / --bg / --tile / --btn …，Shadow DOM 会继承），页面没有时用自带的浅色 / 深色默认值。
+// 默认值跟随系统深浅色，scheme="light" / "dark" 可以固定成一套。:where() 让这几条和 :host 权重相同，
+// 自带配色的主题照样能盖过它们，color-scheme 也在 presentation.ts 里还原。
+const DARK = `
+  --gb-fg: var(--fg, #f5f5f7); --gb-fg2: var(--fg-2, #a1a1a6); --gb-fg3: var(--fg-3, #8e8e93);
+  --gb-bg: var(--bg, #000000); --gb-tile: var(--tile, #1c1c1e); --gb-tile2: var(--tile-hover, #232326);
+  --gb-line: var(--line, #2c2c2e); --gb-link: var(--link, #2997ff); --gb-ink: var(--mono-bg, #2c2c2e); --gb-ink-fg: var(--mono-fg, #f5f5f7);`;
 export const CSS: string = /* css */ `
 :host {
   --gb-fg: var(--fg, #1d1d1f); --gb-fg2: var(--fg-2, #6e6e73); --gb-fg3: var(--fg-3, #86868b);
@@ -16,19 +22,20 @@ export const CSS: string = /* css */ `
   display: block; container-type: inline-size; overflow-wrap: anywhere; color: var(--gb-fg); font: inherit; line-height: 1.6;
 }
 @media (prefers-color-scheme: dark) {
-  :host {
-    --gb-fg: var(--fg, #f5f5f7); --gb-fg2: var(--fg-2, #a1a1a6); --gb-fg3: var(--fg-3, #8e8e93);
-    --gb-bg: var(--bg, #000000); --gb-tile: var(--tile, #1c1c1e); --gb-tile2: var(--tile-hover, #232326);
-    --gb-line: var(--line, #2c2c2e); --gb-link: var(--link, #2997ff); --gb-ink: var(--mono-bg, #2c2c2e); --gb-ink-fg: var(--mono-fg, #f5f5f7);
+  :host(:where(:not([scheme=light]))) {${DARK}
   }
 }
+:host(:where([scheme=dark])) {${DARK}
+  color-scheme: dark;
+}
+:host(:where([scheme=light])) { color-scheme: light; }
 * { box-sizing: border-box; }
 .gb { max-width: 820px; margin: 0 auto; padding: var(--board-padding, 44px 40px 96px); display: grid; grid-template-columns: minmax(0,1fr); gap: var(--board-gap, 28px); }
 p { margin: 0; }
 a { color: var(--gb-link); text-decoration: none; }
 a:hover { text-decoration: underline; }
 /* 可选字段没内容时不占位（只对 HTML 元素；SVG 的图形本来就是空元素） */
-:is(span, b, p, em, small, h2, h3, cite, section, div, aside, figcaption, code):empty:not(.sk) { display: none; }
+:is(span, b, p, em, small, h2, h3, h4, cite, section, div, aside, figcaption, code):empty:not(.sk) { display: none; }
 
 /* 出现：块和条目从下面浮上来；同一批依次错开 */
 @keyframes in { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
@@ -46,8 +53,17 @@ a:hover { text-decoration: underline; }
 .block { min-width: 0; }
 .h { margin: 0; font-size: 1.25rem; }
 .text { color: var(--gb-fg2); font-size: 1.02rem; line-height: 1.8; }
-.text p + p, .text ul { margin-top: .6em; }
-.text ul { margin-bottom: 0; padding-left: 1.2em; }
+/* md() 的输出，正文和重点提示共用。列表后面的段落不加间距：流式时下一项的「3.」会先当成段落出现，加了每项都会跳一下 */
+:is(.text, .callout) :is(ul, ol, h4) { margin: 0; }
+:is(.text, .callout) :is(p + p, * + ul, * + ol) { margin-top: .6em; }
+:is(.text, .callout) ul { padding-left: 1.2em; }
+/* 序号宽度按两位数留好，写到第 10 项时正文不移位 */
+:is(.text, .callout) ol { padding-left: 1.9em; }
+:is(.text, .callout) ol.long { padding-left: 0; list-style-position: inside; }
+:is(.text, .callout) ol > li::marker { font-variant-numeric: tabular-nums; }
+:is(.text, .callout) h4 { color: var(--gb-fg); font-size: 1.05em; line-height: 1.6; }
+:is(.text, .callout) * + h4 { margin-top: 1em; }
+:is(.text, .callout) h4 + :is(p, ul, ol) { margin-top: .2em; }
 code { padding: .1em .35em; border-radius: 6px; background: var(--gb-tile); font-size: .9em; }
 
 /* 重点 */

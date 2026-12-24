@@ -37,8 +37,10 @@ function capture(board:GenBoard, options:ImageOptions) {
     '.sf-print .gb{max-width:none;padding:0}';
   const print=document.createElement('div');
   print.className='sf-print';
-  const theme=board.getAttribute('theme');
-  if(theme)print.setAttribute('theme',theme);
+  for(const name of ['theme','scheme']){
+    const value=board.getAttribute(name);
+    if(value)print.setAttribute(name,value);
+  }
   const css=getComputedStyle(board);
   print.style.fontFamily=css.fontFamily;
   print.style.fontSize=css.fontSize;

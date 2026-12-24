@@ -1,13 +1,11 @@
 import { sections } from '../demo/catalog/data.mjs';
 import { before, after, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { chromium } from 'playwright-core';
-import { copyFile, mkdtemp, readFile, rm } from 'node:fs/promises';
-import { homedir, tmpdir } from 'node:os';
+import { launchBrowser } from '../scripts/browser.mjs';
+import { copyFile, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { existsSync } from 'node:fs';
 import { build } from 'esbuild';
-let browser, page,downloadsPath;
+let browser, page, sharedDir;
 const errors = [];
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
@@ -21,11 +19,7 @@ async function createTestPage(options){
 }
 
 before(async () => {
-  const bin = process.env.CHROME_PATH || ['/usr/bin/chromium', '/snap/bin/chromium', '/usr/bin/google-chrome'].find(existsSync);
-  // Snap Chromium's /tmp is private. Use a directory visible to both processes.
-  const snap=join(homedir(),'snap/chromium/common');
-  downloadsPath=await mkdtemp(join(bin?.startsWith('/snap/')&&existsSync(snap)?snap:tmpdir(),'sayfig-test-'));
-  browser=await chromium.launch({executablePath:bin,downloadsPath,timeout:90000,args:['--disable-dev-shm-usage']});
+  ({browser,dir:sharedDir}=await launchBrowser({timeout:90000,args:['--disable-dev-shm-usage']}));
   page=await createTestPage({reducedMotion:'reduce'});
   page.on('pageerror', e=>errors.push(e.message));
   const result=await build({stdin:{contents:`import './dist/element.js';
@@ -36,7 +30,6 @@ before(async () => {
 });
 after(async()=>{
   await browser?.close();
-  if(downloadsPath)await rm(downloadsPath,{recursive:true,force:true});
   assert.deepEqual(errors,[]);
 });
 
@@ -277,7 +270,7 @@ test('the offline feature list filters, previews, streams and opens individual e
   try {
     // Verify that the standalone file also works outside its checkout.
     // Sandboxed Chromium may not read the user's hidden checkout directory.
-    const url=pathToFileURL(join(downloadsPath,'features.html'));
+    const url=pathToFileURL(join(sharedDir,'features.html'));
     await copyFile(new URL('../demo/features.html',import.meta.url),url);
     await p.goto(url.href);
     const rows=sections.flatMap(section=>section.rows);
@@ -3404,4 +3397,93 @@ test('group comparison switches only the picture, edits by name and restores the
   assert.equal(await last.locator('[data-hit]').count(),2);
   assert.deepEqual((await turns())[0].page,reply);
   assert.equal(questions.length,1);
+});
+
+test('prose shows the written numbers, whole link targets and headings, and streams into the same DOM',async t=>{
+  const p=await createTestPage({reducedMotion:'reduce'});
+  t.after(()=>p.close());
+  await p.addScriptTag({path:'dist/sayfig-chat.global.js'});
+  const text='## 看水星\n先读 [水星](https://zh.wikipedia.org/wiki/水星_(行星)) 。\n3. 找到 **西边**\n4. 等到日落\n- 带上 `星图`\n12. 记录';
+  const result=await p.evaluate(text=>{
+    const spec={blocks:[{type:'text',text},{type:'callout',tone:'tip',text}]};
+    const [once,streamed]=['once','streamed'].map(id=>document.body.appendChild(Object.assign(document.createElement('gen-board'),{id})));
+    once.update(spec,{final:true});
+    const stream=streamed.begin(),json=JSON.stringify(spec);
+    let marker=false;
+    for(let i=0;i<json.length;i+=3){
+      stream.write(json.slice(i,i+3));stream.flush();
+      marker||=/#/.test(streamed.shadowRoot.querySelector('.gb').textContent);
+    }
+    stream.finish();once.flush();streamed.flush();
+    const [a,b]=[once,streamed].map(board=>[...board.shadowRoot.querySelectorAll('.text,.callout')]);
+    return {
+      count:a.length,marker,html:a.map(e=>e.outerHTML),
+      // The writing caret leaves an empty class attribute behind.
+      streamed:b.map(e=>e.outerHTML.replaceAll(' class=""','')),
+      headings:a.map(e=>e.querySelector('h4').textContent),
+      href:a.map(e=>e.querySelector('a').href),
+      // Numbers sit in the padding. The text must start at the same place in every numbered list.
+      room:a.flatMap(e=>[...e.querySelectorAll('ol')].map(ol=>parseFloat(getComputedStyle(ol).paddingLeft)/parseFloat(getComputedStyle(ol).fontSize)))
+    };
+  },text);
+  assert.equal(result.count,2);
+  assert.deepEqual(result.streamed,result.html);
+  assert.equal(result.marker,false);
+  assert.deepEqual(result.headings,['看水星','看水星']);
+  const href=new URL('https://zh.wikipedia.org/wiki/水星_(行星)').href;
+  assert.deepEqual(result.href,[href,href]);
+  assert.ok(result.room.length===4&&result.room.every(n=>Math.abs(n-1.9)<.01),String(result.room));
+  // Markers are not in the DOM. The accessibility tree has the text the browser drew.
+  const cdp=await p.context().newCDPSession(p);
+  const {nodes}=await cdp.send('Accessibility.getFullAXTree');
+  const markers=nodes.filter(n=>n.role?.value==='ListMarker').map(n=>n.name.value.trim());
+  assert.deepEqual(markers,Array(4).fill(['3.','4.','•','12.']).flat());
+});
+
+test('a pinned scheme beats the system colours, yields to host variables and themes, and carries into PNG',async t=>{
+  const p=await createTestPage({reducedMotion:'reduce'});
+  t.after(()=>p.close());
+  await p.addScriptTag({path:'dist/sayfig-chat.global.js'});
+  const light='#1d1d1f #6e6e73 #86868b #ffffff #f5f5f7 #ececf0 #e0e0e5 #0071e3 #0066cc #1d1d1f #ffffff';
+  const dark='#f5f5f7 #a1a1a6 #8e8e93 #000000 #1c1c1e #232326 #2c2c2e #0071e3 #2997ff #2c2c2e #f5f5f7';
+  // Recorded before the attribute existed.
+  const alpine='#102f35 #415e61 #597376 #ffffff #f0f6f5 #e4f1ef #dce9e6 #017768 #016759 #124d4a white';
+  const read=(theme,scheme,fg='')=>p.evaluate(([theme,scheme,fg])=>{
+    document.body.style.setProperty('--fg',fg);
+    const board=document.createElement('gen-board');
+    board.setAttribute('theme',theme);
+    if(scheme)board.setAttribute('scheme',scheme);
+    document.body.replaceChildren(board);
+    const css=getComputedStyle(board);
+    return ['fg','fg2','fg3','bg','tile','tile2','line','accent','link','ink','ink-fg'].map(k=>css.getPropertyValue('--gb-'+k)).join(' ')+' / '+css.colorScheme;
+  },[theme,scheme,fg]);
+  for(const [os,system] of [['dark',dark],['light',light]]){
+    await p.emulateMedia({colorScheme:os});
+    assert.equal(await read('classic'),system+' / normal');
+    assert.equal(await read('classic','auto'),system+' / normal');
+    for(const [scheme,pinned] of [['light',light],['dark',dark]]){
+      assert.equal(await read('classic',scheme),pinned+' / '+scheme);
+      assert.equal(await read('classic',scheme,'#ab12cd'),pinned.replace(/^\S+/,'#ab12cd')+' / '+scheme);
+    }
+    for(const scheme of [undefined,'light','dark'])assert.equal(await read('alpine',scheme),alpine+' / normal');
+  }
+  await p.emulateMedia({colorScheme:'dark'});
+  const mounted=await p.evaluate(async()=>{
+    const out={};
+    for(const scheme of [undefined,'auto','light','dark']){
+      document.body.replaceChildren();
+      const message=Sayfig.mountMessage(document.body,{scheme,style:'original'});
+      message.render({blocks:[{type:'stats',items:[{label:'最高',value:28}]}]});
+      const image=await createImageBitmap(await message.toPNG({scale:1}));
+      const canvas=new OffscreenCanvas(image.width,image.height),context=canvas.getContext('2d');
+      context.drawImage(image,0,0);
+      // Right half of the only tile, clear of the number and label.
+      const [r,g,b]=context.getImageData(image.width-60,image.height>>1,1,1).data;
+      const select=message.board.querySelector('span').shadowRoot.querySelector('select');
+      out[scheme]=[message.board.getAttribute('scheme'),getComputedStyle(select).colorScheme,r,g,b].join(' ');
+      message.destroy();
+    }
+    return out;
+  });
+  assert.deepEqual(mounted,{undefined:' normal 28 28 30',auto:' normal 28 28 30',light:'light light 245 245 247',dark:'dark dark 28 28 30'});
 });

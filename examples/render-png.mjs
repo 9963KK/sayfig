@@ -1,15 +1,14 @@
-// Run with Node and playwright-core in the source checkout or in the unpacked package.
-import {chromium} from 'playwright-core';
-import {existsSync} from 'node:fs';
+// Run with Node and playwright-core in the source checkout. In your own bot,
+// start the browser with chromium.launch from playwright-core instead.
 import {fileURLToPath} from 'node:url';
 import {readFile,writeFile} from 'node:fs/promises';
+import {launchBrowser} from '../scripts/browser.mjs';
 
 const source=process.argv[2];
 const spec=source?JSON.parse(await readFile(source,'utf8')):{blocks:[{
   type:'columns',unit:'个',items:[126,165,148,192,205,236].map((value,i)=>({label:(i+1)+'月',value}))
 }]};
-const executablePath=process.env.CHROME_PATH||['/usr/bin/chromium','/snap/bin/chromium','/usr/bin/google-chrome'].find(existsSync);
-const browser=await chromium.launch({executablePath,timeout:90000,args:['--disable-dev-shm-usage']});
+const {browser}=await launchBrowser({timeout:90000,args:['--disable-dev-shm-usage']});
 try{
   const page=await browser.newPage({reducedMotion:'reduce'});
   await page.route(/^https?:/,route=>route.abort());

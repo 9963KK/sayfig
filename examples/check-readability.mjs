@@ -1,9 +1,8 @@
 // Run after npm run build. Measures the real masked figures, never reader
 // comprehension or beauty. Change the widths to match a particular chat host.
 import {build} from 'esbuild';
-import {chromium} from 'playwright-core';
-import {existsSync} from 'node:fs';
 import {fileURLToPath} from 'node:url';
+import {launchBrowser} from '../scripts/browser.mjs';
 
 const widths=[264,318,418,834];
 const bundle=await build({stdin:{
@@ -12,8 +11,7 @@ const bundle=await build({stdin:{
     window.trials={evaluations,drawEvaluation};`,
   resolveDir:fileURLToPath(new URL('../',import.meta.url))
 },bundle:true,write:false});
-const executablePath=process.env.CHROME_PATH||['/usr/bin/chromium','/snap/bin/chromium','/usr/bin/google-chrome'].find(existsSync);
-const browser=await chromium.launch({executablePath,timeout:90000,args:['--disable-dev-shm-usage']});
+const {browser}=await launchBrowser({timeout:90000,args:['--disable-dev-shm-usage']});
 try{
   const page=await browser.newPage({viewport:{width:1250,height:1360},reducedMotion:'reduce',colorScheme:'dark',locale:'zh-CN'});
   const errors=[];

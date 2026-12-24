@@ -1,19 +1,17 @@
 // Produce the paired illustrations in the guide using the bundled chat
 // client. No image assets, image post-processing or model access needed.
 // npm run build && node examples/render-groups.mjs docs
-import {chromium} from 'playwright-core';
-import {existsSync} from 'node:fs';
 import {mkdir} from 'node:fs/promises';
 import {fileURLToPath} from 'node:url';
 import {join} from 'node:path';
 import {materials,checks} from '../demo/catalog/readings.mjs';
+import {launchBrowser} from '../scripts/browser.mjs';
 
 const dir=process.argv[2];
 if(!dir)throw Error('Provide an output directory for the PNGs.');
 await mkdir(dir,{recursive:true});
-const executablePath=process.env.CHROME_PATH||['/usr/bin/chromium','/snap/bin/chromium','/usr/bin/google-chrome'].find(existsSync);
 const script=fileURLToPath(new URL('../dist/sayfig-chat.global.js',import.meta.url));
-const browser=await chromium.launch({executablePath,timeout:90000,args:['--disable-dev-shm-usage']});
+const {browser}=await launchBrowser({timeout:90000,args:['--disable-dev-shm-usage']});
 try{
   for(const [file,source,question,forms] of [
     ['group-guide',materials.groups,materials.groups.task,['seals','weave']],

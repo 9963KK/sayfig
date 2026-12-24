@@ -1,8 +1,7 @@
 // Browser geometry only. Decode visible names using their positions and
 // silhouettes, without reading data-membership, the summary or the answer key.
-import {chromium} from 'playwright-core';
-import {existsSync} from 'node:fs';
 import {fileURLToPath} from 'node:url';
+import {launchBrowser} from '../scripts/browser.mjs';
 const file=process.argv[2]||fileURLToPath(new URL('../dist/sayfig-chat.global.js',import.meta.url));
 const widths=[240,268,303,360,430,486,640,834];
 const cases=[
@@ -14,8 +13,7 @@ const cases=[
   ['东馆：明信片。','西馆：明信片、画册、海报。'],
   ['工具箱：离线全文搜索、历史记录、画布下载、自定义主题颜色。','随身版：全文搜索、历史记录、工具栏。']
 ];
-const executablePath=process.env.CHROME_PATH||['/usr/bin/chromium','/snap/bin/chromium','/usr/bin/google-chrome'].find(existsSync);
-const browser=await chromium.launch({executablePath,timeout:90000,args:['--disable-dev-shm-usage']});
+const {browser}=await launchBrowser({timeout:90000,args:['--disable-dev-shm-usage']});
 try{
   const page=await browser.newPage({viewport:{width:1100,height:1400},locale:'zh-CN',reducedMotion:'reduce'});
   const errors=[];

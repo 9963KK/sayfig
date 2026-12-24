@@ -19,6 +19,8 @@
 
 使用 Node.js 22 和 Chromium。在仓库根目录运行以下命令。可用 `CHROME_PATH` 指定浏览器。若共享机器反复在加载本地 HTML 时超时，可设置 `SAYFIG_NAVIGATION_TIMEOUT=90000`（毫秒）。该选项只影响浏览器回归中页面的加载等待，操作和流式事件的时限照旧。
 
+修改途中可以只跑一部分。`npm run test:node` 运行不需要浏览器的测试，`npm run test:browser` 只运行浏览器回归。交付前仍要跑完下面的命令。snap 版 Chromium 的临时文件放在 `~/snap/chromium/common`，关闭浏览器时删除，不再占用 `/tmp`。
+
 ```sh
 npm ci
 npm run verify

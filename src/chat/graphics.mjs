@@ -83,7 +83,7 @@ export function styleBoard(board) {
     .flower b{border-top:1px solid #a6aa99;padding-top:10px;font-size:clamp(12px,2.4cqi,17px)}
     .flower span{font-size:clamp(11px,2cqi,14px);line-height:1.35}
     .flower svg{height:clamp(105px,24cqi,185px)}
-    .gb p{line-height:1.85}
+    .gb p,:is(.text,.callout) li{line-height:1.85}
     .text{font-size:1em}
     .rt-caret:after{width:.42em;height:.42em;margin-left:.25em;vertical-align:.1em;background:#25262b;border-radius:50%}
     .gb:has(.block:not([data-type="text"]):last-child) .rt-caret:after{display:none}

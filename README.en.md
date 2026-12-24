@@ -127,6 +127,8 @@ const attachment = await message.toPNG({ block: 'books' })
 
 Pass a streaming response to `message.consume(response)` or feed individual JSON fragments into `message.begin()`. Call `message.destroy()` on unmount.
 
+Default colors follow the operating system. If your page is always light or always dark, also pass `scheme: 'light'` or `scheme: 'dark'`.
+
 [Live example](https://9963kk.github.io/sayfig/embed/) · [HTML](examples/embed.html) · [React](examples/SayfigMessage.jsx) · [Vue](examples/SayfigMessage.vue) · [Bot image export](examples/render-png.mjs)
 
 ## How do follow-ups work?

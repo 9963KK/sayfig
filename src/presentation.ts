@@ -32,7 +32,7 @@ export const PRESENTATION = ART + `
   --display:'Arial Narrow',system-ui,sans-serif;
 }
 :host(:is([theme=alpine],[theme=folio],[theme=orbit],[theme=sport])){
-  background:var(--gb-bg);--line-weight:1px;
+  background:var(--gb-bg);--line-weight:1px;color-scheme:inherit;
 }
 :host([theme]:not([theme=classic])) .gb{max-width:960px;gap:var(--board-gap,20px);padding:var(--board-padding,30px)}
 :host([theme]:not([theme=classic])) .title{font-size:clamp(1.38rem,4.3cqi,2.05rem);letter-spacing:-.03em;font-family:var(--display,inherit)}

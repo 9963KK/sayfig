@@ -4,7 +4,7 @@ import {execFileSync,spawnSync} from 'node:child_process';
 import {createHash} from 'node:crypto';
 import {existsSync} from 'node:fs';
 import {copyFile,mkdtemp,mkdir,readFile,realpath,rm,writeFile} from 'node:fs/promises';
-import {homedir,tmpdir} from 'node:os';
+import {tmpdir} from 'node:os';
 import {dirname,join,relative,resolve,sep} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {parseArgs} from 'node:util';
@@ -42,11 +42,8 @@ function packageManager(args,cwd){
 }
 
 async function browserCheck(script,standalone){
-  const {chromium}=await import('playwright-core');
-  const bin=process.env.CHROME_PATH||['/snap/bin/chromium','/usr/bin/chromium','/usr/bin/google-chrome'].find(existsSync);
-  const snap=join(homedir(),'snap/chromium/common');
-  const browser=await chromium.launch({executablePath:bin,timeout:90000,args:['--disable-dev-shm-usage'],
-    ...(bin?.startsWith('/snap/')&&existsSync(snap)?{downloadsPath:snap}:{})});
+  const {launchBrowser}=await import('./browser.mjs');
+  const {browser}=await launchBrowser({timeout:90000,args:['--disable-dev-shm-usage']});
   try{
     const context=await browser.newContext({viewport:{width:360,height:790},locale:'zh-CN',reducedMotion:'reduce'});
     const errors=[];

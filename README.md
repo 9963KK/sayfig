@@ -138,6 +138,8 @@ message.render({ blocks: [{
 }] })
 ```
 
+默认颜色跟随系统深浅色，如果你的页面固定为浅色或深色，再传 `scheme: 'light'` 或 `scheme: 'dark'`。
+
 [在线试用单条消息](https://9963kk.github.io/sayfig/embed/) · [原生网页、React、Vue、工具消息和机器人接入指南](docs/CHAT.zh-CN.md) · [安装步骤](#快速开始)
 
 ## 追问时，怎样保留原图？

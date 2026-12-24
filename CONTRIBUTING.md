@@ -8,6 +8,10 @@
 
 项目使用 Node.js 22。在根目录运行 `npm ci` 和 `npm test`。测试会编译 TypeScript、构建演示并启动本地 Chromium。浏览器位于其他位置时可以运行 `CHROME_PATH=/path/to/chrome npm test`。
 
+只改解析或计算时，先跑 `npm run test:node`，它不启动浏览器。只看页面时跑 `npm run test:browser`。两条命令都会先构建，再按文件名找测试。需要浏览器的测试命名为 `*.browser.test.mjs`，其余用 `*.test.mjs`，新增文件不用另外登记。推送到 main 后，GitHub Actions 在发布前运行前一组，后一组在单独的工作流里运行，不影响发布。
+
+测试、检查脚本和示例都通过 `scripts/browser.mjs` 启动浏览器。使用 snap 版 Chromium 时，配置目录、临时文件和下载放在 `~/snap/chromium/common` 下新建的目录里，关闭浏览器时一并删除，不会堆积在 `/tmp`。
+
 - 组件和校验逻辑在 `src/`。三个公开入口分别为 `src/index.ts`、`src/chat.ts` 和 `src/element.ts`。
 - `demo/art/` 是自定义绘制示例。调整示例后运行 `npm run demo`，打开 `demo/sayfig.html`。生成的 HTML 由模板和脚本构建，修改源文件即可。
 - 功能清单的说明和预览数据在 `demo/catalog/data.mjs`。运行 `npm run demo` 会同时生成 `demo/features.html` 和 `docs/FEATURES.zh-CN.md`。新增组件时，请提供可以通过严格校验的示例。
