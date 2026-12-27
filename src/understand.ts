@@ -282,8 +282,11 @@ export function understand({question,answer='',data,metric,interval}:Information
   }
   const q = readFacts(question);
   const a = readFacts(answer);
+  // "天气" or "指标" names a topic, not a drawing. When such a lookup is
+  // answered in prose, the reader has no records to supply or correct.
+  const lookup = requested==='metrics' && !visual.test(question);
   if (q===null || a===null) {
-    if (!requested && !visual.test(question)) return text('无法确认数据的范围，保留原文。');
+    if (!requested && !visual.test(question) || lookup && q===undefined) return text('无法确认数据的范围，保留原文。');
     return clarify(requested??'compare',a===null?'answer':'question','没有识别到唯一、完整的一组记录，请核对缺项、单位和列数。');
   }
   if (q && a) {
@@ -299,6 +302,7 @@ export function understand({question,answer='',data,metric,interval}:Information
   }
   if (qualitativeQuestion(question) && !metric && !interval)
     return text('保留原文中的语境和限定，等待能逐条核对的材料。');
+  if (lookup) return text('回答里没有能逐项核对的数值，保留原文。');
   if (requested || visual.test(question))
     return clarify(requested??'compare','none','还缺少能直接绘制的记录，请提供名称、数值和单位。');
   return text('没有明确的比较、顺序或组成关系，直接阅读文字更清楚。');

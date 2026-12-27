@@ -25,6 +25,9 @@ test('search uses the current Shanghai date, one hosted tool and only real sourc
   const request=searchRequest('model',[{role:'system',content:'instructions'},{role:'user',content:'weather'}],
     new Date('2026-12-18T16:00:00Z'));
   assert.match(request.system,/12月19日/);
+  // A weather lookup is the commonest live question. Its numbers belong on a card, not only in prose.
+  assert.match(request.system,/天气[^。]*第一块必须是 stats/);
+  assert.match(request.system,/用户只要文字[^。]*才只用 text/);
   assert.equal(request.messages.length,1);
   assert.equal(request.tools.length,1);
   assert.equal(request.tools[0].max_uses,1);

@@ -10,3 +10,4 @@ playwright-report/
 test-results/
 _site/
 /verified/
+evals/results/

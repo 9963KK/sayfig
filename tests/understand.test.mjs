@@ -51,6 +51,21 @@ test('complete lists and two-column tables preserve order, unit, zero and negati
   assert.deepEqual(stats.items.map(x=>x.unit),['°C','%','AQI']);
   assert.deepEqual(chartOptions(stats),[]);
 });
+test('a lookup answered in prose stays as text instead of asking the reader for records',()=>{
+  const question='今天杭州天气如何';
+  const forecast='**杭州 · 2026年12月24日（周四）**\n- **天气**：阴有时有小雨，早晨有雾，能见度偏低。\n'+
+    '- **气温**：5～8°C，白天最高约8°C，早晨最低约6°C，湿度85%～95%，体感5～6°C左右，湿冷明显。\n'+
+    '- **风**：西北风2～3级，傍晚起3～4级。\n- **空气**：AQI 约64，良；紫外线弱，无需特别防晒。\n'+
+    '**提醒**：冷空气今天夜里抵达，带来7～9°C降温和大风；26—28日早晨最低气温平原降至0～-4°C。';
+  for(const answer of [forecast,'','今天小雨，体感偏冷。','气温 6°C\n湿度：--\n风力 2级','KPI 是衡量目标完成情况的指标。']){
+    const result=understand({question:answer.startsWith('KPI')?'KPI 指标是什么意思':question,answer});
+    assert.equal(result.action,'text',JSON.stringify([answer,result]));
+  }
+  // Asking for a drawing, or supplying records that cannot be read, still needs an explanation.
+  assert.equal(understand({question:'把今天杭州的天气画成图表',answer:forecast}).action,'clarify');
+  assert.equal(understand({question:'气温 6°C，湿度缺失。天气指标怎么样？',answer:'湿度还没有读数。'}).action,'clarify');
+  expectBlock({question,answer:'气温 6°C，湿度 89%，空气质量 23 AQI。'},'stats');
+});
 test('ambiguous, conflicting, incomplete and oversized records do not become partial charts',()=>{
   for(const answer of [
     '1月 12 件，2月缺失，3月 36 件。','1月 12 件，3月 36 件。','3月 10 件，2月 20 件。',

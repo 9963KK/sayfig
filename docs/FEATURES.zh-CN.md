@@ -1,7 +1,7 @@
 <!-- Generated from demo/catalog/data.mjs by npm run demo. -->
 # Sayfig 说画 · 功能清单
 
-v0.5.0-rc.3 · [在线体验](https://9963kk.github.io/sayfig/) · [交互清单](https://9963kk.github.io/sayfig/features/) · [项目首页](../README.md) · [API 手册](API.zh-CN.md) · [下载交互版与源码](https://github.com/9963KK/sayfig/archive/refs/heads/main.zip)
+v0.5.0-rc.4 · [在线体验](https://9963kk.github.io/sayfig/) · [交互清单](https://9963kk.github.io/sayfig/features/) · [项目首页](../README.md) · [API 手册](API.zh-CN.md) · [下载交互版与源码](https://github.com/9963KK/sayfig/archive/refs/heads/main.zip)
 
 在[对话](https://9963kk.github.io/sayfig/)中点「功能清单」，可以比较数据、追踪关系，或把一段话换两种画法。试试[对照新旧版清单](https://9963kk.github.io/sayfig/features/#read-lists/difference-arches-forms)、[核对缺项和待确认项](https://9963kk.github.io/sayfig/features/#read-options/check-gaps-doors-forms)，也可以[比较原文与图形](https://9963kk.github.io/sayfig/features/#evaluation/options)，分别记录判断和审美偏好。下载并解压源码后，离线打开 `demo/features.html` 可以预览组件和复制画布 JSON。
 

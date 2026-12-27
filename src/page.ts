@@ -97,6 +97,20 @@ function alternative(b:BlockSpec, i:number, datasets:BoardSpec['datasets']) {
   return {type,reason:problem ?? '原图最多容纳 '+limit+' 项，已保留全部 '+n+' 项。'};
 }
 
+/** A new timeline with up to twice the entries one block holds continues in a
+ * second block. Every entry is kept, in order. Steps are numbered from one in
+ * each block, so they are not continued this way. */
+function continued(b:BlockSpec, i:number, datasets:BoardSpec['datasets']):BlockSpec[]|undefined {
+  if (b.type!=='timeline' || b.dataRef!==undefined || !Array.isArray(b.items)) return;
+  const limit = REGISTRY.get('timeline')?.schema.properties?.items?.maxItems;
+  const n = b.items.length;
+  if (!limit || n<=limit || n>2*limit) return;
+  const {id:_,...rest} = b;
+  const parts = [{...b,items:b.items.slice(0,Math.ceil(n/2))},{...rest,items:b.items.slice(Math.ceil(n/2))}];
+  // Any other fault in an entry is still reported against the original block.
+  return parts.some(part=>validateBlock(part,i,datasets).length) ? undefined : parts;
+}
+
 /** 预览允许字段尚未写完。提交时逐块校验，坏块不能覆盖整张旧页面。 */
 export function resolvePage(raw: unknown, current: BoardSpec | null = null, live = false): PageResult | null {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
@@ -148,6 +162,8 @@ export function resolvePage(raw: unknown, current: BoardSpec | null = null, live
   if (live && updating && data && blocks.some((b, i) =>
       b.dataRef !== undefined && validateBlock(b, i, datasets).length)) return null;
   if (!live) {
+    // A page holds ten blocks. Continue a timeline only where there is room.
+    let room = 10 - blocks.length;
     blocks = blocks.flatMap((b, i) => {
       if (updating && 'keep' in items[i]) {
         const errors = validateBlock(b, i, datasets);
@@ -159,6 +175,8 @@ export function resolvePage(raw: unknown, current: BoardSpec | null = null, live
       const candidate = !original && b.dataRef === undefined ? fitBlock(b) : b;
       const errors = validateBlock(candidate, i, datasets);
       if (!errors.length) return [candidate];
+      const parts = !original && room>0 ? continued(candidate,i,datasets) : undefined;
+      if (parts) { room--; return parts; }
       const change = !original && alternative(candidate,i,datasets);
       if (change) {
         adjustments.push({index:i,from:candidate.type!,to:change.type,reason:change.reason});
