@@ -1,36 +1,93 @@
-# Push a tag named v<package version> to publish that version. The notes come
-# from its section in CHANGELOG.md, and the tarball is built here.
+# A release tag is an explicit publication decision. Test and package only once;
+# the publication job receives the exact archive installed by a clean consumer.
 name: Release
 on:
+  pull_request:
+    branches: [main]
   push:
     tags: ['v*']
 
 permissions:
   contents: read
 
+concurrency:
+  group: sayfig-release-${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
-  release:
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    permissions:
-      contents: write
+  verify:
+    if: github.repository == '9963KK/sayfig' && (github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref_type == 'tag' && github.event.created && !github.event.deleted && !github.event.forced))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    outputs:
+      sha256: ${{ steps.package.outputs.sha256 }}
+      artifact: ${{ steps.upload.outputs.artifact-id }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          fetch-depth: 0
           persist-credentials: false
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
-      # Fails before anything is built when the tag and the version disagree.
-      - run: node scripts/release-notes.mjs "$GITHUB_REF_NAME" > "$RUNNER_TEMP/notes.md"
-      - run: npm ci
-      - run: npm pack
-      - name: Publish the release
+          package-manager-cache: false
+      - name: Require a release tag's exact commit to be on main
+        if: github.ref_type == 'tag'
+        run: |
+          git merge-base --is-ancestor HEAD refs/remotes/origin/main
+          test "$(git rev-parse HEAD)" = "$(git rev-parse --verify "$GITHUB_REF^{commit}")"
+          node scripts/release-notes.mjs "$GITHUB_REF_NAME" > "$RUNNER_TEMP/notes.md"
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      # The same Chromium/CJK setup as the existing Browser tests workflow.
+      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends fonts-wqy-microhei
+      - run: npm run verify -- --output "$RUNNER_TEMP/verified"
+      - run: npm run eval
+      - name: Check exact verified archive and source before publication
+        id: package
         env:
+          VERIFIED: ${{ runner.temp }}/verified
+          RELEASE_FILES: ${{ runner.temp }}/release-files
+        run: |
+          mkdir "$RELEASE_FILES"
+          node scripts/release-artifact.mjs "$VERIFIED" "$RELEASE_FILES"
+          if [ "$GITHUB_REF_TYPE" = tag ]; then
+            cp "$RUNNER_TEMP/notes.md" "$RELEASE_FILES/notes.md"
+          fi
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.1
+        id: upload
+        if: github.ref_type == 'tag'
+        with:
+          name: verified-release
+          path: ${{ runner.temp }}/release-files
+          if-no-files-found: error
+          retention-days: 2
+          compression-level: 0
+
+  github-release:
+    needs: verify
+    if: github.event_name == 'push' && github.ref_type == 'tag' && needs.verify.outputs.artifact != '' && needs.verify.outputs.sha256 != ''
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          artifact-ids: ${{ needs.verify.outputs.artifact }}
+          merge-multiple: true
+          digest-mismatch: error
+          path: release-files
+      - name: Publish the exact verified archive and verification report
+        env:
+          EXPECTED: ${{ needs.verify.outputs.sha256 }}
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-        # A version with a hyphen, such as 0.5.0-rc.4, is a candidate.
         run: |
+          cd release-files
+          test "$(sha256sum candidate.tgz | cut -d ' ' -f1)" = "$EXPECTED"
+          name="sayfig-${GITHUB_REF_NAME#v}.tgz"
+          mv candidate.tgz "$name"
+          printf '%s  %s\n' "$EXPECTED" "$name" > SHA256SUMS
           case "$GITHUB_REF_NAME" in *-*) kind=--prerelease ;; *) kind=--latest ;; esac
-          gh release create "$GITHUB_REF_NAME" "sayfig-${GITHUB_REF_NAME#v}.tgz" \
-            --title "Sayfig ${GITHUB_REF_NAME#v}" --notes-file "$RUNNER_TEMP/notes.md" --verify-tag $kind
+          gh release create "$GITHUB_REF_NAME" "$name" SHA256SUMS verification.json \
+            --title "Sayfig ${GITHUB_REF_NAME#v}" --notes-file notes.md --verify-tag $kind

@@ -5,6 +5,9 @@ import {readFile} from 'node:fs/promises';
 const read=name=>readFile(new URL('../'+name,import.meta.url),'utf8');
 const tag=process.argv[2]??'';
 const pkg=JSON.parse(await read('package.json'));
+const lock=JSON.parse(await read('package-lock.json'));
+if(pkg.name!=='sayfig'||lock.name!==pkg.name||lock.version!==pkg.version||lock.packages?.['']?.version!==pkg.version)throw Error('Package manifest and lock version do not match');
+if(!/^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?$/.test(pkg.version))throw Error('Invalid release version');
 // A tag that names another version would publish the wrong tarball under it.
 if(tag!=='v'+pkg.version)throw Error('Tag '+(tag||'(none)')+' does not match package version '+pkg.version);
 const section=(await read('CHANGELOG.md')).split(/^## /m).slice(1)

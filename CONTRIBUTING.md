@@ -8,7 +8,7 @@
 
 项目使用 Node.js 22。在根目录运行 `npm ci` 和 `npm test`。测试会编译 TypeScript、构建演示并启动本地 Chromium。浏览器位于其他位置时可以运行 `CHROME_PATH=/path/to/chrome npm test`。
 
-只改解析或计算时，先跑 `npm run test:node`，它不启动浏览器。只看页面时跑 `npm run test:browser`。两条命令都会先构建，再按文件名找测试。需要浏览器的测试命名为 `*.browser.test.mjs`，其余用 `*.test.mjs`，新增文件不用另外登记。推送到 main 后，GitHub Actions 在发布前运行前一组，后一组在单独的工作流里运行，不影响发布。
+只改解析或计算时，先跑 `npm run test:node`，它不启动浏览器。只看页面时跑 `npm run test:browser`。两条命令都会先构建，再按文件名找测试。需要浏览器的测试命名为 `*.browser.test.mjs`，其余用 `*.test.mjs`，新增文件不用另外登记。推送到 main 后，Pages 与单独的浏览器工作流继续运行。Release 工作流在 PR 和版本标签上另跑完整验证；只有版本标签可以发布。
 
 测试、检查脚本和示例都通过 `scripts/browser.mjs` 启动浏览器。使用 snap 版 Chromium 时，配置目录、临时文件和下载放在 `~/snap/chromium/common` 下新建的目录里，关闭浏览器时一并删除，不会堆积在 `/tmp`。
 
@@ -36,7 +36,11 @@
 
 核对版本号、变更记录、许可证和素材来源。用干净目录验证 `npm ci`、`npm test` 和 `npm pack --dry-run`。检查归档中的文件清单，确保示例不需要个人模型服务。当前项目还没有选定项目许可证。
 
-每次更新都发一个版本。把 `package.json` 的版本号和 `CHANGELOG.md` 里对应的一节改好，推送到 main，等 GitHub 上的测试和发布都通过。再推送名为 `v` 加版本号的标签，例如 `v0.5.0-rc.4`。发布工作流会核对标签和版本号、打包，并用变更记录里那一节作为说明创建 Release。版本号带连字符时标为预发布。
+每次更新都发一个版本。把 `package.json` 的版本号和 `CHANGELOG.md` 里对应的一节改好，推送到 main，等 GitHub 上的测试和发布都通过。再推送名为 `v` 加版本号的标签，例如 `v0.5.0-rc.4`。发布工作流只接受 main 上已存在的精确版本提交，核对标签、版本和锁文件，跑完整测试、独立安装包验证、离线评估，并把验收的同一份压缩包和校验值发布到 GitHub Release。版本号带连字符时标为预发布。不会自动递增版本或推送标签。
+
+### npm 自动发布（尚未启用）
+
+当前 npm registry 没有 `sayfig` 包，只发布 GitHub Release。若决定接入 npm，先确认项目许可证和包名，维护者以 2FA 完成首次发布（Trusted Publishing 要求包已经存在），再将 GitHub Actions 工作流绑定为 npm Trusted Publisher 并启用带 OIDC 的发布任务。不要把 npm token 提交到仓库；不要用预发布更新 `latest` 标签。GitHub Release、Pages 与 npm 发布分别核验。
 
 ## 在线对话与发布
 
