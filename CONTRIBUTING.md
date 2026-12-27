@@ -38,9 +38,13 @@
 
 每次更新都发一个版本。把 `package.json` 的版本号和 `CHANGELOG.md` 里对应的一节改好，推送到 main，等 GitHub 上的测试和发布都通过。再推送名为 `v` 加版本号的标签，例如 `v0.5.0-rc.4`。发布工作流只接受 main 上已存在的精确版本提交，核对标签、版本和锁文件，跑完整测试、独立安装包验证、离线评估，并把验收的同一份压缩包和校验值发布到 GitHub Release。版本号带连字符时标为预发布。不会自动递增版本或推送标签。
 
-### npm 自动发布（尚未启用）
+### npm 自动发布（Trusted Publishing）
 
-当前 npm registry 没有 `sayfig` 包，只发布 GitHub Release。若决定接入 npm，先确认项目许可证和包名，维护者以 2FA 完成首次发布（Trusted Publishing 要求包已经存在），再将 GitHub Actions 工作流绑定为 npm Trusted Publisher 并启用带 OIDC 的发布任务。不要把 npm token 提交到仓库；不要用预发布更新 `latest` 标签。GitHub Release、Pages 与 npm 发布分别核验。
+GitHub Release 与 Pages 已自动发布。npm 任务只有在维护者确认启用、仓库变量 `SAYFIG_NPM_PUBLISH_ENABLED=true` 且该版本的 GitHub Release 成功后才运行。它使用同一份验收通过的压缩包与 SHA-256、OIDC 临时凭据，不需要 `NPM_TOKEN`。候选版本使用 `next`，正式版本使用 `latest`；不要重用版本号或强制移动标签。PR 不会发布。
+
+如果 npm 包还不存在，首先由包的维护者确认名称、项目许可证和公开发布授权，使用本人 npm 登录及 2FA 交互，把已验证的现有版本压缩包首次发布到 registry。例如候选版本：`npm publish /path/to/verified/sayfig-0.5.0-rc.4.tgz --access public --tag next --ignore-scripts --registry=https://registry.npmjs.org/`。以 npm registry 的包版本及完整性核对结果为准；不要重复发布相同版本，也不要为此重打已存在的 GitHub 标签。
+
+首次发布成功后，在准备好**下一个新版本**时进入 npm 包的 Settings → Trusted Publisher，选择 GitHub Actions，填写用户 `9963KK`、仓库 `sayfig`、工作流 `release.yml`，允许直接发布（无需指定 GitHub Environment）。npm 要求包已存在，而且新绑定需要在 2 天内成功进行首次 OIDC 发布，因此没有新版本时不要提前开启绑定。绑定和公开发布权限核实后，维护者可设置上述仓库变量，再按正常方式推送新标签。不设长期 npm token。官方说明：[Trusted Publishing](https://docs.npmjs.com/trusted-publishers/)。
 
 ## 在线对话与发布
 

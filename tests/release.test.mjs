@@ -30,12 +30,14 @@ test('the publication gate accepts only the verified archive from this clean com
     const filename=`sayfig-${pkg.version}.tgz`,bytes=Buffer.from('fixture only');
     await writeFile(join(verified,filename),bytes);
     const report={version:pkg.version,filename,bytes:bytes.length,sha256:createHash('sha256').update(bytes).digest('hex'),source:{commit,dirty:false},browser:{},layout:{},sourceLayout:{},groupLayout:{},readability:{},typescript:'strict'};
+    const output=join(temp,'github-output');
     const runGate=async value=>{
       await writeFile(join(verified,'verification.json'),JSON.stringify(value));
-      return run(['scripts/release-artifact.mjs',verified,out],repo,{GITHUB_SHA:commit,GITHUB_REF_TYPE:'tag',GITHUB_REF_NAME:'v'+pkg.version});
+      return run(['scripts/release-artifact.mjs',verified,out],repo,{GITHUB_SHA:commit,GITHUB_REF_TYPE:'tag',GITHUB_REF_NAME:'v'+pkg.version,GITHUB_OUTPUT:output});
     };
     const valid=await runGate(report);assert.equal(valid.status,0,valid.stderr);
     assert.deepEqual(await readFile(join(out,'candidate.tgz')),bytes);
+    assert.match(await readFile(output,'utf8'),new RegExp('npm-tag='+(pkg.version.includes('-')?'next':'latest')+'\\n'));
     for(const [patch,error] of [
       [{sha256:'0'.repeat(64)},/digest or size changed/],
       [{filename:'another.tgz'},/filename\/version mismatch/],
@@ -47,5 +49,29 @@ test('the publication gate accepts only the verified archive from this clean com
     }
     await writeFile(join(repo,'dirty.txt'),'modified source');
     const dirty=await runGate(report);assert.notEqual(dirty.status,0);assert.match(dirty.stderr,/clean commit/);
+  }finally{await rm(temp,{recursive:true,force:true})}
+});
+
+
+test('stable versions target latest and candidates target next',async()=>{
+  const temp=await mkdtemp(join(tmpdir(),'sayfig-dist-tag-'));
+  try{
+    const repo=join(temp,'repo'),verified=join(temp,'verified'),out=join(temp,'out');
+    await mkdir(repo);await mkdir(verified);await mkdir(out);await mkdir(join(repo,'scripts'));
+    await copyFile(join(root,'scripts/release-artifact.mjs'),join(repo,'scripts/release-artifact.mjs'));
+    git(repo,'init','-q');
+    for(const [version,dist] of [['0.5.1','latest'],['0.5.1-rc.1','next']]){
+      const pkg={name:'sayfig',version},filename=`sayfig-${version}.tgz`;
+      const lock={name:pkg.name,version,packages:{'':{name:pkg.name,version}}};
+      await writeFile(join(repo,'package.json'),JSON.stringify(pkg));await writeFile(join(repo,'package-lock.json'),JSON.stringify(lock));
+      git(repo,'add','.');git(repo,'-c','user.name=Test','-c','user.email=test@example.invalid','commit','-qm',version);
+      const commit=git(repo,'rev-parse','HEAD'),bytes=Buffer.from('fixture '+version);
+      const sha256=createHash('sha256').update(bytes).digest('hex');
+      await writeFile(join(verified,filename),bytes);
+      await writeFile(join(verified,'verification.json'),JSON.stringify({version,filename,bytes:bytes.length,sha256,source:{commit,dirty:false},browser:{},layout:{},sourceLayout:{},groupLayout:{},readability:{},typescript:'strict'}));
+      const output=join(temp,'output-'+dist);
+      const result=run(['scripts/release-artifact.mjs',verified,out],repo,{GITHUB_SHA:commit,GITHUB_REF_TYPE:'tag',GITHUB_REF_NAME:'v'+version,GITHUB_OUTPUT:output});
+      assert.equal(result.status,0,result.stderr);assert.equal(await readFile(output,'utf8'),`sha256=${sha256}\nnpm-tag=${dist}\n`);
+    }
   }finally{await rm(temp,{recursive:true,force:true})}
 });

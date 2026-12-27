@@ -25,5 +25,8 @@ const digest=createHash('sha256').update(await readFile(archive)).digest('hex');
 if(digest!==report.sha256||(await stat(archive)).size!==report.bytes)throw Error('Verified archive digest or size changed');
 await copyFile(archive,join(out,'candidate.tgz'));
 await copyFile(join(verified,'verification.json'),join(out,'verification.json'));
-if(process.env.GITHUB_OUTPUT)await appendFile(process.env.GITHUB_OUTPUT,`sha256=${digest}\n`);
+// Prereleases must never update the stable npm distribution tag. Export the
+// decision from the same unprivileged gate that checked the manifest and tag.
+const npmTag=pkg.version.includes('-')?'next':'latest';
+if(process.env.GITHUB_OUTPUT)await appendFile(process.env.GITHUB_OUTPUT,`sha256=${digest}\nnpm-tag=${npmTag}\n`);
 console.log(`Verified ${expectedName}: ${digest}`);
