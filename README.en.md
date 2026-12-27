@@ -203,7 +203,7 @@ With Node.js 22, run `npm ci` and `npm run build` in the repository root. Save t
 
 **Explore locally.** [Download the source](https://github.com/9963KK/sayfig/archive/refs/heads/main.zip), unzip it and open `demo/features.html` in a browser. Search for “donut” to preview a chart and copy its JSON. Open `demo/offline.html` to try chart switching, undo, redo and rollback.
 
-**Integrate with an existing app.** Build release candidate 0.5.0-rc.4 from source with Node.js 22. You can also install the tarball from [Releases](https://github.com/9963KK/sayfig/releases) and skip the four commands below.
+**Integrate with an existing app.** Build release candidate 0.5.0-rc.5 from source with Node.js 22. You can also install the tarball from [Releases](https://github.com/9963KK/sayfig/releases) and skip the four commands below.
 
 ```sh
 git clone https://github.com/9963KK/sayfig.git
@@ -212,7 +212,7 @@ npm ci
 npm pack
 ```
 
-Run `npm install /path/to/sayfig-0.5.0-rc.4.tgz` in your frontend project and add `<gen-board></gen-board>` to the page. Have your server forward the model’s board JSON as a stream of events. Pass the response to this function in the browser.
+Run `npm install /path/to/sayfig-0.5.0-rc.5.tgz` in your frontend project and add `<gen-board></gen-board>` to the page. Have your server forward the model’s board JSON as a stream of events. Pass the response to this function in the browser.
 
 ```js
 import 'sayfig/element'

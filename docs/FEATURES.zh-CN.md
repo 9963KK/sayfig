@@ -1,7 +1,7 @@
 <!-- Generated from demo/catalog/data.mjs by npm run demo. -->
 # Sayfig 说画 · 功能清单
 
-v0.5.0-rc.4 · [在线体验](https://9963kk.github.io/sayfig/) · [交互清单](https://9963kk.github.io/sayfig/features/) · [项目首页](../README.md) · [API 手册](API.zh-CN.md) · [下载交互版与源码](https://github.com/9963KK/sayfig/archive/refs/heads/main.zip)
+v0.5.0-rc.5 · [在线体验](https://9963kk.github.io/sayfig/) · [交互清单](https://9963kk.github.io/sayfig/features/) · [项目首页](../README.md) · [API 手册](API.zh-CN.md) · [下载交互版与源码](https://github.com/9963KK/sayfig/archive/refs/heads/main.zip)
 
 在[对话](https://9963kk.github.io/sayfig/)中点「功能清单」，可以比较数据、追踪关系，或把一段话换两种画法。试试[对照新旧版清单](https://9963kk.github.io/sayfig/features/#read-lists/difference-arches-forms)、[核对缺项和待确认项](https://9963kk.github.io/sayfig/features/#read-options/check-gaps-doors-forms)，也可以[比较原文与图形](https://9963kk.github.io/sayfig/features/#evaluation/options)，分别记录判断和审美偏好。下载并解压源码后，离线打开 `demo/features.html` 可以预览组件和复制画布 JSON。
 
@@ -18,7 +18,7 @@ v0.5.0-rc.4 · [在线体验](https://9963kk.github.io/sayfig/) · [交互清单
 改动一笔销量，沿着四项看它怎样影响图和结论。
 
 - **[读懂问题](../src/understand.ts)**　`understand`　同一组记录，换个问法，看该比原值、增量还是增长率。　[在清单里试用](https://9963kk.github.io/sayfig/features/#understand)<br>
-  在对话里输入问题和完整记录，发送前可核对读图重点与依据。问「增长最快」时可以选择比较增量还是增长率。遇到缺期或单位不一致会提示核对。
+  在对话里输入问题和完整记录，发送前可核对读图重点与依据。问「增长最快」时可以选择比较增量还是增长率。遇到缺期或单位不一致会提示核对。只是查天气这类实况、回答里又没有能逐项核对的数值时保留文字，不要求补充数据。
 
 - **[比较艺术构图](../src/composition.ts)**　`planComposition`　隐去数字，看山脊、花心、色块和织带能否讲清差别。　[在清单里试用](https://9963kk.github.io/sayfig/features/#composition)<br>
   接着用上一步选定的比较口径，按单位和顺序筛选六种艺术构图。可放大、试读和下载 PNG。使用本轮原值时，点「应用到原图」只修改对应图形。
@@ -101,7 +101,7 @@ v0.5.0-rc.4 · [在线体验](https://9963kk.github.io/sayfig/) · [交互清单
 看趋势、比较数量、拆分占比，或跟踪目标进度。
 
 - **折线图**　`trend`　沿时间顺序看变化，找出高点和低点。<br>
-  按传入顺序连线，至少需要两个有效点。适合逐日更新的阅读记录或气温。<br>
+  按传入顺序连线，至少需要两个有效点。适合逐日更新的阅读记录或气温。一张图画一组数。最高和最低气温这样的两组各用一张图，模型写成 series 时会自动分开，并在说明里标出组名。<br>
   必填 items。可选 unit、note。items 2–16 项，每项需 label、value。
 
 - **横向条形图**　`chart`　比较不同渠道的人数，保留完整的类别名。<br>
@@ -109,7 +109,7 @@ v0.5.0-rc.4 · [在线体验](https://9963kk.github.io/sayfig/) · [交互清单
   必填 items。可选 unit、note。items 1–10 项，每项需 label、value。
 
 - **柱状图**　`columns`　看每月的净增减，正负值分列在零线上下。<br>
-  同一单位的离散数值可以直接比较。把单位放在 unit 中，数值用数字。<br>
+  同一单位的离散数值可以直接比较。把单位放在 unit 中，数值用数字。今年和去年这样的两组各用一张图，组名写在标题里。<br>
   必填 items。可选 title、note、unit。items 1–16 项，每项需 label、value。
 
 - **环形图**　`donut`　把总数拆成几部分，看每部分占多少。<br>
@@ -185,7 +185,7 @@ v0.5.0-rc.4 · [在线体验](https://9963kk.github.io/sayfig/) · [交互清单
   必填 columns、rows。columns 1–4 项。rows 1–10 项，每项需 label、values。
 
 - **时间线**　`timeline`　按时间讲述经历、历史和版本变化。<br>
-  每条记录都要有时间和标题。按原顺序展示，适合把最近发生的事放在前面。<br>
+  每条记录都要有时间和标题。按原顺序展示，适合把最近发生的事放在前面。一块放 12 项，13 至 24 项会分成前后两块，条目和顺序不变。<br>
   必填 items。items 1–12 项，每项需 when、title。
 
 - **编号步骤**　`steps`　讲清如何完成一项操作。<br>
@@ -201,7 +201,7 @@ v0.5.0-rc.4 · [在线体验](https://9963kk.github.io/sayfig/) · [交互清单
   必填 nodes。可选 title、structure、direction、edges。nodes 2–16 项，每项需 id、label。edges 0–24 项，每项需 from、to。
 
 - **分层架构**　`layers`　从上到下说明每一层的职责。<br>
-  每层写名称和 1–8 个条目，还能添加备注。适合说明系统由哪些部分组成。<br>
+  每层写名称和最多 8 个条目，还能添加备注。适合说明系统由哪些部分组成。<br>
   必填 layers。layers 1–6 项，每项需 name、items。
 
 ## 页面版式
@@ -328,7 +328,7 @@ v0.5.0-rc.4 · [在线体验](https://9963kk.github.io/sayfig/) · [交互清单
   默认工具名 canvas_patch。基于当前快照校验 patches 或 datasets，返回完整快照。应用决定何时提交和保存。
 
 - **[服务端解析](../src/page.ts)**　`resolvePage`　在服务端合并新页、重排或局部修改。<br>
-  传入模型对象和可选的当前快照，得到 mode、spec 和 warnings。跳过时返回 null。resolveBlocks 可单独处理区块顺序引用。
+  传入模型对象和可选的当前快照，得到 mode、spec 和 warnings。跳过时返回 null。一个区块被分成几张图或两段时间线时，spec 里的区块会比模型写的多。resolveBlocks 可单独处理区块顺序引用。
 
 ## 应用接入与扩展
 
@@ -353,7 +353,7 @@ v0.5.0-rc.4 · [在线体验](https://9963kk.github.io/sayfig/) · [交互清单
   通过 --bg、--fg、--tile、--line、--btn、--link 调整基础颜色，用 --board-padding 和 --board-gap 调整排版。基础样式支持深浅色和减少动效偏好。
 
 - **[输入整理](../src/normalize.ts)**　`normalizeSpec`　修正常见模型格式偏差，减少因格式问题中断绘制。<br>
-  支持部分字符串化数组、单块输入和数字字符串。normalizeBlock 可处理单个区块。数值记录超出图表容量时，resolvePage 会尝试换用能容纳全部记录的图表。
+  支持部分字符串化数组、单块输入和数字字符串。折线图、柱状图、条形图和热力图里用 series 写了几组数时，每组画成一张图。时间线、步骤和路线图的条目把标题写成 label 时照常读取。normalizeBlock 可处理单个区块。数值记录超出图表容量时，resolvePage 会尝试换用能容纳全部记录的图表，超过 12 项的时间线分成两块。有一组没有记录或页面放不下时仍然整块拒收。
 
 - **[严格校验](../src/tool.ts)**　`validateSpec`　提交前核对组件字段、数值范围、ID 和引用。<br>
   传入 { strict: true } 直接检查原始对象，返回错误列表。新建时可查看 warnings，区分被忽略的块和成功提交的内容。

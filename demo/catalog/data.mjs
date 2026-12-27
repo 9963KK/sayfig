@@ -17,7 +17,7 @@ function group(id, name, note, rows) {
 
 // Ordered by the work a reader does with one answer. Keep stable ids for links.
 features('conversation','数值与时间','改动一笔销量，沿着四项看它怎样影响图和结论。',[
-  ['understand','读懂问题','understand','同一组记录，换个问法，看该比原值、增量还是增长率。','在对话里输入问题和完整记录，发送前可核对读图重点与依据。问「增长最快」时可以选择比较增量还是增长率。遇到缺期或单位不一致会提示核对。','understand'],
+  ['understand','读懂问题','understand','同一组记录，换个问法，看该比原值、增量还是增长率。','在对话里输入问题和完整记录，发送前可核对读图重点与依据。问「增长最快」时可以选择比较增量还是增长率。遇到缺期或单位不一致会提示核对。只是查天气这类实况、回答里又没有能逐项核对的数值时保留文字，不要求补充数据。','understand'],
   ['composition','比较艺术构图','planComposition','隐去数字，看山脊、花心、色块和织带能否讲清差别。','接着用上一步选定的比较口径，按单位和顺序筛选六种艺术构图。可放大、试读和下载 PNG。使用本轮原值时，点「应用到原图」只修改对应图形。','composition'],
   ['stream','边回答边画','mountMessage.begin','看每条记录落到画布上，试试中途停止和恢复。','实时生成时，画布只使用已收到的完整数值。比较增长率时，收到第二期才能画第一道织带。提问已经给出的日期可以先排好位置。下面用本地数据模拟分片，取消后恢复上次的完整图。','stream'],
   ['period-comparison','一图三问','mountComparison','改一个数，看原值、增量和增长率怎么变，再用新数据追问。','多轮交互与编辑支持点击日期核对计算，拉齐起点比较增长率。在聊天里可以把试算保留为新一轮，接着问「那增长率呢？」。','period-view']
@@ -77,9 +77,9 @@ function block(id, name, summary, detail, props) {
 }
 
 group('charts','数据图表','看趋势、比较数量、拆分占比，或跟踪目标进度。',[
-  block('trend','折线图','沿时间顺序看变化，找出高点和低点。','按传入顺序连线，至少需要两个有效点。适合逐日更新的阅读记录或气温。',{items:reading,unit:'页'}),
+  block('trend','折线图','沿时间顺序看变化，找出高点和低点。','按传入顺序连线，至少需要两个有效点。适合逐日更新的阅读记录或气温。一张图画一组数。最高和最低气温这样的两组各用一张图，模型写成 series 时会自动分开，并在说明里标出组名。',{items:reading,unit:'页'}),
   block('chart','横向条形图','比较不同渠道的人数，保留完整的类别名。','条长表示数量。按原顺序绘制，需要排名时请先对数据排序。',{items:channels,unit:'人'}),
-  block('columns','柱状图','看每月的净增减，正负值分列在零线上下。','同一单位的离散数值可以直接比较。把单位放在 unit 中，数值用数字。',{items:amounts(['一月','二月','三月','四月','五月'],[42,-16,31,53,-8]),unit:'人'}),
+  block('columns','柱状图','看每月的净增减，正负值分列在零线上下。','同一单位的离散数值可以直接比较。把单位放在 unit 中，数值用数字。今年和去年这样的两组各用一张图，组名写在标题里。',{items:amounts(['一月','二月','三月','四月','五月'],[42,-16,31,53,-8]),unit:'人'}),
   block('donut','环形图','把总数拆成几部分，看每部分占多少。','每项必须非负。提供原始数值即可，合计为零时不展示占比。',{items:channels,unit:'人'}),
   block('segments','占比条','在一行里看构成，给周报留出更多空间。','以分段的长度表示占比，图例列出各项。使用非负数，合计为零时不展示占比。',{items:amounts(['工作日','周末'],[77,49]),unit:'页'}),
   block('radar','雷达图','用同一把尺子比较多个维度的得分。','各维度需为非负数。可用正数 max 设统一上限，超过上限时自动扩展。',{max:100,items:amounts(['构图','节奏','配色','标注','可读性'],[95,73,88,65,90])}),
@@ -102,11 +102,11 @@ group('content','图文与交互','把结论、上下文、来源和后续操作
 
 group('structure','结构与流程','比较多个方案，梳理时间顺序，解释系统如何运作。',[
   block('compare','对比表','把多个选项按相同维度逐行比较。','每行填写维度名称和对应的值，values 的顺序要和列标题一致。',{columns:['周六','周日'],rows:[{label:'页数',values:['28 页','21 页']},{label:'书目',values:['城市建筑','自然笔记']}]}),
-  block('timeline','时间线','按时间讲述经历、历史和版本变化。','每条记录都要有时间和标题。按原顺序展示，适合把最近发生的事放在前面。',{items:[{when:'周日',title:'自然笔记',detail:'完成本周最后 21 页。'},{when:'周六',title:'城市建筑',detail:'读了 28 页，创下本周单日最高。'}]}),
+  block('timeline','时间线','按时间讲述经历、历史和版本变化。','每条记录都要有时间和标题。按原顺序展示，适合把最近发生的事放在前面。一块放 12 项，13 至 24 项会分成前后两块，条目和顺序不变。',{items:[{when:'周日',title:'自然笔记',detail:'完成本周最后 21 页。'},{when:'周六',title:'城市建筑',detail:'读了 28 页，创下本周单日最高。'}]}),
   block('steps','编号步骤','讲清如何完成一项操作。','按输入顺序连续编号，每步可以补充一段说明。',{items:[{title:'提出问题',detail:'这周一共读了多少页？'},{title:'选择构图',detail:'沿路线逐日增加标记。'},{title:'核对结果',detail:'数值与七天的累计页数一致。'}]}),
   block('roadmap','路线图','按阶段规划项目，标出关键节点。','每个阶段都有标题，可再写时间和说明。适合阶段较少、需要顺序阅读的计划。',{items:[{title:'选题',when:'周一'},{title:'绘制',when:'周三'},{title:'试读',when:'周五'}]}),
   block('diagram','流程图与关系图','给出节点和连线，自动排列系统或数据流。','节点用 id 连接。可选向右或向下排布、连线文字、分组和主节点。',{direction:'right',nodes:[{id:'a',label:'模型'},{id:'b',label:'Sayfig',kind:'main'},{id:'c',label:'画布'}],edges:[{from:'a',to:'b',label:'JSON'},{from:'b',to:'c'}]}),
-  block('layers','分层架构','从上到下说明每一层的职责。','每层写名称和 1–8 个条目，还能添加备注。适合说明系统由哪些部分组成。',{layers:[{name:'界面',items:['对话','画布']},{name:'渲染',items:['布局','组件','主题']},{name:'输入',items:['模型输出','工具结果']}]})
+  block('layers','分层架构','从上到下说明每一层的职责。','每层写名称和最多 8 个条目，还能添加备注。适合说明系统由哪些部分组成。',{layers:[{name:'界面',items:['对话','画布']},{name:'渲染',items:['布局','组件','主题']},{name:'输入',items:['模型输出','工具结果']}]})
 ]);
 
 const layoutNote = {
@@ -171,7 +171,7 @@ features('models','模型与工具','让模型输出结构化内容，或将画�
   ['context','整理上下文','pageText','把现有画面和工具查到的资料提供给模型。','pageText 整理区块编号、ID、类型和数据集摘要。evidenceText 按长度预算整理工具参数和结果。精确计算仍需原始数据。','page'],
   ['show-tool','整页工具','makeGenTool','给 Agent 注册一项绘制完整页面的工具。','默认工具名 canvas_show。返回工具描述、输入 schema 和运行方法。从注册表获取组件定义，工具校验成功后返回摘要。','tool'],
   ['patch-tool','编辑工具','makePatchTool','让 Agent 对当前页提出字段或数据集修改。','默认工具名 canvas_patch。基于当前快照校验 patches 或 datasets，返回完整快照。应用决定何时提交和保存。','patch'],
-  ['resolve','服务端解析','resolvePage','在服务端合并新页、重排或局部修改。','传入模型对象和可选的当前快照，得到 mode、spec 和 warnings。跳过时返回 null。resolveBlocks 可单独处理区块顺序引用。','page']
+  ['resolve','服务端解析','resolvePage','在服务端合并新页、重排或局部修改。','传入模型对象和可选的当前快照，得到 mode、spec 和 warnings。跳过时返回 null。一个区块被分成几张图或两段时间线时，spec 里的区块会比模型写的多。resolveBlocks 可单独处理区块顺序引用。','page']
 ]);
 
 features('integration','应用接入与扩展','把画布放进应用，定义自己的组件和交互。',[
@@ -181,7 +181,7 @@ features('integration','应用接入与扩展','把画布放进应用，定义�
   ['custom','自定义组件','registerComponent','把一条记录变成自己的图形，让它随输入生长。','定义 type、usage、schema 和 render，可提供 skeleton 和 empty。前后端分别注册。ctx.live 区分预览和提交，应用负责提供可信渲染函数并用 ctx.esc 转义文本。','components'],
   ['events','交互事件','genui-ask','接收追问、站内跳转和演示翻页事件。','监听 genui-ask 的 detail.q、genui-open 的 detail.path 和 canvas-slide 的 index、count。应用决定如何回答问题或处理路由。','element'],
   ['styling','适配宿主样式','CSS','调整画布底色、文字、链接、留白和区块间距。','通过 --bg、--fg、--tile、--line、--btn、--link 调整基础颜色，用 --board-padding 和 --board-gap 调整排版。基础样式支持深浅色和减少动效偏好。','styles'],
-  ['normalize','输入整理','normalizeSpec','修正常见模型格式偏差，减少因格式问题中断绘制。','支持部分字符串化数组、单块输入和数字字符串。normalizeBlock 可处理单个区块。数值记录超出图表容量时，resolvePage 会尝试换用能容纳全部记录的图表。','normalize'],
+  ['normalize','输入整理','normalizeSpec','修正常见模型格式偏差，减少因格式问题中断绘制。','支持部分字符串化数组、单块输入和数字字符串。折线图、柱状图、条形图和热力图里用 series 写了几组数时，每组画成一张图。时间线、步骤和路线图的条目把标题写成 label 时照常读取。normalizeBlock 可处理单个区块。数值记录超出图表容量时，resolvePage 会尝试换用能容纳全部记录的图表，超过 12 项的时间线分成两块。有一组没有记录或页面放不下时仍然整块拒收。','normalize'],
   ['validation','严格校验','validateSpec','提交前核对组件字段、数值范围、ID 和引用。','传入 { strict: true } 直接检查原始对象，返回错误列表。新建时可查看 warnings，区分被忽略的块和成功提交的内容。','tool']
 ]);
 

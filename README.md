@@ -214,7 +214,7 @@ board.patch(
 
 **先看效果。** [下载源码](https://github.com/9963KK/sayfig/archive/refs/heads/main.zip) 并解压，用浏览器打开 `demo/features.html`。搜索「占比」，展开组件，查看渲染效果和对应的 JSON。打开 `demo/offline.html` 可以试换图、撤销、重做和失败回滚。
 
-**接入已有应用。** 用 Node.js 22 从源码构建候选版 0.5.0-rc.4。也可以直接安装 [Releases](https://github.com/9963KK/sayfig/releases) 里的压缩包，跳过下面四行。
+**接入已有应用。** 用 Node.js 22 从源码构建候选版 0.5.0-rc.5。也可以直接安装 [Releases](https://github.com/9963KK/sayfig/releases) 里的压缩包，跳过下面四行。
 
 ```sh
 git clone https://github.com/9963KK/sayfig.git
@@ -223,7 +223,7 @@ npm ci
 npm pack
 ```
 
-在你的前端项目里运行 `npm install /path/to/sayfig-0.5.0-rc.4.tgz`，在页面上放置 `<gen-board></gen-board>`。让后端转发模型生成的画布 JSON 片段，前端用下面的函数接收响应。
+在你的前端项目里运行 `npm install /path/to/sayfig-0.5.0-rc.5.tgz`，在页面上放置 `<gen-board></gen-board>`。让后端转发模型生成的画布 JSON 片段，前端用下面的函数接收响应。
 
 ```js
 import 'sayfig/element'
